@@ -4,6 +4,8 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 
 ## [Unreleased]
 
+## [v0.1.0] - 2026-12-02
+
 ### Added
 - **The engine** (`affiliates`): a multi-tenant, source-agnostic affiliate program for golaravel and GoFilament apps.
 - **Tenant scope** from the context (`ForTenant`, `ForPlatform`, `privacy.WithTenantID`, `privacy.WithBypassTenancy` for reads), failing closed. Every record carries a `TenantID`; a record of another tenant is `ErrNotFound`.
@@ -17,3 +19,6 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 - **Payouts:** `RecordPayout` for payments outside the engine, and `CreatePayoutBatches`, `SendPayoutBatch` and `CancelPayoutBatch` through golaravel payout drivers in the tenant's scope, settled from payout events.
 - **Events:** `affiliates.commission.created`, `.payable`, `.reversed`, `affiliates.payout.recorded`, `.payout.updated`, `affiliates.affiliate.<status>` and `affiliates.invited`.
 - The **orders hook** interface (`Catalog`, `PlaceOrder`, `Orders`), declared for later phases.
+
+[Unreleased]: https://github.com/hmmdlthf/gofilament-affiliates/compare/v0.1.0...HEAD
+[v0.1.0]: https://github.com/hmmdlthf/gofilament-affiliates/releases/tag/v0.1.0
