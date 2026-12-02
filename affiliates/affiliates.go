@@ -96,6 +96,11 @@ func (m *Manager) Apply(ctx context.Context, req ApplyRequest) (*Affiliate, erro
 	if name == "" {
 		return nil, fmt.Errorf("%w: a name is required", ErrInvalid)
 	}
+	if m.canAdd != nil {
+		if err := m.canAdd(ctx); err != nil {
+			return nil, err
+		}
+	}
 	if req.Password != "" {
 		if err := checkPassword(req.Password); err != nil {
 			return nil, err
@@ -160,6 +165,11 @@ func (m *Manager) Invite(ctx context.Context, req InviteRequest) (*Invite, strin
 	if req.PlanID != "" {
 		if _, err := m.Plan(ctx, req.PlanID); err != nil {
 			return nil, "", fmt.Errorf("%w: unknown plan", ErrInvalid)
+		}
+	}
+	if m.canAdd != nil {
+		if err := m.canAdd(ctx); err != nil {
+			return nil, "", err
 		}
 	}
 	if a, err := m.AffiliateByEmail(ctx, email); err == nil && a.Status != Rejected && a.Status != Pending {
@@ -255,6 +265,11 @@ func (m *Manager) AcceptInvite(ctx context.Context, token string, req AcceptRequ
 	name := pick(strings.TrimSpace(req.Name), i.Name)
 	if name == "" {
 		return nil, fmt.Errorf("%w: a name is required", ErrInvalid)
+	}
+	if m.canAdd != nil {
+		if err := m.canAdd(ctx); err != nil {
+			return nil, err
+		}
 	}
 	now := m.now()
 	a := &Affiliate{ID: newID("aff"), TenantID: i.TenantID, Status: Active, Name: name, Email: i.Email, PlanID: i.PlanID, Profile: req.Profile,

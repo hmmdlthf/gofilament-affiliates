@@ -86,8 +86,12 @@ type Options struct {
 	// DefaultHoldDays is the hold of programs that were never saved
 	// (default 14).
 	DefaultHoldDays int
-	Now             func() time.Time
-	Logger          *slog.Logger
+	// CanAdd checks whether another affiliate or invite may be added in the
+	// tenant's scope (e.g. plan limits). Returning an error blocks Apply and
+	// Invite.
+	CanAdd func(ctx context.Context) error
+	Now    func() time.Time
+	Logger *slog.Logger
 }
 
 // Manager runs the affiliate programs.
@@ -106,6 +110,7 @@ type Manager struct {
 	tokenTTL                            time.Duration
 	inviteTTL, resetTTL                 time.Duration
 	defHold                             int
+	canAdd                              func(ctx context.Context) error
 	now                                 func() time.Time
 	log                                 *slog.Logger
 }
@@ -125,7 +130,7 @@ func New(opts Options) (*Manager, error) {
 	m := &Manager{store: opts.Store, ledger: opts.Ledger, payments: opts.Payments, isSelf: opts.IsSelf, orders: opts.Orders,
 		key: opts.LinkKey, baseURL: strings.TrimRight(opts.BaseURL, "/"), joinPath: "/" + strings.Trim(pick(opts.JoinPath, "/join"), "/"),
 		inviteTTL: time.Duration(max(opts.InviteDays, 0)) * 24 * time.Hour, resetTTL: time.Duration(max(opts.ResetMinutes, 0)) * time.Minute,
-		defHold: opts.DefaultHoldDays, now: opts.Now, log: opts.Logger}
+		defHold: opts.DefaultHoldDays, canAdd: opts.CanAdd, now: opts.Now, log: opts.Logger}
 	m.refPath = "/" + strings.Trim(pick(opts.ReferralPath, "/r/"), "/") + "/"
 	m.landing, m.cookie, m.portalURL, m.scopeFn = pick(opts.LandingURL, m.baseURL, "/"), pick(opts.CookieName, "aff_ref"), opts.PortalURL, opts.Scope
 	m.tokenTTL = time.Duration(max(opts.TokenHours, 0)) * time.Hour

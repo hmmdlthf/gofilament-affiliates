@@ -253,6 +253,10 @@ func plansResource(m *affiliates.Manager, o Options) *filament.BaseResource[*Pla
 		).Actions(tables.EditAction[*PlanRow]())
 	})
 	res.Form(func(f *forms.Form) *forms.Form {
+		var refsField forms.Component = forms.TextInput("refs").Label("Category or product refs (comma separated)")
+		if o.RefOptions != nil {
+			refsField = forms.Select("refs").Label("Category or product").Multiple().OptionsUsing(o.RefOptions)
+		}
 		return f.Schema(
 			forms.Section("Plan").Columns(2).Schema(
 				forms.TextInput("name").Label("Name").Required(),
@@ -265,7 +269,7 @@ func plansResource(m *affiliates.Manager, o Options) *filament.BaseResource[*Pla
 					forms.TextInput("amount").Label("Fixed amount"),
 					forms.Select("per").Label("Fixed amount is").Default("sale").Options(map[string]string{"sale": "Per sale", "unit": "Per unit"}),
 					forms.Select("match").Label("On").Default("all").Options(map[string]string{"all": "Everything", "category": "A category", "product": "Products"}),
-					forms.TextInput("refs").Label("Category or product refs (comma separated)"),
+					refsField,
 					forms.Select("duration").Label("Earns").Default("lifetime").Options(map[string]string{"lifetime": "On every purchase",
 						"first": "On the first purchase only", "months": "For some months after the first"}),
 					forms.TextInput("months").Label("Months").Numeric(),
@@ -278,9 +282,24 @@ func plansResource(m *affiliates.Manager, o Options) *filament.BaseResource[*Pla
 		for _, it := range items(data["rule_items"]) {
 			r := affiliates.Rule{Type: affiliates.RuleType(str(it["type"])), Per: affiliates.Per(str(it["per"])), Match: affiliates.Match(str(it["match"])),
 				Duration: affiliates.Duration(str(it["duration"]))}
-			for _, x := range strings.Split(str(it["refs"]), ",") {
-				if x = strings.TrimSpace(x); x != "" {
-					r.Refs = append(r.Refs, x)
+			switch v := it["refs"].(type) {
+			case []any:
+				for _, item := range v {
+					if x := strings.TrimSpace(fmt.Sprint(item)); x != "" {
+						r.Refs = append(r.Refs, x)
+					}
+				}
+			case []string:
+				for _, x := range v {
+					if x = strings.TrimSpace(x); x != "" {
+						r.Refs = append(r.Refs, x)
+					}
+				}
+			default:
+				for _, x := range strings.Split(str(v), ",") {
+					if x = strings.TrimSpace(x); x != "" {
+						r.Refs = append(r.Refs, x)
+					}
 				}
 			}
 			var err error

@@ -26,6 +26,39 @@ type Options struct {
 	TenantOf func(ctx *filament.Context) string
 	// NavigationGroup of the screens; default "Affiliates".
 	NavigationGroup string
+	// Can authorizes row actions ("approve", "reject", "suspend", "reactivate",
+	// "terminate", "release", "clawback", "off", "on"). Default: all allowed.
+	Can func(ctx *filament.Context, action string) bool
+	// RefOptions provides selectable product/category refs for the Plans rule
+	// form. When nil, staff type comma-separated refs.
+	RefOptions func(ctx context.Context) []forms.Option
+	// PayoutMethods overrides the manual payout method select options
+	// (default: cash, bank_transfer, credit).
+	PayoutMethods map[string]string
+	// PayoutAccounts optionally provides a select of accounts for manual payouts.
+	PayoutAccounts func(ctx context.Context) []forms.Option
+}
+
+func (o Options) allow(ctx context.Context, action string) bool {
+	if o.Can == nil {
+		return true
+	}
+	fc := filament.FromContext(ctx)
+	if fc == nil {
+		return false
+	}
+	return o.Can(fc, action)
+}
+
+func (o Options) payoutMethods() map[string]string {
+	if len(o.PayoutMethods) > 0 {
+		return o.PayoutMethods
+	}
+	return map[string]string{
+		"cash":          "Cash",
+		"bank_transfer": "Bank transfer",
+		"credit":        "Customer credit",
+	}
 }
 
 func (o Options) withDefaults() Options {

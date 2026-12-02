@@ -174,16 +174,21 @@ func affiliatesResource(m *affiliates.Manager, o Options) *filament.BaseResource
 			string(affiliates.Rejected): "Rejected", string(affiliates.Terminated): "Terminated"})).Actions(
 			tables.ViewAction[*AffiliateRow](),
 			tables.Action[*AffiliateRow]("approve").Label("Approve").Icon("heroicon-check").Color("success").Visible(is(affiliates.Pending)).
+				Authorize(func(ctx context.Context, _ *AffiliateRow) bool { return o.allow(ctx, "approve") }).
 				Handle(act(func(ctx context.Context, id, by, _ string) error { _, err := m.Approve(ctx, id, by); return err })).SuccessMessage("Approved"),
 			tables.Action[*AffiliateRow]("reject").Label("Reject").Icon("heroicon-x-mark").Color("danger").Visible(is(affiliates.Pending)).
+				Authorize(func(ctx context.Context, _ *AffiliateRow) bool { return o.allow(ctx, "reject") }).
 				Form(reason).Handle(act(func(ctx context.Context, id, by, why string) error { _, err := m.Reject(ctx, id, by, why); return err })).
 				SuccessMessage("Rejected"),
 			tables.Action[*AffiliateRow]("suspend").Label("Suspend").Icon("heroicon-pause").Color("danger").Visible(is(affiliates.Active)).
+				Authorize(func(ctx context.Context, _ *AffiliateRow) bool { return o.allow(ctx, "suspend") }).
 				Form(reason).Handle(act(func(ctx context.Context, id, by, why string) error { _, err := m.Suspend(ctx, id, by, why); return err })).
 				SuccessMessage("Suspended"),
 			tables.Action[*AffiliateRow]("reactivate").Label("Reactivate").Icon("heroicon-play").Visible(is(affiliates.Suspended)).
+				Authorize(func(ctx context.Context, _ *AffiliateRow) bool { return o.allow(ctx, "reactivate") }).
 				Handle(act(func(ctx context.Context, id, by, _ string) error { _, err := m.Reactivate(ctx, id, by); return err })).SuccessMessage("Reactivated"),
 			tables.Action[*AffiliateRow]("terminate").Label("Terminate").Icon("heroicon-no-symbol").Color("danger").
+				Authorize(func(ctx context.Context, _ *AffiliateRow) bool { return o.allow(ctx, "terminate") }).
 				Visible(is(affiliates.Active, affiliates.Suspended)).Form(reason).
 				Handle(act(func(ctx context.Context, id, by, why string) error {
 					_, err := m.Terminate(ctx, id, by, why)
@@ -279,12 +284,14 @@ func commissionsResource(m *affiliates.Manager, o Options) *filament.BaseResourc
 			string(affiliates.CommissionPending): "Pending", string(affiliates.CommissionPayable): "Payable", string(affiliates.CommissionPaid): "Paid",
 			string(affiliates.CommissionVoided): "Voided", string(affiliates.CommissionReversed): "Reversed"})).Actions(
 			tables.Action[*CommissionRow]("release").Label("Make payable now").Icon("heroicon-forward").
+				Authorize(func(ctx context.Context, _ *CommissionRow) bool { return o.allow(ctx, "release") }).
 				Visible(func(c *CommissionRow) bool { return c.status == affiliates.CommissionPending }).
 				Handle(func(ctx context.Context, c *CommissionRow, _ map[string]any) error {
 					_, err := m.MakePayable(o.scopedGo(ctx), c.ID)
 					return pErr(err)
 				}).SuccessMessage("Released"),
 			tables.Action[*CommissionRow]("clawback").Label("Claw back").Icon("heroicon-arrow-uturn-left").Color("danger").
+				Authorize(func(ctx context.Context, _ *CommissionRow) bool { return o.allow(ctx, "clawback") }).
 				Visible(func(c *CommissionRow) bool {
 					return c.status == affiliates.CommissionPending || c.status == affiliates.CommissionPayable || c.status == affiliates.CommissionPaid
 				}).
@@ -363,14 +370,20 @@ func payoutsResource(m *affiliates.Manager, o Options) *filament.BaseResource[*P
 	// "New" records a payout made outside the engine; the app posts it in
 	// its books from the affiliates.payout.recorded event.
 	res.Form(func(f *forms.Form) *forms.Form {
-		return f.Schema(forms.Section("Record a payout").Columns(2).Schema(
+		fields := []forms.Component{
 			forms.Select("affiliate_id").Label("Affiliate").Required().OptionsUsing(payableOptions(m, o)),
 			forms.TextInput("amount").Label("Amount").Required(),
 			forms.TextInput("currency").Label("Currency").HelperText("Blank: the program's currency"),
-			forms.TextInput("method").Label("Method").HelperText("cash, bank_transfer, credit"),
+			forms.Select("method").Label("Method").Required().Default("bank_transfer").Options(o.payoutMethods()),
+		}
+		if o.PayoutAccounts != nil {
+			fields = append(fields, forms.Select("account").Label("Account").OptionsUsing(o.PayoutAccounts))
+		}
+		fields = append(fields,
 			forms.TextInput("reference").Label("Reference"),
 			forms.Textarea("note").Label("Note"),
-		))
+		)
+		return f.Schema(forms.Section("Record a payout").Columns(2).Schema(fields...))
 	})
 	res.OnCreate(func(ctx *filament.Context, data map[string]any) error {
 		c := o.scoped(ctx)
