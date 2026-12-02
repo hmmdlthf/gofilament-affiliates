@@ -14,7 +14,7 @@ Each tenant (a shop on your SaaS, or the app itself) runs its own affiliate prog
 - **Events** for your own books. The engine never touches your tables.
 - **SQL store** (SQLite, MySQL, Postgres, with an optional table prefix) or a **memory store**.
 
-This is v0.1: the engine (`affiliates`). GoFilament screens for the business and the affiliate portal come next.
+The engine is `affiliates`. `panels.Admin` adds the business's screens to a GoFilament panel (in progress for v0.2: programs and plans, codes and reports, then the affiliates' own `panels.Portal`).
 
 ## Install
 

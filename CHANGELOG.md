@@ -4,6 +4,9 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 
 ## [Unreleased]
 
+### Added
+- **Screens, first slice (`panels`):** `panels.Admin(panel, m)` adds the business's Affiliates (applications, invite, approve, reject, suspend, reactivate, terminate, with owed, on-hold and paid balances), Commissions (make payable now, claw back) and Payouts (record a payout) screens and a dashboard of what is owed. The tenant comes from the panel's tenant, or `Options.TenantOf`.
+
 ## [v0.1.1] - 2026-12-02
 
 ### Added
