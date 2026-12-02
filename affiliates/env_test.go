@@ -117,7 +117,9 @@ func newEnv(t *testing.T, store affiliates.Store) *env {
 	e := &env{led: led, pay: pay, ev: ev, clock: clk, store: store, self: map[string]bool{}}
 	m, err := affiliates.New(affiliates.Options{Store: store, Ledger: led, Payments: pay, Events: ev, LinkKey: []byte("link-key"),
 		BaseURL: "https://shop.test", Now: clk.now, PortalURL: "https://shop.test/affiliate",
-		Scope: func(ctx context.Context, r *http.Request) context.Context { return affiliates.ForTenant(ctx, r.Header.Get("X-Tenant")) },
+		Scope: func(ctx context.Context, r *http.Request) context.Context {
+			return affiliates.ForTenant(ctx, r.Header.Get("X-Tenant"))
+		},
 		IsSelf: func(_ context.Context, a *affiliates.Affiliate, customerRef, _ string) bool {
 			return e.self[a.ID+"|"+customerRef]
 		}})
