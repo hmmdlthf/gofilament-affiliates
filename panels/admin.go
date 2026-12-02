@@ -20,6 +20,8 @@ type AdminResources struct {
 	Payouts     *filament.BaseResource[*PayoutRow]
 	Codes       *filament.BaseResource[*AdminCodeRow]
 	Plans       *filament.BaseResource[*PlanRow]
+	Tiers       *filament.BaseResource[*TierRow]
+	Campaigns   *filament.BaseResource[*CampaignRow]
 	Program     *filament.BaseResource[*ProgramRow]
 	Stats       *widgets.StatsOverviewWidget
 }
@@ -78,8 +80,10 @@ func Admin(p *filament.Panel, m *affiliates.Manager, opts ...Options) AdminResou
 	}
 	o = o.withDefaults()
 	r := AdminResources{Affiliates: affiliatesResource(m, o), Commissions: commissionsResource(m, o), Payouts: payoutsResource(m, o),
-		Codes: codesResource(m, o), Plans: plansResource(m, o), Program: programResource(m, o), Stats: statsWidget(m, o)}
-	p.Resource(r.Affiliates).Resource(r.Commissions).Resource(r.Codes).Resource(r.Payouts).Resource(r.Plans).Resource(r.Program)
+		Codes: codesResource(m, o), Plans: plansResource(m, o), Tiers: tiersResource(m, o), Campaigns: campaignsResource(m, o),
+		Program: programResource(m, o), Stats: statsWidget(m, o)}
+	p.Resource(r.Affiliates).Resource(r.Commissions).Resource(r.Codes).Resource(r.Payouts).
+		Resource(r.Plans).Resource(r.Tiers).Resource(r.Campaigns).Resource(r.Program)
 	p.Widgets(r.Stats)
 	return r
 }

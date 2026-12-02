@@ -242,12 +242,16 @@ func myStats(m *affiliates.Manager, o PortalOptions) *widgets.StatsOverviewWidge
 			}
 		}
 		_, customers, _ := m.Customers(c, a.ID, 1, 1)
-		return []widgets.Stat{
+		stats := []widgets.Stat{
 			*widgets.NewStat("Owed to you", moneyList(owed)).Description("Paid out when it reaches the threshold").Color("success"),
 			*widgets.NewStat("On hold", moneyList(held)).Description("Payable after the hold period"),
 			*widgets.NewStat("Paid to you", moneyList(paid)),
 			*widgets.NewStat("Customers", strconv.Itoa(customers)).Description("Customers you referred"),
 		}
+		if a.TierName != "" {
+			stats = append(stats, *widgets.NewStat("Tier", a.TierName).Color("info"))
+		}
+		return stats
 	}).Span(3).Key("affiliate-stats")
 }
 

@@ -204,9 +204,34 @@ func (m *Manager) earn(ctx context.Context, prog *Program, rec *SaleRecord, aff 
 		}
 	}
 	lines := plan.compute(prog, rec.Sale, h)
+	var extraBps int
+	if aff.TierID != "" {
+		if tier, err := m.Tier(ctx, aff.TierID); err == nil && tier.BonusRate > 0 {
+			extraBps += tier.BonusRate
+		}
+	}
+	var mult float64
+	if camps, err := m.ActiveCampaigns(ctx, rec.Sale.At, rec.Sale.Code); err == nil {
+		var campBps int
+		for _, c := range camps {
+			if c.Multiplier > mult {
+				mult = c.Multiplier
+			}
+			if c.BonusRate > campBps {
+				campBps = c.BonusRate
+			}
+		}
+		extraBps += campBps
+	}
 	var amount int64
-	for _, l := range lines {
-		amount += l.Amount
+	for i := range lines {
+		if mult > 1 {
+			lines[i].Amount = int64(float64(lines[i].Amount)*mult + 0.5)
+		}
+		if extraBps > 0 && lines[i].Net > 0 {
+			lines[i].Amount += (lines[i].Net*int64(extraBps) + 5000) / 10000
+		}
+		amount += lines[i].Amount
 	}
 	if amount <= 0 {
 		_, err = m.finishSale(ctx, rec, SaleNone, aff.ID, "", "no rule earned anything")

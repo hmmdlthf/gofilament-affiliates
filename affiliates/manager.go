@@ -272,6 +272,8 @@ const (
 	kindRefund     = "refund"
 	kindCommission = "commission"
 	kindPayout     = "payout"
+	kindTier       = "tier"
+	kindCampaign   = "campaign"
 )
 
 type record interface {
@@ -291,6 +293,17 @@ func (p *Plan) doc() Doc {
 		d.K1 = "default"
 	}
 	return d
+}
+
+func (t *Tier) ver() *int { return &t.Version }
+func (t *Tier) doc() Doc {
+	return Doc{Kind: kindTier, ID: t.ID, Tenant: t.TenantID, Search: lower(t.Name), CreatedAt: t.CreatedAt}
+}
+
+func (c *Campaign) ver() *int { return &c.Version }
+func (c *Campaign) doc() Doc {
+	return Doc{Kind: kindCampaign, ID: c.ID, Tenant: c.TenantID, K1: strings.ToUpper(strings.TrimSpace(c.Code)),
+		Search: lower(c.Name, c.Code), CreatedAt: c.CreatedAt}
 }
 
 func (a *Affiliate) ver() *int { return &a.Version }

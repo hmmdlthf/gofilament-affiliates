@@ -235,6 +235,41 @@ type PayoutDetails struct {
 	AccountID string `json:"account_id,omitempty"`
 }
 
+// Tier is a performance level affiliates qualify for based on completed sales
+// and revenue. Higher Rank wins when multiple tiers qualify.
+type Tier struct {
+	ID         string    `json:"id"`
+	TenantID   string    `json:"tenant_id,omitempty"`
+	Name       string    `json:"name"`
+	Rank       int       `json:"rank"`
+	BonusRate  int       `json:"bonus_rate,omitempty"`  // extra basis points (500 = +5%)
+	MinSales   int       `json:"min_sales,omitempty"`   // minimum non-voided sales
+	MinRevenue int64     `json:"min_revenue,omitempty"` // minimum sale base in minor units
+	Badge      string    `json:"badge,omitempty"`
+	Archived   bool      `json:"archived,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+	Version    int       `json:"version"`
+}
+
+// Campaign is a time-bound promotional commission boost (optionally restricted
+// to a specific referral code).
+type Campaign struct {
+	ID         string    `json:"id"`
+	TenantID   string    `json:"tenant_id,omitempty"`
+	Name       string    `json:"name"`
+	Code       string    `json:"code,omitempty"` // empty = all affiliate sales
+	Active     bool      `json:"active"`
+	StartsAt   time.Time `json:"starts_at,omitempty"`
+	EndsAt     time.Time `json:"ends_at,omitempty"`
+	BonusRate  int       `json:"bonus_rate,omitempty"` // extra basis points (500 = +5%)
+	Multiplier float64   `json:"multiplier,omitempty"` // e.g. 1.5 or 2.0 (<= 1 = 1x)
+	Archived   bool      `json:"archived,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+	Version    int       `json:"version"`
+}
+
 // StatusChange is a line of an affiliate's status history.
 type StatusChange struct {
 	Status Status    `json:"status"`
@@ -251,8 +286,11 @@ type Affiliate struct {
 	Name     string `json:"name"`
 	Email    string `json:"email"`
 	// PlanID is the affiliate's commission plan; empty uses the default.
-	PlanID  string            `json:"plan_id,omitempty"`
-	Profile Profile           `json:"profile,omitempty"`
+	PlanID string `json:"plan_id,omitempty"`
+	// TierID and TierName are the affiliate's current tier (from EvaluateTiers).
+	TierID   string            `json:"tier_id,omitempty"`
+	TierName string            `json:"tier_name,omitempty"`
+	Profile  Profile           `json:"profile,omitempty"`
 	Payout  PayoutDetails     `json:"payout,omitempty"`
 	Meta    map[string]string `json:"meta,omitempty"`
 	// InviteID is the invitation they joined by.
