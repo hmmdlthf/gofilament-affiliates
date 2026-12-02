@@ -67,8 +67,11 @@ type ApplyRequest struct {
 	Name     string
 	Email    string
 	Password string // optional: sets the sign-in at once
-	Profile  Profile
-	Meta     map[string]string
+	// PasswordHash is the same as Password, already hashed with golaravel's
+	// hash.Make (a panel's sign-up form gives one).
+	PasswordHash string
+	Profile      Profile
+	Meta         map[string]string
 }
 
 // Apply records an application, pending until staff approve it. The
@@ -121,6 +124,10 @@ func (m *Manager) Apply(ctx context.Context, req ApplyRequest) (*Affiliate, erro
 	}
 	if req.Password != "" {
 		if err := m.SetPassword(ctx, a.ID, req.Password); err != nil {
+			return nil, err
+		}
+	} else if req.PasswordHash != "" {
+		if err := m.SetPasswordHash(ctx, a.ID, req.PasswordHash); err != nil {
 			return nil, err
 		}
 	}
@@ -410,6 +417,36 @@ func (m *Manager) SetPassword(ctx context.Context, id, password string) error {
 	if err != nil {
 		return err
 	}
+	return m.storeHash(ctx, a, h)
+}
+
+// SetPasswordHash stores a password already hashed with golaravel's
+// hash.Make (what a panel's change-password form gives).
+func (m *Manager) SetPasswordHash(ctx context.Context, id, passwordHash string) error {
+	if passwordHash == "" {
+		return fmt.Errorf("%w: no password", ErrInvalid)
+	}
+	a, err := m.Affiliate(ctx, id)
+	if err != nil {
+		return err
+	}
+	return m.storeHash(ctx, a, passwordHash)
+}
+
+// PasswordHash returns an affiliate's stored password hash, for a panel's
+// change-password check. It is "" until a password is set.
+func (m *Manager) PasswordHash(ctx context.Context, id string) (string, error) {
+	c, err := m.credential(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return c.Hash, nil
+}
+
+func (m *Manager) storeHash(ctx context.Context, a *Affiliate, h string) error {
 	c, err := m.credential(at(ctx, a.TenantID), a.ID)
 	if errors.Is(err, ErrNotFound) {
 		c = &credential{ID: a.ID, TenantID: a.TenantID, Email: a.Email, Hash: h, CreatedAt: m.now()}

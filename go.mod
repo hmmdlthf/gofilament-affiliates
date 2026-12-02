@@ -8,6 +8,7 @@ replace github.com/golaravel/gofilament => github.com/hmmdlthf/gofilament v1.62.
 
 require (
 	github.com/go-sql-driver/mysql v1.11.0
+	github.com/golaravel/gofilament v0.0.0-00010101000000-000000000000
 	github.com/golaravel/golaravel v1.28.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/mattn/go-sqlite3 v1.14.52
@@ -32,6 +33,7 @@ require (
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.3 // indirect
 	github.com/mitchellh/go-wordwrap v0.0.0-20150314170334-ad45545899c7 // indirect
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e // indirect
 	github.com/zclconf/go-cty v1.14.4 // indirect
 	github.com/zclconf/go-cty-yaml v1.1.0 // indirect
 	golang.org/x/crypto v0.58.0 // indirect

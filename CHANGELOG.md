@@ -4,6 +4,18 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 
 ## [Unreleased]
 
+## [v0.2.0] - 2026-12-02
+
+### Added
+- **The business's screens** (`panels.Admin(panel, m)`), for a panel with tenancy (or `Options.TenantOf`): Affiliates (applications, invite, approve, reject, suspend, reactivate, terminate, with owed, on-hold and paid balances), Referral codes, Commissions (make payable now, claw back), Payouts (record a payout), Commission plans (rules in a repeater: percent or fixed, per sale or unit, everything, categories or products, first purchase, N months or lifetime), Program settings, and a dashboard of what is owed.
+- **The affiliates' portal** (`panels.Portal(panel, m, PortalOptions)`): signs affiliates in with the module's credentials (email and password; token API, and golaravel sessions with `PortalOptions.Sessions`), with profile, change password, forgot password (`SendResetLink`) and sign-up (`Registration`, applications wait for approval). Screens: a dashboard of balances with the referral links (copy, share, QR), My details with payout details, Referral codes, Customers (names masked as the program says), Commissions, Payouts and Statement. An affiliate sees only their own records, and a token works only on its own tenant's host. Suspended affiliates are locked out at once.
+- **Public routes** (`Manager.Routes`): `/r/:code` counts the click, sets the signed referral cookie and redirects to the landing page (`?to=/path` stays on the app); `/join` is the invitation page and, for open programs, the sign-up form. `ReferralLink`, `ReferralCookie`, and options `ReferralPath`, `LandingURL`, `CookieName`, `PortalURL`, `Scope` (puts a request in its tenant's scope, from the host).
+- `AccessToken` and `AffiliateByToken` (portal tokens, signed with `LinkKey`, `TokenHours`), `PasswordHash` and `SetPasswordHash`, and `ApplyRequest.PasswordHash` (a panel's sign-up gives a hash).
+- The screens are ordinary resources and widgets, so the Flutter admin shows them with no new widget.
+
+### Changed
+- Requires gofilament v1.62.0.
+
 ## [v0.1.1] - 2026-12-02
 
 ### Added
@@ -30,6 +42,7 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 - **Events:** `affiliates.commission.created`, `.payable`, `.reversed`, `affiliates.payout.recorded`, `.payout.updated`, `affiliates.affiliate.<status>` and `affiliates.invited`.
 - The **orders hook** interface (`Catalog`, `PlaceOrder`, `Orders`), declared for later phases.
 
-[Unreleased]: https://github.com/hmmdlthf/gofilament-affiliates/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/hmmdlthf/gofilament-affiliates/compare/v0.2.0...HEAD
+[v0.2.0]: https://github.com/hmmdlthf/gofilament-affiliates/releases/tag/v0.2.0
 [v0.1.1]: https://github.com/hmmdlthf/gofilament-affiliates/releases/tag/v0.1.1
 [v0.1.0]: https://github.com/hmmdlthf/gofilament-affiliates/releases/tag/v0.1.0
