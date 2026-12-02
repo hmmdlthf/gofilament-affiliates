@@ -1,0 +1,212 @@
+# gofilament-affiliates
+
+A multi-tenant, source-agnostic **affiliate engine** for [golaravel](https://github.com/hmmdlthf/golaravel) and [GoFilament](https://github.com/hmmdlthf/gofilament) apps.
+
+Each tenant (a shop on your SaaS, or the app itself) runs its own affiliate program. People refer customers or take orders and earn commission on the sales **your app pushes in**. The engine does not know what a sale is made of: a POS, a web shop and a booking system can all feed it.
+
+- **Tenant scope** from the context, like golaravel `payment` and `ledger`. Every record has a `TenantID`, and it fails closed.
+- **Programs and plans:** currency, join mode, hold days, payout threshold, coupon discount and name masking per tenant; commission rules (percent or fixed, per sale or per unit, for everything, a category or chosen products, for the first purchase, N months or for life).
+- **Affiliates:** applications, signed invitation links, approve, reject, suspend, reactivate and terminate with a status history, a profile with payout details, and their own sign-in (an email and a golaravel `hash` password, plus a reset token), so your app needs no user table for them.
+- **Codes and attribution:** codes unique per tenant with click and signup counts, a signed referral cookie, first or last touch, an attribution window, and a self-referral hook.
+- **Commissions** on hold, then payable, then paid. Refunds and voids reverse them in proportion, and a negative balance is carried forward.
+- **Money in golaravel `ledger`,** per tenant, with idempotent keys: `affiliate:{id}:hold`, `:payable`, `:in_transit` and `:paid`.
+- **Payouts:** record cash, bank or credit payouts, or send batches through golaravel payout drivers (Stripe Connect, PayPal, `manual_payout`) in the tenant's own payment scope.
+- **Events** for your own books. The engine never touches your tables.
+- **SQL store** (SQLite, MySQL, Postgres, with an optional table prefix) or a **memory store**.
+
+This is v0.1: the engine (`affiliates`). GoFilament screens for the business and the affiliate portal come next.
+
+## Install
+
+```bash
+go get github.com/golaravel/gofilament-affiliates
+```
+
+The module needs golaravel `v1.27.0` or later. Like the other `golaravel` modules it is served from the `hmmdlthf` repositories, so add the replace directives to your `go.mod`:
+
+```
+replace github.com/golaravel/golaravel => github.com/hmmdlthf/golaravel v1.27.0
+replace github.com/golaravel/gofilament => github.com/hmmdlthf/gofilament v1.62.0
+```
+
+## Wiring
+
+```go
+db, _ := sql.Open("pgx", dsn)
+store, _ := affiliates.NewSQLStore(db, database.Postgres, "platform_") // table platform_affiliate_docs
+_ = store.Migrate(ctx)                                                 // or create the table in your own migration
+
+m, err := affiliates.New(affiliates.Options{
+	Store: store,
+	// Money lives in golaravel's ledger. Use Tenancy so each tenant has its own books.
+	Ledger: ledger.New(ledger.Options{Store: ledgerStore, Tenancy: true}),
+	// Optional: payout batches through golaravel's payout drivers, and the
+	// dispatcher both share (the engine listens for payout events on it).
+	Payments: payments,
+	Events:   dispatcher,
+	// Signs invitation links and referral cookies.
+	LinkKey: []byte(os.Getenv("AFFILIATE_LINK_KEY")),
+	BaseURL: "https://shop.example.com",
+	// Optional: refuse an affiliate's own purchases.
+	IsSelf: func(ctx context.Context, a *affiliates.Affiliate, customerRef, email string) bool {
+		return customers.IsStaffOrOwner(ctx, a.Email, customerRef)
+	},
+})
+```
+
+Call `m.RunDue(ctx)` from a scheduler every few minutes to release commissions whose hold ended. Pass `privacy.WithBypassTenancy(ctx)` to do every tenant at once.
+
+## The tenant scope
+
+```go
+ctx = affiliates.ForTenant(ctx, "pudding")   // one tenant's program
+ctx = affiliates.ForPlatform(ctx)            // the app's own program (TenantID "")
+ctx = privacy.WithTenantID(ctx, "pudding")   // the same as ForTenant
+ctx = privacy.WithBypassTenancy(ctx)         // reads see every tenant; writes need one of the above
+```
+
+Without any of them every call returns `privacy.ErrTenantMissing`. A record of another tenant answers `ErrNotFound`, so ids cannot be probed. Events and background work take the scope from the record they touch.
+
+## A program
+
+```go
+m.SaveProgram(ctx, affiliates.Program{
+	Name: "Pudding Pals", Currency: "USD",
+	JoinMode: affiliates.JoinBoth, // invite, open or both
+	HoldDays: 14, PayoutThreshold: 2500,
+	Coupon:   affiliates.Discount{Type: affiliates.DiscountPercent, Value: 500}, // 5% off with a code
+	MaskCustomerNames: true,
+	EarnOn:     affiliates.EarnOnPayment, // a credit sale earns when paid (or EarnOnBilled)
+	Touch:      affiliates.FirstTouch,    // or LastTouch
+	WindowDays: 30,                       // 0 never expires
+})
+
+m.SavePlan(ctx, affiliates.Plan{Name: "Standard", Default: true, Rules: []affiliates.Rule{
+	{Type: affiliates.Percent, Rate: 1000},                                               // 10% of the net
+	{Type: affiliates.Percent, Rate: 2000, Match: affiliates.MatchCategory, Refs: []string{"drinks"}},
+	{Type: affiliates.Fixed, Amount: 100, Per: affiliates.PerUnit, Match: affiliates.MatchProduct, Refs: []string{"gift-box"}},
+	{Type: affiliates.Fixed, Amount: 500, Duration: affiliates.FirstPurchase},            // 5.00 on a customer's first purchase
+}})
+```
+
+For each line the most specific percent or per-unit rule wins (product, then category, then everything). A fixed amount per sale is earned once, by the most specific matching rule, and spread over its lines by net. Rates are basis points, amounts are minor units. Fixed amounts are in the program's currency. A rule can earn on the customer's first purchase only (`FirstPurchase`), for `Months` months after it (`ForMonths`), or for life (the default).
+
+An affiliate has their own plan (`SetPlan`), or the default one.
+
+## Affiliates
+
+```go
+// by invitation: mail m.InviteURL(token); the invitee accepts and is active at once
+inv, token, _ := m.Invite(ctx, affiliates.InviteRequest{Email: "ann@example.com", Name: "Ann", By: "owner"})
+a, _ := m.AcceptInvite(ctx, token, affiliates.AcceptRequest{Password: "a long password"})
+
+// or by application (the program must be open): pending until staff approve
+a, _ = m.Apply(ctx, affiliates.ApplyRequest{Name: "Bob", Email: "bob@example.com"})
+m.Approve(ctx, a.ID, "owner")      // or Reject, Suspend, Reactivate, Terminate (each with a status history)
+
+// a portal's sign-in
+a, err := m.CheckCredentials(ctx, email, password)  // ErrCredentials, or ErrStatus when not active
+resetToken, _ := m.RequestPasswordReset(ctx, email) // mail it; one hour
+m.ResetPassword(ctx, resetToken, newPassword)
+```
+
+Passwords are golaravel `hash` hashes kept apart from the affiliate. Only active affiliates sign in, create codes or earn on new sales; a suspended or terminated affiliate keeps what they earned.
+
+## Codes and attribution
+
+```go
+c, _ := m.CreateCode(ctx, a.ID, "ANN10", "flyer") // empty code: made from the name; unique per tenant
+cp, _ := m.Coupon(ctx, "ann10")                   // the till: the discount the program gives for a code
+
+cookie, _ := m.Click(ctx, "ANN10")                // /r/<code>: counts a click, returns the signed cookie to set
+link, err := m.AttributeFromCookie(ctx, customerRef, cookie)
+link, err = m.Attribute(ctx, customerRef, "ANN10")
+link, err = m.AttributeWith(ctx, affiliates.AttributeRequest{CustomerRef: ref, Code: "ANN10", Name: "Jane Doe", Email: "jane@example.com"})
+```
+
+- **First touch** keeps the customer's first affiliate. **Last touch** moves a customer who has not bought yet to the newest. Either way, a customer's first credited purchase **locks** the link: after that only staff move them (`MoveCustomer`, `ReleaseCustomer`).
+- **The window** (`Program.WindowDays`) is how old a referral cookie may be, and how long a customer who has not bought stays linked. A purchase ends the window.
+- **Self-referral** is refused (`ErrSelfReferral`) when the customer's email is the affiliate's or `Options.IsSelf` says so. A sale earns nothing in that case.
+- `Customers(ctx, affiliateID, ...)` lists an affiliate's customers with sales and earnings, names masked when the program says so.
+
+## Feeding sales
+
+```go
+c, err := m.RecordSale(ctx, affiliates.Sale{
+	Ref: "bill-1042", CustomerRef: "cust-7", Code: "ANN10", Currency: "USD", At: time.Now(),
+	Lines: []affiliates.SaleLine{{Ref: "1", ProductRef: "pud-caramel", CategoryRef: "puddings", Qty: 2, Net: 7000}},
+})
+
+m.RecordRefund(ctx, affiliates.Refund{SaleRef: "bill-1042", Ref: "return-9",
+	Lines: []affiliates.RefundLine{{LineRef: "1", Qty: 1, Net: 3500}}}) // no lines: the whole sale
+m.VoidSale(ctx, "bill-1042")
+m.SalePaid(ctx, "inv-12") // a Sale{Credit: true} earns when paid (EarnOnPayment)
+```
+
+The engine credits the affiliate in this order: **a code on the sale**, then **the customer's link**, then **the agent who placed the order** (`Sale.AgentID`). It then finds the plan and its rules and earns the commission. `RecordSale` returns `nil` when nothing was earned; `SaleByRef` says why.
+
+All three are **idempotent**: `RecordSale` per `Ref`, `RecordRefund` per refund `Ref`, `VoidSale` per sale. A replay returns the same result and changes nothing, and finishes a sale a crash left half done.
+
+## Commissions and money
+
+A commission is `pending` (on hold) for the program's hold days, becomes `payable` in `RunDue`, and `paid` once payouts cover it (oldest first). A refund or void during the hold lowers what will become payable; after it, it is a **clawback** against the payable balance. The balance may go **negative**, and later commissions pay it off first; nobody is paid while it is negative.
+
+| Ledger account | Meaning |
+|---|---|
+| `affiliates:commission_expense` | what the program has earned in total (an expense), per tenant |
+| `affiliate:{id}:hold` | commission in its hold period |
+| `affiliate:{id}:payable` | what is owed (negative after a clawback) |
+| `affiliate:{id}:in_transit` | in payout batches sent and not yet paid |
+| `affiliate:{id}:paid` | paid out so far |
+
+`Balances(ctx, affiliateID)` returns them per currency, `Statement(ctx, affiliateID, "USD", from, to)` the payable account's lines with opening and closing balances, and `RepairLedger` re-posts anything a crash left out (every key is derived from the record, so reposting is safe).
+
+## Payouts
+
+```go
+// paid outside the engine: cash, bank, credit against what they owe the shop
+m.RecordPayout(ctx, affiliates.PayoutRequest{AffiliateID: a.ID, Amount: 2500, Currency: "USD", Method: "cash", By: "owner", Key: "drawer-17"})
+
+// through golaravel payout drivers, in the tenant's payment scope
+m.SetUpPayoutAccount(ctx, a.ID, gatewayID, "USD", map[string]string{"account_holder": "Ann Lee", "account_number": "…"})
+batches, skipped, _ := m.CreatePayoutBatches(ctx, "January", "owner") // one draft batch per gateway; amounts move to in_transit
+m.SendPayoutBatch(ctx, batches[0].Batch.ID, "owner")                  // or CancelPayoutBatch: the money returns to payable
+```
+
+Batches include every affiliate owed at least `Program.PayoutThreshold` who has an active payout account; the rest are returned as `skipped`. Payout events (`payout.updated`) then settle the ledger: paid goes to `paid`, failed or canceled goes back to `payable`, returned after paying goes back to `payable`. With golaravel's `manual_payout` driver staff mark each payout paid.
+
+## Events
+
+Dispatched on the `Options.Events` dispatcher (default the global one) with an `affiliates.Event` payload (`TenantID`, `Affiliate`, `Commission`, `Payout`, `Invite`, `Amount`, `Currency`, `Reason`, `At`). Post into your own books from them.
+
+| Event | When | `Amount` |
+|---|---|---|
+| `affiliates.commission.created` | a sale earned a commission | the commission |
+| `affiliates.commission.payable` | its hold ended | what became payable |
+| `affiliates.commission.reversed` | a refund, void or clawback took some back | the part taken back |
+| `affiliates.payout.recorded` | `RecordPayout` | the payout |
+| `affiliates.payout.updated` | a batched payout changed status | the payout |
+| `affiliates.affiliate.<status>` | `pending`, `active`, `rejected`, `suspended`, `terminated` | |
+| `affiliates.invited` | an invitation was made | |
+
+## Orders hook
+
+`affiliates.Orders` (`Catalog`, `PlaceOrder`, `Orders`) is the interface your app implements so a portal's *Orders* screen can be generic while the order lives in your app. It is declared in v0.1 (`Options.Orders`, `Manager.OrdersHook`) and not used yet. An agent's orders reach the engine like any sale, with `Sale.AgentID`.
+
+## Storage
+
+`NewSQLStore(db, dialect, prefix)` keeps every record in one table, `{prefix}affiliate_docs`, on SQLite, MySQL and Postgres; `Migrate` creates it (and may be run again). `Table()` gives its name for your own migrations. `NewMemoryStore()` is for tests and demos.
+
+## Tests
+
+```bash
+go test ./...
+TEST_PG_URL='postgres://user@127.0.0.1:5432/db?sslmode=disable' go test ./...   # adds Postgres
+TEST_MYSQL_DSN='user:pass@tcp(127.0.0.1:3306)/db' go test ./...                 # adds MySQL
+```
+
+For local work on golaravel or gofilament together with this module, add a `go.work` with `use . ../golaravel ../gofilament` (it is not committed).
+
+## License
+
+MIT
