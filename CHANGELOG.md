@@ -4,6 +4,16 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 
 ## [Unreleased]
 
+## [v0.1.1] - 2026-12-02
+
+### Added
+- `AffiliateBalances` lists affiliates with their balances for a screen of the whole program, reading every balance in one ledger query (golaravel `BalancesByPrefix`).
+
+### Changed
+- `New` refuses a `Ledger` built without `Tenancy` (golaravel `Ledger.Tenancy`).
+- The tenant scope now uses golaravel's public `pkg/tenantscope`.
+- Requires golaravel v1.28.0.
+
 ## [v0.1.0] - 2026-12-02
 
 ### Added
@@ -20,5 +30,6 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 - **Events:** `affiliates.commission.created`, `.payable`, `.reversed`, `affiliates.payout.recorded`, `.payout.updated`, `affiliates.affiliate.<status>` and `affiliates.invited`.
 - The **orders hook** interface (`Catalog`, `PlaceOrder`, `Orders`), declared for later phases.
 
-[Unreleased]: https://github.com/hmmdlthf/gofilament-affiliates/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/hmmdlthf/gofilament-affiliates/compare/v0.1.1...HEAD
+[v0.1.1]: https://github.com/hmmdlthf/gofilament-affiliates/releases/tag/v0.1.1
 [v0.1.0]: https://github.com/hmmdlthf/gofilament-affiliates/releases/tag/v0.1.0

@@ -392,3 +392,69 @@ func (m *Manager) markPaid(ctx context.Context, tenant, affID string) error {
 }
 
 func lctx2(ctx context.Context, tenant string) context.Context { return ForTenant(ctx, tenant) }
+
+// AffiliateBalance is an affiliate with their balances.
+type AffiliateBalance struct {
+	Affiliate *Affiliate
+	Balances  []Balance
+}
+
+// AffiliateBalances lists affiliates (newest first) with their balances for
+// a screen of the whole program. It reads every balance in one ledger query
+// (golaravel BalancesByPrefix), not one per account. It works in one
+// tenant's scope.
+func (m *Manager) AffiliateBalances(ctx context.Context, q AffiliateQuery) ([]AffiliateBalance, int, error) {
+	t, err := writeTenant(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	list, n, err := m.Affiliates(ctx, q)
+	if err != nil {
+		return nil, 0, err
+	}
+	rows, _, err := m.ledger.BalancesByPrefix(lctx(ctx, t), ledger.AccountQuery{CodePrefix: "affiliate:", Type: ledger.Liability})
+	if err != nil {
+		return nil, 0, err
+	}
+	kinds := map[string]int{"hold": 0, "payable": 1, "in_transit": 2, "paid": 3}
+	by := map[string]map[string]*Balance{} // affiliate id -> currency -> balance
+	for _, r := range rows {
+		parts := strings.Split(r.Account.Code, ":")
+		if len(parts) != 3 {
+			continue
+		}
+		kind, ok := kinds[parts[2]]
+		if !ok {
+			continue
+		}
+		for _, b := range r.Balances {
+			if by[parts[1]] == nil {
+				by[parts[1]] = map[string]*Balance{}
+			}
+			x := by[parts[1]][b.Currency]
+			if x == nil {
+				x = &Balance{Currency: b.Currency}
+				by[parts[1]][b.Currency] = x
+			}
+			switch kind {
+			case 0:
+				x.Hold = b.Normal
+			case 1:
+				x.Payable = b.Normal
+			case 2:
+				x.InTransit = b.Normal
+			default:
+				x.Paid = b.Normal
+			}
+		}
+	}
+	out := make([]AffiliateBalance, len(list))
+	for i, a := range list {
+		out[i].Affiliate = a
+		for _, b := range by[a.ID] {
+			out[i].Balances = append(out[i].Balances, *b)
+		}
+		sort.Slice(out[i].Balances, func(x, y int) bool { return out[i].Balances[x].Currency < out[i].Balances[y].Currency })
+	}
+	return out, n, nil
+}

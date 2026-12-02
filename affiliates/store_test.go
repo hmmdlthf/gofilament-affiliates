@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/golaravel/gofilament-affiliates/affiliates"
+	"github.com/golaravel/golaravel/pkg/ledger"
+	"github.com/golaravel/golaravel/pkg/privacy"
 )
 
 // the app's orders hook is declared for later phases
@@ -27,6 +29,8 @@ func TestOptionsAreChecked(t *testing.T) {
 	_, err = affiliates.New(affiliates.Options{Store: affiliates.NewMemoryStore()})
 	is(t, err, affiliates.ErrInvalid)
 	e := newEnv(t, affiliates.NewMemoryStore())
+	_, err = affiliates.New(affiliates.Options{Store: affiliates.NewMemoryStore(), Ledger: ledger.New(ledger.Options{})})
+	is(t, err, affiliates.ErrInvalid) // a ledger without tenancy
 	m, err := affiliates.New(affiliates.Options{Store: affiliates.NewMemoryStore(), Ledger: e.led, Orders: noOrders{}})
 	ok(t, err)
 	if m.OrdersHook() == nil {
@@ -118,4 +122,35 @@ func TestSQLStoreRejectsABadPrefix(t *testing.T) {
 	s, err := affiliates.NewSQLStore(nil, "sqlite", "platform_")
 	ok(t, err)
 	eq(t, "table", s.Table(), "platform_affiliate_docs")
+}
+
+func TestAffiliateBalancesInOneRead(t *testing.T) {
+	each(t, func(t *testing.T, e *env) {
+		s := e.shop(t, "pudding", nil)
+		bo := e.affiliate(t, s.ctx, "bo@pudding.test", "Bo Chan")
+		idle := e.affiliate(t, s.ctx, "cy@pudding.test", "Cy Dee")
+		e.shop(t, "cakes", nil)
+		e.earnPayable(t, s, s.aff, "b1", 10000)
+		e.earnPayable(t, s, bo, "b2", 30000)
+		e.clock.days(8)
+		must(e.m.RunDue(s.ctx))
+		e.earnPayable(t, s, bo, "b3", 20000) // still on hold
+		_, err := e.m.RecordPayout(s.ctx, affiliates.PayoutRequest{AffiliateID: bo.ID, Amount: 1000, Currency: "USD"})
+		ok(t, err)
+		rows, n, err := e.m.AffiliateBalances(s.ctx, affiliates.AffiliateQuery{})
+		ok(t, err)
+		eq(t, "affiliates", n, 3)
+		got := map[string]affiliates.AffiliateBalance{}
+		for _, r := range rows {
+			got[r.Affiliate.ID] = r
+		}
+		eq(t, "ann payable", got[s.aff.ID].Balances[0].Payable, int64(1000))
+		b := got[bo.ID].Balances[0]
+		eq(t, "bo payable", b.Payable, int64(2000))
+		eq(t, "bo hold", b.Hold, int64(2000))
+		eq(t, "bo paid", b.Paid, int64(1000))
+		eq(t, "idle affiliate has none", len(got[idle.ID].Balances), 0)
+		_, _, err = e.m.AffiliateBalances(context.Background(), affiliates.AffiliateQuery{})
+		is(t, err, privacy.ErrTenantMissing)
+	})
 }

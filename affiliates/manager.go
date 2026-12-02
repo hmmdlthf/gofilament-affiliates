@@ -37,8 +37,9 @@ import (
 // Options configure a Manager.
 type Options struct {
 	Store Store
-	// Ledger keeps the money. Build it with Tenancy: true so every tenant
-	// has its own books; the engine posts in the tenant of each record.
+	// Ledger keeps the money. It must be built with Tenancy: true so every
+	// tenant has its own books (New refuses one that is not); the engine
+	// posts in the tenant of each record.
 	Ledger *ledger.Ledger
 	// Payments pays affiliates through golaravel payout drivers
 	// (CreatePayoutBatches). Optional: without it only manual payouts
@@ -97,6 +98,9 @@ func New(opts Options) (*Manager, error) {
 	}
 	if opts.Ledger == nil {
 		return nil, fmt.Errorf("%w: Ledger is required", ErrInvalid)
+	}
+	if !opts.Ledger.Tenancy() {
+		return nil, fmt.Errorf("%w: build the Ledger with Tenancy: true, so each tenant has its own books", ErrInvalid)
 	}
 	m := &Manager{store: opts.Store, ledger: opts.Ledger, payments: opts.Payments, isSelf: opts.IsSelf, orders: opts.Orders,
 		key: opts.LinkKey, baseURL: strings.TrimRight(opts.BaseURL, "/"), joinPath: "/" + strings.Trim(pick(opts.JoinPath, "/join"), "/"),

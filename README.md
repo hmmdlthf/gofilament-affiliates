@@ -22,10 +22,10 @@ This is v0.1: the engine (`affiliates`). GoFilament screens for the business and
 go get github.com/golaravel/gofilament-affiliates
 ```
 
-The module needs golaravel `v1.27.0` or later. Like the other `golaravel` modules it is served from the `hmmdlthf` repositories, so add the replace directives to your `go.mod`:
+The module needs golaravel `v1.28.0` or later. Like the other `golaravel` modules it is served from the `hmmdlthf` repositories, so add the replace directives to your `go.mod`:
 
 ```
-replace github.com/golaravel/golaravel => github.com/hmmdlthf/golaravel v1.27.0
+replace github.com/golaravel/golaravel => github.com/hmmdlthf/golaravel v1.28.0
 replace github.com/golaravel/gofilament => github.com/hmmdlthf/gofilament v1.62.0
 ```
 
@@ -38,7 +38,7 @@ _ = store.Migrate(ctx)                                                 // or cre
 
 m, err := affiliates.New(affiliates.Options{
 	Store: store,
-	// Money lives in golaravel's ledger. Use Tenancy so each tenant has its own books.
+	// Money lives in golaravel's ledger, which must have Tenancy so each tenant has its own books.
 	Ledger: ledger.New(ledger.Options{Store: ledgerStore, Tenancy: true}),
 	// Optional: payout batches through golaravel's payout drivers, and the
 	// dispatcher both share (the engine listens for payout events on it).
@@ -159,7 +159,7 @@ A commission is `pending` (on hold) for the program's hold days, becomes `payabl
 | `affiliate:{id}:in_transit` | in payout batches sent and not yet paid |
 | `affiliate:{id}:paid` | paid out so far |
 
-`Balances(ctx, affiliateID)` returns them per currency, `Statement(ctx, affiliateID, "USD", from, to)` the payable account's lines with opening and closing balances, and `RepairLedger` re-posts anything a crash left out (every key is derived from the record, so reposting is safe).
+`Balances(ctx, affiliateID)` returns them per currency, `AffiliateBalances` every affiliate's in one ledger read, `Statement(ctx, affiliateID, "USD", from, to)` the payable account's lines with opening and closing balances, and `RepairLedger` re-posts anything a crash left out (every key is derived from the record, so reposting is safe).
 
 ## Payouts
 
