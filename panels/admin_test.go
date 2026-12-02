@@ -156,3 +156,113 @@ func TestAdminScreens(t *testing.T) {
 		t.Fatalf("status %s", got.Status)
 	}
 }
+
+func TestProgramAndPlanScreens(t *testing.T) {
+	a := newApp(t)
+	ctx := affiliates.ForTenant(context.Background(), "pudding")
+
+	// before it is saved the screen shows the defaults
+	_, out := a.call(t, "pudding", "GET", "affiliate-program", nil)
+	if !strings.Contains(out, "Not yet") {
+		t.Fatalf("defaults: %s", out)
+	}
+	if code, out := a.call(t, "pudding", "PUT", "affiliate-program/program", map[string]any{"currency": "xx"}); code != 422 || !strings.Contains(out, "currency") {
+		t.Fatalf("bad currency: %d %s", code, out)
+	}
+	if code, out := a.call(t, "pudding", "PUT", "affiliate-program/program", map[string]any{"name": "Pudding Pals", "currency": "usd", "join_mode": "both",
+		"hold_days": "10", "payout_threshold": "25.00", "touch": "last", "window_days": "14", "mask_customer_names": true,
+		"coupon_type": "percent", "coupon_value": "7.5"}); code >= 300 {
+		t.Fatalf("save program: %d %s", code, out)
+	}
+	p, _ := a.m.Program(ctx)
+	if !p.Saved || p.Currency != "USD" || p.JoinMode != affiliates.JoinBoth || p.HoldDays != 10 || p.PayoutThreshold != 2500 ||
+		p.Touch != affiliates.LastTouch || p.WindowDays != 14 || !p.MaskCustomerNames || p.Coupon.Type != affiliates.DiscountPercent || p.Coupon.Value != 750 {
+		t.Fatalf("program %+v", p)
+	}
+	// a partial update keeps the rest
+	if code, out := a.call(t, "pudding", "PUT", "affiliate-program/program", map[string]any{"hold_days": "3"}); code >= 300 {
+		t.Fatalf("partial: %d %s", code, out)
+	}
+	if p, _ = a.m.Program(ctx); p.HoldDays != 3 || p.Currency != "USD" || p.Coupon.Value != 750 || p.PayoutThreshold != 2500 {
+		t.Fatalf("after partial %+v", p)
+	}
+	if _, out := a.call(t, "cakes", "GET", "affiliate-program", nil); strings.Contains(out, "Pudding Pals") {
+		t.Fatalf("program leaks across tenants: %s", out)
+	}
+
+	// plans, with their rules
+	rules := []any{
+		map[string]any{"type": "percent", "rate": "12.5", "match": "all", "duration": "lifetime"},
+		map[string]any{"type": "fixed", "amount": "2.00", "per": "unit", "match": "category", "refs": "drinks, snacks", "duration": "months", "months": "6"},
+	}
+	if code, out := a.call(t, "pudding", "POST", "affiliate-plans", map[string]any{"name": "Gold", "default": true, "rule_items": rules}); code >= 300 {
+		t.Fatalf("create plan: %d %s", code, out)
+	}
+	plans, _ := a.m.Plans(ctx)
+	if len(plans) != 1 || !plans[0].Default || len(plans[0].Rules) != 2 {
+		t.Fatalf("plans %+v", plans)
+	}
+	r0, r1 := plans[0].Rules[0], plans[0].Rules[1]
+	if r0.Type != affiliates.Percent || r0.Rate != 1250 || r1.Type != affiliates.Fixed || r1.Amount != 200 || r1.Per != affiliates.PerUnit ||
+		r1.Match != affiliates.MatchCategory || len(r1.Refs) != 2 || r1.Refs[1] != "snacks" || r1.Duration != affiliates.ForMonths || r1.Months != 6 {
+		t.Fatalf("rules %+v", plans[0].Rules)
+	}
+	_, out = a.call(t, "pudding", "GET", "affiliate-plans", nil)
+	if !strings.Contains(out, "12.5% on everything") || !strings.Contains(out, "USD 2.00 per unit on category drinks, snacks, for 6 months") {
+		t.Fatalf("plan list: %s", out)
+	}
+	_, out = a.call(t, "pudding", "GET", "affiliate-plans/"+plans[0].ID, nil)
+	if !strings.Contains(out, `"rate":"12.5"`) || !strings.Contains(out, `"amount":"2.00"`) {
+		t.Fatalf("plan record: %s", out)
+	}
+	if code, out := a.call(t, "pudding", "PUT", "affiliate-plans/"+plans[0].ID, map[string]any{"name": "Gold+", "default": true,
+		"rule_items": []any{map[string]any{"type": "percent", "rate": "15"}}}); code >= 300 {
+		t.Fatalf("edit plan: %d %s", code, out)
+	}
+	if got, _ := a.m.Plan(ctx, plans[0].ID); got.Name != "Gold+" || len(got.Rules) != 1 || got.Rules[0].Rate != 1500 {
+		t.Fatalf("edited %+v", got)
+	}
+	if code, out := a.call(t, "pudding", "POST", "affiliate-plans", map[string]any{"name": "Bad", "rule_items": []any{map[string]any{"type": "percent", "rate": "250"}}}); code != 422 {
+		t.Fatalf("bad rate: %d %s", code, out)
+	}
+	if code, out := a.call(t, "pudding", "POST", "affiliate-plans", map[string]any{"name": "Empty"}); code != 422 {
+		t.Fatalf("no rules: %d %s", code, out)
+	}
+	if _, out := a.call(t, "cakes", "GET", "affiliate-plans", nil); strings.Contains(out, "Gold") {
+		t.Fatalf("plans leak across tenants: %s", out)
+	}
+	if code, _ := a.call(t, "cakes", "PUT", "affiliate-plans/"+plans[0].ID, map[string]any{"name": "Hijack", "rule_items": rules}); code < 400 {
+		t.Fatal("another tenant edited a plan")
+	}
+}
+
+func TestAdminCodes(t *testing.T) {
+	a := newApp(t)
+	ctx := affiliates.ForTenant(context.Background(), "pudding")
+	a.m.SaveProgram(ctx, affiliates.Program{Currency: "USD"})
+	_, tok, _ := a.m.Invite(ctx, affiliates.InviteRequest{Email: "ann@x.test", Name: "Ann Lee"})
+	ann, _ := a.m.AcceptInvite(ctx, tok, affiliates.AcceptRequest{Password: "correct horse"})
+	if code, out := a.call(t, "pudding", "POST", "affiliate-codes", map[string]any{"affiliate_id": ann.ID, "code": "ann10", "label": "Flyer"}); code >= 300 {
+		t.Fatalf("create: %d %s", code, out)
+	}
+	if code, out := a.call(t, "pudding", "POST", "affiliate-codes", map[string]any{"affiliate_id": ann.ID, "code": "ANN10"}); code != 422 {
+		t.Fatalf("duplicate: %d %s", code, out)
+	}
+	_, out := a.call(t, "pudding", "GET", "affiliate-codes", nil)
+	if !strings.Contains(out, "ANN10") || !strings.Contains(out, "Ann Lee") || !strings.Contains(out, "/r/ANN10") {
+		t.Fatalf("list: %s", out)
+	}
+	c, _ := a.m.CodeByValue(ctx, "ANN10")
+	if code, out := a.call(t, "pudding", "POST", "affiliate-codes/"+c.ID+"/actions/off", map[string]any{}); code != 200 {
+		t.Fatalf("off: %d %s", code, out)
+	}
+	if c, _ = a.m.CodeByValue(ctx, "ANN10"); c.Active {
+		t.Fatal("still on")
+	}
+	if _, out := a.call(t, "cakes", "GET", "affiliate-codes", nil); strings.Contains(out, "ANN10") {
+		t.Fatalf("leak: %s", out)
+	}
+	if code, _ := a.call(t, "cakes", "POST", "affiliate-codes/"+c.ID+"/actions/on", map[string]any{}); code < 400 {
+		t.Fatal("another tenant turned a code on")
+	}
+}

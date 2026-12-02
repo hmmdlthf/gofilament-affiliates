@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strings"
 	"time"
 
@@ -60,8 +61,24 @@ type Options struct {
 	LinkKey []byte
 	// BaseURL is the app's public URL, for InviteURL.
 	BaseURL string
-	// JoinPath is where the invitation page is, default "/join".
+	// JoinPath is where the join page is mounted by Routes, default "/join".
 	JoinPath string
+	// ReferralPath is where referral links are mounted by Routes, default
+	// "/r/" (the link is BaseURL + ReferralPath + code).
+	ReferralPath string
+	// LandingURL is where a referral link sends visitors; default BaseURL,
+	// or "/" without one. A relative ?to=/path on the link overrides it.
+	LandingURL string
+	// CookieName is the referral cookie; default "aff_ref".
+	CookieName string
+	// PortalURL is where the join page sends a new affiliate to sign in.
+	PortalURL string
+	// Scope puts a request into its tenant's scope for Routes (from the
+	// host, say). Default: the request's own context, which must already
+	// carry the tenant (privacy.WithTenantID) or the routes answer 404.
+	Scope func(ctx context.Context, r *http.Request) context.Context
+	// TokenHours is how long portal access tokens last (default 12).
+	TokenHours int
 	// InviteDays is how long invitations last (default 14).
 	InviteDays int
 	// ResetMinutes is how long a password reset token lasts (default 60).
@@ -75,19 +92,22 @@ type Options struct {
 
 // Manager runs the affiliate programs.
 type Manager struct {
-	store               Store
-	ledger              *ledger.Ledger
-	payments            *payment.Manager
-	dispatch            func(name string, payload any)
-	isSelf              func(ctx context.Context, a *Affiliate, customerRef, email string) bool
-	orders              Orders
-	key                 []byte
-	baseURL             string
-	joinPath            string
-	inviteTTL, resetTTL time.Duration
-	defHold             int
-	now                 func() time.Time
-	log                 *slog.Logger
+	store                               Store
+	ledger                              *ledger.Ledger
+	payments                            *payment.Manager
+	dispatch                            func(name string, payload any)
+	isSelf                              func(ctx context.Context, a *Affiliate, customerRef, email string) bool
+	orders                              Orders
+	key                                 []byte
+	baseURL                             string
+	joinPath                            string
+	refPath, landing, cookie, portalURL string
+	scopeFn                             func(ctx context.Context, r *http.Request) context.Context
+	tokenTTL                            time.Duration
+	inviteTTL, resetTTL                 time.Duration
+	defHold                             int
+	now                                 func() time.Time
+	log                                 *slog.Logger
 }
 
 // New returns a Manager. With Payments set it listens for payout events to
@@ -106,6 +126,12 @@ func New(opts Options) (*Manager, error) {
 		key: opts.LinkKey, baseURL: strings.TrimRight(opts.BaseURL, "/"), joinPath: "/" + strings.Trim(pick(opts.JoinPath, "/join"), "/"),
 		inviteTTL: time.Duration(max(opts.InviteDays, 0)) * 24 * time.Hour, resetTTL: time.Duration(max(opts.ResetMinutes, 0)) * time.Minute,
 		defHold: opts.DefaultHoldDays, now: opts.Now, log: opts.Logger}
+	m.refPath = "/" + strings.Trim(pick(opts.ReferralPath, "/r/"), "/") + "/"
+	m.landing, m.cookie, m.portalURL, m.scopeFn = pick(opts.LandingURL, m.baseURL, "/"), pick(opts.CookieName, "aff_ref"), opts.PortalURL, opts.Scope
+	m.tokenTTL = time.Duration(max(opts.TokenHours, 0)) * time.Hour
+	if m.tokenTTL == 0 {
+		m.tokenTTL = 12 * time.Hour
+	}
 	if m.inviteTTL == 0 {
 		m.inviteTTL = 14 * 24 * time.Hour
 	}

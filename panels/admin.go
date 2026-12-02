@@ -18,6 +18,9 @@ type AdminResources struct {
 	Affiliates  *filament.BaseResource[*AffiliateRow]
 	Commissions *filament.BaseResource[*CommissionRow]
 	Payouts     *filament.BaseResource[*PayoutRow]
+	Codes       *filament.BaseResource[*AdminCodeRow]
+	Plans       *filament.BaseResource[*PlanRow]
+	Program     *filament.BaseResource[*ProgramRow]
 	Stats       *widgets.StatsOverviewWidget
 }
 
@@ -67,7 +70,7 @@ type PayoutRow struct {
 // Admin adds the business's affiliate screens to a panel: Affiliates
 // (applications, invitations, approve, reject, suspend, reactivate,
 // terminate, with balances), Commissions (release early, claw back) and
-// Payouts (record a payout), plus a dashboard of what is owed.
+// Payouts (record a payout), Commission plans and Program settings, plus a dashboard of what is owed.
 func Admin(p *filament.Panel, m *affiliates.Manager, opts ...Options) AdminResources {
 	var o Options
 	if len(opts) > 0 {
@@ -75,8 +78,8 @@ func Admin(p *filament.Panel, m *affiliates.Manager, opts ...Options) AdminResou
 	}
 	o = o.withDefaults()
 	r := AdminResources{Affiliates: affiliatesResource(m, o), Commissions: commissionsResource(m, o), Payouts: payoutsResource(m, o),
-		Stats: statsWidget(m, o)}
-	p.Resource(r.Affiliates).Resource(r.Commissions).Resource(r.Payouts)
+		Codes: codesResource(m, o), Plans: plansResource(m, o), Program: programResource(m, o), Stats: statsWidget(m, o)}
+	p.Resource(r.Affiliates).Resource(r.Commissions).Resource(r.Codes).Resource(r.Payouts).Resource(r.Plans).Resource(r.Program)
 	p.Widgets(r.Stats)
 	return r
 }
@@ -443,4 +446,108 @@ func payableOptions(m *affiliates.Manager, o Options) forms.OptionsFunc {
 func payoutRow(p *affiliates.Payout, affiliate string) *PayoutRow {
 	return &PayoutRow{ID: p.ID, Affiliate: affiliate, Amount: payment.FormatMoney(p.Amount, p.Currency), Method: p.Method, Reference: p.Reference,
 		Status: titleOf(p.Status), Date: day(p.PaidAt), By: p.By}
+}
+
+// AdminCodeRow is a referral code of any affiliate.
+type AdminCodeRow struct {
+	ID        string `json:"id"`
+	Code      string `json:"code"`
+	Affiliate string `json:"affiliate"`
+	Label     string `json:"label,omitempty"`
+	Link      string `json:"link"`
+	Clicks    int    `json:"clicks"`
+	Signups   int    `json:"signups"`
+	State     string `json:"state"`
+	active    bool
+}
+
+func codesResource(m *affiliates.Manager, o Options) *filament.BaseResource[*AdminCodeRow] {
+	res := filament.NewResource[*AdminCodeRow]("affiliate-codes").
+		ModelName("Referral code").PluralModelName("Referral codes").
+		NavigationGroup(o.NavigationGroup).NavigationIcon("heroicon-qr-code").NavigationSort(2).
+		RecordID(func(c *AdminCodeRow) string { return c.ID }).
+		CanEdit(func(*filament.Context, *AdminCodeRow) bool { return false }).
+		CanDelete(func(*filament.Context, *AdminCodeRow) bool { return false }).
+		CanDeleteAny(func(*filament.Context) bool { return false })
+	toggle := func(on bool) func(context.Context, *AdminCodeRow, map[string]any) error {
+		return func(ctx context.Context, c *AdminCodeRow, _ map[string]any) error {
+			_, err := m.SetCodeActive(o.scopedGo(ctx), c.ID, on)
+			return pErr(err)
+		}
+	}
+	res.Table(func(t *tables.Table[*AdminCodeRow]) *tables.Table[*AdminCodeRow] {
+		return t.Columns(
+			tables.TextColumn[*AdminCodeRow]("code").Label("Code").Weight("bold").Searchable().Copyable(),
+			tables.TextColumn[*AdminCodeRow]("affiliate").Label("Affiliate"),
+			tables.TextColumn[*AdminCodeRow]("label").Label("Label"),
+			tables.TextColumn[*AdminCodeRow]("clicks").Label("Clicks"),
+			tables.TextColumn[*AdminCodeRow]("signups").Label("Sign-ups"),
+			tables.BadgeColumn[*AdminCodeRow]("state").Label("State").Colors(map[string]string{"Active": "success", "Off": "gray"}),
+		).Actions(
+			tables.Action[*AdminCodeRow]("off").Label("Turn off").Icon("heroicon-pause").Visible(func(c *AdminCodeRow) bool { return c.active }).
+				Handle(toggle(false)).SuccessMessage("Turned off"),
+			tables.Action[*AdminCodeRow]("on").Label("Turn on").Icon("heroicon-play").Visible(func(c *AdminCodeRow) bool { return !c.active }).
+				Handle(toggle(true)).SuccessMessage("Turned on"),
+		)
+	})
+	res.Form(func(f *forms.Form) *forms.Form {
+		return f.Schema(forms.Section("New referral code").Columns(2).Schema(
+			forms.Select("affiliate_id").Label("Affiliate").Required().OptionsUsing(activeOptions(m, o)),
+			forms.TextInput("code").Label("Code").HelperText("Blank: one is made from the affiliate's name."),
+			forms.TextInput("label").Label("Label"),
+		))
+	})
+	res.OnCreate(func(ctx *filament.Context, data map[string]any) error {
+		if _, err := m.CreateCode(o.scoped(ctx), str(data["affiliate_id"]), str(data["code"]), str(data["label"])); err != nil {
+			return fieldErr("code", err)
+		}
+		return nil
+	})
+	res.OnList(func(ctx *filament.Context, search, _, _ string, page, perPage int, _ map[string]string) ([]*AdminCodeRow, int, error) {
+		c := o.scoped(ctx)
+		list, n, err := m.Codes(c, "", page, perPage)
+		if err != nil {
+			return nil, 0, err
+		}
+		names := map[string]string{}
+		out := make([]*AdminCodeRow, len(list))
+		for i, cd := range list {
+			if _, ok := names[cd.AffiliateID]; !ok {
+				if a, err := m.Affiliate(c, cd.AffiliateID); err == nil {
+					names[cd.AffiliateID] = a.Name
+				}
+			}
+			out[i] = &AdminCodeRow{ID: cd.ID, Code: cd.Code, Affiliate: names[cd.AffiliateID], Label: cd.Label, Link: m.ReferralLink(cd.Code),
+				Clicks: cd.Clicks, Signups: cd.Signups, State: map[bool]string{true: "Active", false: "Off"}[cd.Active], active: cd.Active}
+		}
+		return out, n, nil
+	})
+	res.OnFind(func(ctx *filament.Context, id string) (*AdminCodeRow, error) {
+		rows, _, err := m.Codes(o.scoped(ctx), "", 1, 1000)
+		if err != nil {
+			return nil, err
+		}
+		for _, cd := range rows {
+			if cd.ID == id {
+				return &AdminCodeRow{ID: cd.ID, Code: cd.Code, Label: cd.Label, Link: m.ReferralLink(cd.Code), Clicks: cd.Clicks, Signups: cd.Signups,
+					State: map[bool]string{true: "Active", false: "Off"}[cd.Active], active: cd.Active}, nil
+			}
+		}
+		return nil, fmt.Errorf("record not found")
+	})
+	return res
+}
+
+func activeOptions(m *affiliates.Manager, o Options) forms.OptionsFunc {
+	return func(ctx context.Context) []forms.Option {
+		var out []forms.Option
+		list, _, err := m.Affiliates(o.scopedGo(ctx), affiliates.AffiliateQuery{Status: affiliates.Active})
+		if err != nil {
+			return out
+		}
+		for _, a := range list {
+			out = append(out, forms.Option{Value: a.ID, Label: a.Name})
+		}
+		return out
+	}
 }

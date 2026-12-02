@@ -14,7 +14,7 @@ Each tenant (a shop on your SaaS, or the app itself) runs its own affiliate prog
 - **Events** for your own books. The engine never touches your tables.
 - **SQL store** (SQLite, MySQL, Postgres, with an optional table prefix) or a **memory store**.
 
-The engine is `affiliates`. `panels.Admin` adds the business's screens to a GoFilament panel (in progress for v0.2: programs and plans, codes and reports, then the affiliates' own `panels.Portal`).
+The engine is `affiliates`. `panels` has the GoFilament screens: `Admin` for the business and `Portal` for its affiliates.
 
 ## Install
 
@@ -188,6 +188,29 @@ Dispatched on the `Options.Events` dispatcher (default the global one) with an `
 | `affiliates.payout.updated` | a batched payout changed status | the payout |
 | `affiliates.affiliate.<status>` | `pending`, `active`, `rejected`, `suspended`, `terminated` | |
 | `affiliates.invited` | an invitation was made | |
+
+## Screens
+
+```go
+// the business's panel (a tenant panel: the tenant is the panel's tenant)
+panels.Admin(app, m)
+
+// the affiliates' panel, on the tenant's host, in the tenant's brand
+portal := filament.NewPanel("affiliate").Path("/affiliate").Tenancy(tenancy).BrandUsing(brandOfTenant)
+panels.Portal(portal, m, panels.PortalOptions{
+	Registration:  true,                                  // a sign-up screen (applications wait for approval)
+	SendResetLink: func(ctx *filament.Context, a *affiliates.Affiliate, link string) error { return mailer.Send(a.Email, link) },
+	Sessions:      sessionManager,                        // optional: web sign-in on golaravel sessions
+})
+
+// public routes: /r/:code and /join (the request must be in a tenant's scope: Options.Scope)
+m.Routes(router)
+```
+
+- **Admin:** Affiliates (invite, approve, reject, suspend, reactivate, terminate, with balances), Referral codes, Commissions (make payable now, claw back), Payouts (record a payout), Commission plans, Program settings, and a dashboard.
+- **Portal:** affiliates sign in with the email and password the module keeps, so the app needs no user table for them. They get a dashboard with balances and their referral links (copy, share, QR), their details and payout details, codes, customers (names masked when the program says so), commissions, payouts and a statement. They see only their own records, and a token works only on its own tenant's host.
+- At signup in your app read the cookie back: `m.AttributeFromCookie(ctx, customerRef, m.ReferralCookie(r))`.
+- The screens are ordinary resources and widgets, so the Flutter admin renders them with no new widget.
 
 ## Orders hook
 
