@@ -37,6 +37,9 @@ type Options struct {
 	PayoutMethods map[string]string
 	// PayoutAccounts optionally provides a select of accounts for manual payouts.
 	PayoutAccounts func(ctx context.Context) []forms.Option
+	// AIPermission is the permission the admin screens' AI tools stand
+	// for (mcp.Tool.Ability); default "affiliates.view".
+	AIPermission string
 }
 
 func (o Options) allow(ctx context.Context, action string) bool {
@@ -67,6 +70,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.NavigationGroup == "" {
 		o.NavigationGroup = "Affiliates"
+	}
+	if o.AIPermission == "" {
+		o.AIPermission = "affiliates.view"
 	}
 	return o
 }

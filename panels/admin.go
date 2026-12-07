@@ -10,6 +10,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/golaravel/gofilament/pkg/widgets"
+	"github.com/golaravel/golaravel/pkg/mcp"
 	"github.com/golaravel/golaravel/pkg/payment"
 )
 
@@ -24,6 +25,10 @@ type AdminResources struct {
 	Campaigns   *filament.BaseResource[*CampaignRow]
 	Program     *filament.BaseResource[*ProgramRow]
 	Stats       *widgets.StatsOverviewWidget
+	// MCP are the screens' AI tools for MCPOptions.Providers:
+	// affiliates_list and affiliate_payouts_list, read-only, each listed
+	// only to users who may list its screen (CanViewAny).
+	MCP mcp.Provider
 }
 
 // AffiliateRow is an affiliate with their balances, as the screen lists them.
@@ -85,6 +90,7 @@ func Admin(p *filament.Panel, m *affiliates.Manager, opts ...Options) AdminResou
 	p.Resource(r.Affiliates).Resource(r.Commissions).Resource(r.Codes).Resource(r.Payouts).
 		Resource(r.Plans).Resource(r.Tiers).Resource(r.Campaigns).Resource(r.Program)
 	p.Widgets(r.Stats)
+	r.MCP = adminTools(m, o, r)
 	return r
 }
 
@@ -215,16 +221,7 @@ func affiliatesResource(m *affiliates.Manager, o Options) *filament.BaseResource
 		return nil
 	})
 	res.OnList(func(ctx *filament.Context, search, _, _ string, page, perPage int, filters map[string]string) ([]*AffiliateRow, int, error) {
-		rows, n, err := m.AffiliateBalances(o.scoped(ctx), affiliates.AffiliateQuery{Status: affiliates.Status(filters["status"]), Search: search,
-			Page: page, PerPage: perPage})
-		if err != nil {
-			return nil, 0, err
-		}
-		out := make([]*AffiliateRow, len(rows))
-		for i, r := range rows {
-			out[i] = affiliateRow(r.Affiliate, r.Balances)
-		}
-		return out, n, nil
+		return listAffiliates(ctx, m, o, search, affiliates.Status(filters["status"]), page, perPage)
 	})
 	res.OnFind(func(ctx *filament.Context, id string) (*AffiliateRow, error) {
 		c := o.scoped(ctx)
@@ -404,23 +401,8 @@ func payoutsResource(m *affiliates.Manager, o Options) *filament.BaseResource[*P
 		}
 		return nil
 	})
-	res.OnList(func(ctx *filament.Context, search, _, _ string, page, perPage int, _ map[string]string) ([]*PayoutRow, int, error) {
-		c := o.scoped(ctx)
-		list, n, err := m.Payouts(c, "", page, perPage)
-		if err != nil {
-			return nil, 0, err
-		}
-		names := map[string]string{}
-		out := make([]*PayoutRow, len(list))
-		for i, p := range list {
-			if _, ok := names[p.AffiliateID]; !ok {
-				if a, err := m.Affiliate(c, p.AffiliateID); err == nil {
-					names[p.AffiliateID] = a.Name
-				}
-			}
-			out[i] = payoutRow(p, names[p.AffiliateID])
-		}
-		return out, n, nil
+	res.OnList(func(ctx *filament.Context, _, _, _ string, page, perPage int, _ map[string]string) ([]*PayoutRow, int, error) {
+		return listPayouts(ctx, m, o, "", page, perPage)
 	})
 	res.OnFind(func(ctx *filament.Context, id string) (*PayoutRow, error) {
 		c := o.scoped(ctx)
@@ -567,4 +549,38 @@ func activeOptions(m *affiliates.Manager, o Options) forms.OptionsFunc {
 		}
 		return out
 	}
+}
+
+// listAffiliates is the Affiliates screen's query: affiliates with their
+// balances, by status and search.
+func listAffiliates(ctx *filament.Context, m *affiliates.Manager, o Options, search string, status affiliates.Status, page, perPage int) ([]*AffiliateRow, int, error) {
+	rows, n, err := m.AffiliateBalances(o.scoped(ctx), affiliates.AffiliateQuery{Status: status, Search: search, Page: page, PerPage: perPage})
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]*AffiliateRow, len(rows))
+	for i, r := range rows {
+		out[i] = affiliateRow(r.Affiliate, r.Balances)
+	}
+	return out, n, nil
+}
+
+// listPayouts is the Payouts screen's query, of one affiliate or ("") all.
+func listPayouts(ctx *filament.Context, m *affiliates.Manager, o Options, affiliateID string, page, perPage int) ([]*PayoutRow, int, error) {
+	c := o.scoped(ctx)
+	list, n, err := m.Payouts(c, affiliateID, page, perPage)
+	if err != nil {
+		return nil, 0, err
+	}
+	names := map[string]string{}
+	out := make([]*PayoutRow, len(list))
+	for i, p := range list {
+		if _, ok := names[p.AffiliateID]; !ok {
+			if a, err := m.Affiliate(c, p.AffiliateID); err == nil {
+				names[p.AffiliateID] = a.Name
+			}
+		}
+		out[i] = payoutRow(p, names[p.AffiliateID])
+	}
+	return out, n, nil
 }

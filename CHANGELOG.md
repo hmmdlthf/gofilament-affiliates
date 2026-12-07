@@ -4,6 +4,15 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 
 ## [Unreleased]
 
+## [v0.4.0] - 2026-12-07
+
+### Added
+- **AI tools** for gofilament's AI connector (`Panel.MCP`): `AdminResources.MCP` (`affiliates_list`, `affiliate_payouts_list`, read-only, behind `Options.AIPermission`, default `affiliates.view`, and the screens' `CanViewAny`) and `PortalResources.MCP` (`links_list`, `referrals_list`, `earnings_summary`, and `link_create` with `mcp.ConfirmByClient`). Every tool names its permission and its area (the screens' navigation group); lists page with `limit`/`cursor`.
+- `PortalResources.User` loads a signed-in affiliate (for `MCPOptions.User`); portal users are `*panels.AffiliateUser`, which holds the portal's permissions (`PermLinksView`, `PermLinksCreate`, `PermReferralsView`, `PermEarningsView`) and implements `filament.AIPermissionUser`.
+
+### Changed
+- Requires golaravel v1.33.0 and gofilament v1.68.0.
+
 ## [v0.2.0] - 2026-12-02
 
 ### Added

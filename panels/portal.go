@@ -13,6 +13,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/golaravel/gofilament/pkg/widgets"
 	"github.com/golaravel/golaravel/pkg/auth"
+	"github.com/golaravel/golaravel/pkg/mcp"
 	"github.com/golaravel/golaravel/pkg/payment"
 	"github.com/golaravel/golaravel/pkg/session"
 )
@@ -46,6 +47,13 @@ type PortalResources struct {
 	Profile     *filament.BaseResource[*ProfileRow]
 	Stats       *widgets.StatsOverviewWidget
 	Share       *widgets.ShareWidget
+	// User loads a signed-in affiliate by id (the panel's user id), e.g.
+	// for MCPOptions.User; suspended, rejected and terminated affiliates
+	// are refused.
+	User func(ctx *filament.Context, id string) (auth.Authenticatable, error)
+	// MCP are the portal's AI tools for MCPOptions.Providers: links_list,
+	// referrals_list, earnings_summary and link_create.
+	MCP mcp.Provider
 }
 
 // CodeRow is a referral code.
@@ -112,9 +120,7 @@ func Portal(p *filament.Panel, m *affiliates.Manager, opts ...PortalOptions) Por
 	if o.NavigationGroup == "Affiliates" {
 		o.NavigationGroup = "My affiliate account"
 	}
-	user := func(a *affiliates.Affiliate) *filament.PanelUser {
-		return &filament.PanelUser{ID: a.ID, Login: a.ID, Name: a.Name, Email: a.Email, Role: "affiliate"}
-	}
+	user := portalUser
 	p.AuthValidator(func(ctx *filament.Context, username, password string) (auth.Authenticatable, string, error) {
 		a, err := m.CheckCredentials(o.scoped(ctx), username, password)
 		if err != nil {
@@ -131,11 +137,7 @@ func Portal(p *filament.Panel, m *affiliates.Manager, opts ...PortalOptions) Por
 	})
 	if o.Sessions != nil {
 		p.Sessions(o.Sessions, func(ctx *filament.Context, id string) (auth.Authenticatable, error) {
-			a, err := m.Affiliate(o.scoped(ctx), id)
-			if err != nil || a.Status == affiliates.Rejected || a.Status == affiliates.Terminated || a.Status == affiliates.Suspended {
-				return nil, errNotAffiliate
-			}
-			return user(a), nil
+			return loadPortalUser(ctx, m, o.Options, id)
 		})
 	}
 	self := func(ctx *filament.Context, u auth.Authenticatable) (*affiliates.Affiliate, error) {
@@ -205,6 +207,10 @@ func Portal(p *filament.Panel, m *affiliates.Manager, opts ...PortalOptions) Por
 		Statement: myStatement(m, o), Profile: myProfile(m, o), Stats: myStats(m, o), Share: myShare(m, o)}
 	p.Resource(r.Codes).Resource(r.Customers).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Profile)
 	p.Widgets(r.Stats, r.Share)
+	r.User = func(ctx *filament.Context, id string) (auth.Authenticatable, error) {
+		return loadPortalUser(ctx, m, o.Options, id)
+	}
+	r.MCP = portalTools(m, o.Options)
 	return r
 }
 
@@ -282,13 +288,6 @@ func myShare(m *affiliates.Manager, o PortalOptions) *widgets.ShareWidget {
 func pickText(vals ...string) string { return payment.Pick(vals...) }
 
 func myCodes(m *affiliates.Manager, o PortalOptions) *filament.BaseResource[*CodeRow] {
-	row := func(c *affiliates.Code) *CodeRow {
-		r := &CodeRow{ID: c.ID, Code: c.Code, Link: m.ReferralLink(c.Code), Label: c.Label, Clicks: c.Clicks, Signups: c.Signups, State: "Active", active: c.Active}
-		if !c.Active {
-			r.State = "Off"
-		}
-		return r
-	}
 	res := filament.NewResource[*CodeRow]("my-codes").
 		ModelName("Referral code").PluralModelName("Referral codes").
 		NavigationGroup(o.NavigationGroup).NavigationIcon("heroicon-link").NavigationSort(2).
@@ -350,15 +349,7 @@ func myCodes(m *affiliates.Manager, o PortalOptions) *filament.BaseResource[*Cod
 		if err != nil {
 			return nil, 0, nil
 		}
-		list, n, err := m.Codes(o.scoped(ctx), a.ID, page, perPage)
-		if err != nil {
-			return nil, 0, err
-		}
-		rows := make([]*CodeRow, len(list))
-		for i, c := range list {
-			rows[i] = row(c)
-		}
-		return rows, n, nil
+		return listCodes(ctx, m, o.Options, a, page, perPage)
 	})
 	res.OnFind(func(ctx *filament.Context, id string) (*CodeRow, error) {
 		a, err := me(ctx, m, o.Options, true)
@@ -371,7 +362,7 @@ func myCodes(m *affiliates.Manager, o PortalOptions) *filament.BaseResource[*Cod
 		}
 		for _, c := range list {
 			if c.ID == id {
-				return row(c), nil
+				return codeRow(m, c), nil
 			}
 		}
 		return nil, fmt.Errorf("record not found")
@@ -398,16 +389,7 @@ func myCustomers(m *affiliates.Manager, o PortalOptions) *filament.BaseResource[
 		if err != nil {
 			return nil, 0, nil
 		}
-		list, n, err := m.Customers(o.scoped(ctx), a.ID, page, perPage)
-		if err != nil {
-			return nil, 0, err
-		}
-		rows := make([]*CustomerRow, len(list))
-		for i, c := range list {
-			rows[i] = &CustomerRow{ID: c.Link.ID, Customer: pickText(c.Label, "Customer"), Since: day(c.Since), Source: c.Link.Source, Sales: c.Sales,
-				Earned: payment.FormatMoney(c.Earned, c.Currency)}
-		}
-		return rows, n, nil
+		return listCustomers(ctx, m, o.Options, a, page, perPage)
 	})
 	return res
 }
