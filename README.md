@@ -212,6 +212,30 @@ m.Routes(router)
 - At signup in your app read the cookie back: `m.AttributeFromCookie(ctx, customerRef, m.ReferralCookie(r))`.
 - The screens are ordinary resources and widgets, so the Flutter admin renders them with no new widget.
 
+## AI tools
+
+Both screen sets bring tools for gofilament's AI connector (`Panel.MCP`); pass them as providers:
+
+```go
+admin := panels.Admin(app, m, panels.Options{AIPermission: "affiliates.view"}) // default
+app.MCP(filament.MCPOptions{..., Providers: []mcp.Provider{admin.MCP}})
+
+r := panels.Portal(portal, m, opts)
+portal.MCP(filament.MCPOptions{..., User: r.User, Providers: []mcp.Provider{r.MCP}})
+```
+
+| Panel | Tool | | Permission (`Tool.Ability`) |
+|---|---|---|---|
+| admin | `affiliates_list` (status, search, balances; no phone or invite link) | read | `Options.AIPermission`, and the Affiliates screen's `CanViewAny` |
+| admin | `affiliate_payouts_list` (optionally one affiliate's) | read | `Options.AIPermission`, and the Payouts screen's `CanViewAny` |
+| portal | `links_list`, `referrals_list` (names masked like the screen), `earnings_summary` (owed, on hold, paid per currency, as decimals) | read | `PermLinksView`, `PermReferralsView`, `PermEarningsView` |
+| portal | `link_create` (`mcp.ConfirmByClient`) | change | `PermLinksCreate` |
+
+Each tool's area (`Tool.Group`) is its screens' navigation group. Lists take `limit` (up to 50) and `cursor` and return
+`{items, next_cursor, total}`. Portal users are `*panels.AffiliateUser`: affiliates have no roles, so they hold the
+portal's permissions for AI read and change; the connection's scopes and areas narrow them. Pending affiliates get
+an error until approved; suspended ones are refused on the next call. Payout requests are not offered to AI apps.
+
 ## Orders hook
 
 `affiliates.Orders` (`Catalog`, `PlaceOrder`, `Orders`) is the interface your app implements so a portal's *Orders* screen can be generic while the order lives in your app. It is declared in v0.1 (`Options.Orders`, `Manager.OrdersHook`) and not used yet. An agent's orders reach the engine like any sale, with `Sale.AgentID`.
