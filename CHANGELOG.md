@@ -4,6 +4,8 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 
 ## [Unreleased]
 
+## [v0.5.0] - 2026-12-14
+
 ### Added
 - **Products and sales kits.** `SaveProduct`, `Product`, `Products` and `DeleteProduct` keep what the tenant's affiliates sell, each with its assets: presentations, web pages, downloads and texts to reuse. `SalesKit(ctx, affiliateID, code)` makes them ready for one affiliate: presentation and web page links carry their code (`?ref=CODE`, `Options.AssetRefParam`, which GoFilament presentations read), and `{link}` / `{code}` in a text become their referral link and code. `Options.Assets` lets the app add assets with nothing to enter, e.g. every deck of a GoFilament presentations library for the product.
 - **Screens:** `AdminResources.Products` ("Products & sales kit", assets in a repeater) and `PortalResources.SalesKit` ("Sales kit": every asset with the affiliate's link or text to copy, an Open button, and search to pick a product).
