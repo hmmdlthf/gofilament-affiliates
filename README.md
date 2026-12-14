@@ -175,6 +175,45 @@ m.SendPayoutBatch(ctx, batches[0].Batch.ID, "owner")                  // or Canc
 
 Batches include every affiliate owed at least `Program.PayoutThreshold` who has an active payout account; the rest are returned as `skipped`. Payout events (`payout.updated`) then settle the ledger: paid goes to `paid`, failed or canceled goes back to `payable`, returned after paying goes back to `payable`. With golaravel's `manual_payout` driver staff mark each payout paid.
 
+## Sales kit
+
+A product is something the tenant's affiliates sell, with what they need to sell it: presentations, web pages, downloads and texts to reuse (an email, a message, a call script).
+
+```go
+m.SaveProduct(ctx, affiliates.Product{Name: "University Revenue", Summary: "Revenue intelligence for universities", Ref: "unirev",
+	Assets: []affiliates.Asset{
+		{Kind: affiliates.AssetPresentation, Title: "Pitch deck", URL: "https://sales.example.com/p/university-revenue", Note: "Show it before the demo"},
+		{Kind: affiliates.AssetText, Title: "First email", Text: "Here is a short presentation: {link}"},
+	}})
+
+kit, _ := m.SalesKit(ctx, affiliateID, "") // the affiliate's oldest active code
+// kit.Products[0].Assets[0].Share == "https://sales.example.com/p/university-revenue?ref=KASUN"
+```
+
+Presentation and web page links get the affiliate's code as `?ref=CODE` (`Options.AssetRefParam`); in a text, `{link}` becomes their referral link and `{code}` their code. Files stay as they are.
+
+**Presentations with nothing to enter.** With GoFilament's `pkg/presentations` (in the first GoFilament release after v1.80.0), every deck is a JSON file served at `/p/<slug>`, and a deck reads `?ref=CODE` into its own buttons. Feed the library to the kit and each new deck appears in every affiliate's kit, already carrying their code:
+
+```go
+decks, _ := presentations.Load(os.DirFS("presentations"))
+m, _ := affiliates.New(affiliates.Options{
+	// ...
+	Assets: func(ctx context.Context, p *affiliates.Product) []affiliates.Asset {
+		var out []affiliates.Asset
+		for _, l := range decks.Links("https://sales.example.com", "/p") {
+			if l.Product == p.Name {
+				out = append(out, affiliates.Asset{Kind: affiliates.AssetPresentation, Title: l.Title, URL: l.URL, Note: l.Description})
+			}
+		}
+		return out
+	},
+})
+```
+
+To keep the sale attributed after the deck, point the deck's buttons at the referral path with `{ref}`, e.g. `"url": "https://sales.example.com/r/{ref}?to=/demo"`.
+
+The business edits products in **Products & sales kit**; affiliates see theirs in **Sales kit**, with a copy button on every link and text, an Open button, and search to pick a product.
+
 ## Events
 
 Dispatched on the `Options.Events` dispatcher (default the global one) with an `affiliates.Event` payload (`TenantID`, `Affiliate`, `Commission`, `Payout`, `Invite`, `Amount`, `Currency`, `Reason`, `At`). Post into your own books from them.

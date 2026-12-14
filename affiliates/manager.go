@@ -90,8 +90,16 @@ type Options struct {
 	// tenant's scope (e.g. plan limits). Returning an error blocks Apply and
 	// Invite.
 	CanAdd func(ctx context.Context) error
-	Now    func() time.Time
-	Logger *slog.Logger
+	// Assets adds assets to a product's sales kit from the app's own lists,
+	// with nothing to enter on the screen: every presentation of the
+	// product in a GoFilament presentations library, say. Optional.
+	Assets func(ctx context.Context, p *Product) []Asset
+	// AssetRefParam is the query parameter that carries an affiliate's code
+	// on presentation and link assets; default "ref" (what GoFilament
+	// presentations read).
+	AssetRefParam string
+	Now           func() time.Time
+	Logger        *slog.Logger
 }
 
 // Manager runs the affiliate programs.
@@ -111,6 +119,8 @@ type Manager struct {
 	inviteTTL, resetTTL                 time.Duration
 	defHold                             int
 	canAdd                              func(ctx context.Context) error
+	assets                              func(ctx context.Context, p *Product) []Asset
+	assetRef                            string
 	now                                 func() time.Time
 	log                                 *slog.Logger
 }
@@ -130,7 +140,8 @@ func New(opts Options) (*Manager, error) {
 	m := &Manager{store: opts.Store, ledger: opts.Ledger, payments: opts.Payments, isSelf: opts.IsSelf, orders: opts.Orders,
 		key: opts.LinkKey, baseURL: strings.TrimRight(opts.BaseURL, "/"), joinPath: "/" + strings.Trim(pick(opts.JoinPath, "/join"), "/"),
 		inviteTTL: time.Duration(max(opts.InviteDays, 0)) * 24 * time.Hour, resetTTL: time.Duration(max(opts.ResetMinutes, 0)) * time.Minute,
-		defHold: opts.DefaultHoldDays, canAdd: opts.CanAdd, now: opts.Now, log: opts.Logger}
+		defHold: opts.DefaultHoldDays, canAdd: opts.CanAdd, now: opts.Now, log: opts.Logger,
+		assets: opts.Assets, assetRef: pick(opts.AssetRefParam, "ref")}
 	m.refPath = "/" + strings.Trim(pick(opts.ReferralPath, "/r/"), "/") + "/"
 	m.landing, m.cookie, m.portalURL, m.scopeFn = pick(opts.LandingURL, m.baseURL, "/"), pick(opts.CookieName, "aff_ref"), opts.PortalURL, opts.Scope
 	m.tokenTTL = time.Duration(max(opts.TokenHours, 0)) * time.Hour

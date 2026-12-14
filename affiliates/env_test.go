@@ -47,6 +47,8 @@ type env struct {
 	events []affiliates.Event
 	// isSelf is the app's self-referral hook in the tests.
 	self map[string]bool
+	// assets is the app's Options.Assets hook in the tests.
+	assets func(ctx context.Context, p *affiliates.Product) []affiliates.Asset
 }
 
 // backend is a store the tests run on.
@@ -122,6 +124,12 @@ func newEnv(t *testing.T, store affiliates.Store) *env {
 		},
 		IsSelf: func(_ context.Context, a *affiliates.Affiliate, customerRef, _ string) bool {
 			return e.self[a.ID+"|"+customerRef]
+		},
+		Assets: func(ctx context.Context, p *affiliates.Product) []affiliates.Asset {
+			if e.assets == nil {
+				return nil
+			}
+			return e.assets(ctx, p)
 		}})
 	if err != nil {
 		t.Fatal(err)
