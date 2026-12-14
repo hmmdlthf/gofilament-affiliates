@@ -45,8 +45,11 @@ type PortalResources struct {
 	Payouts     *filament.BaseResource[*PayoutRow]
 	Statement   *filament.BaseResource[*StatementRow]
 	Profile     *filament.BaseResource[*ProfileRow]
-	Stats       *widgets.StatsOverviewWidget
-	Share       *widgets.ShareWidget
+	// SalesKit is every product's presentations, links, downloads and
+	// texts, with the affiliate's code already in them.
+	SalesKit *filament.BaseResource[*KitRow]
+	Stats    *widgets.StatsOverviewWidget
+	Share    *widgets.ShareWidget
 	// User loads a signed-in affiliate by id (the panel's user id), e.g.
 	// for MCPOptions.User; suspended, rejected and terminated affiliates
 	// are refused.
@@ -108,7 +111,8 @@ var errNotAffiliate = errors.New("you are not an affiliate of this program, or y
 // in with the module's credentials (an email and a password), so the app
 // needs no user table for them, and adds their screens: a dashboard of
 // balances with their referral links (copy, share, QR), Codes, Customers,
-// Commissions, Payouts, Statement and Profile with payout details. The
+// Commissions, Payouts, Statement, a Sales kit (each product's presentations,
+// links and texts with their code in them) and Profile with payout details. The
 // tenant is the panel's tenant (or Options.TenantOf), so one panel serves
 // every tenant's affiliates by host; BrandUsing gives it each shop's brand.
 func Portal(p *filament.Panel, m *affiliates.Manager, opts ...PortalOptions) PortalResources {
@@ -204,8 +208,8 @@ func Portal(p *filament.Panel, m *affiliates.Manager, opts ...PortalOptions) Por
 	}
 
 	r := PortalResources{Codes: myCodes(m, o), Customers: myCustomers(m, o), Commissions: myCommissions(m, o), Payouts: myPayouts(m, o),
-		Statement: myStatement(m, o), Profile: myProfile(m, o), Stats: myStats(m, o), Share: myShare(m, o)}
-	p.Resource(r.Codes).Resource(r.Customers).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Profile)
+		Statement: myStatement(m, o), Profile: myProfile(m, o), SalesKit: mySalesKit(m, o), Stats: myStats(m, o), Share: myShare(m, o)}
+	p.Resource(r.SalesKit).Resource(r.Codes).Resource(r.Customers).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Profile)
 	p.Widgets(r.Stats, r.Share)
 	r.User = func(ctx *filament.Context, id string) (auth.Authenticatable, error) {
 		return loadPortalUser(ctx, m, o.Options, id)

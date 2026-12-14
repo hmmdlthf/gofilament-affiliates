@@ -23,8 +23,10 @@ type AdminResources struct {
 	Plans       *filament.BaseResource[*PlanRow]
 	Tiers       *filament.BaseResource[*TierRow]
 	Campaigns   *filament.BaseResource[*CampaignRow]
-	Program     *filament.BaseResource[*ProgramRow]
-	Stats       *widgets.StatsOverviewWidget
+	// Products are what affiliates sell, each with its sales kit.
+	Products *filament.BaseResource[*ProductRow]
+	Program  *filament.BaseResource[*ProgramRow]
+	Stats    *widgets.StatsOverviewWidget
 	// MCP are the screens' AI tools for MCPOptions.Providers:
 	// affiliates_list and affiliate_payouts_list, read-only, each listed
 	// only to users who may list its screen (CanViewAny).
@@ -77,7 +79,7 @@ type PayoutRow struct {
 // Admin adds the business's affiliate screens to a panel: Affiliates
 // (applications, invitations, approve, reject, suspend, reactivate,
 // terminate, with balances), Commissions (release early, claw back) and
-// Payouts (record a payout), Commission plans and Program settings, plus a dashboard of what is owed.
+// Payouts (record a payout), Commission plans, Products with their sales kit and Program settings, plus a dashboard of what is owed.
 func Admin(p *filament.Panel, m *affiliates.Manager, opts ...Options) AdminResources {
 	var o Options
 	if len(opts) > 0 {
@@ -86,9 +88,9 @@ func Admin(p *filament.Panel, m *affiliates.Manager, opts ...Options) AdminResou
 	o = o.withDefaults()
 	r := AdminResources{Affiliates: affiliatesResource(m, o), Commissions: commissionsResource(m, o), Payouts: payoutsResource(m, o),
 		Codes: codesResource(m, o), Plans: plansResource(m, o), Tiers: tiersResource(m, o), Campaigns: campaignsResource(m, o),
-		Program: programResource(m, o), Stats: statsWidget(m, o)}
+		Products: productsResource(m, o), Program: programResource(m, o), Stats: statsWidget(m, o)}
 	p.Resource(r.Affiliates).Resource(r.Commissions).Resource(r.Codes).Resource(r.Payouts).
-		Resource(r.Plans).Resource(r.Tiers).Resource(r.Campaigns).Resource(r.Program)
+		Resource(r.Plans).Resource(r.Tiers).Resource(r.Campaigns).Resource(r.Products).Resource(r.Program)
 	p.Widgets(r.Stats)
 	r.MCP = adminTools(m, o, r)
 	return r
