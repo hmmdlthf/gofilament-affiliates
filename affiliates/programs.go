@@ -81,7 +81,13 @@ func (m *Manager) SaveProgram(ctx context.Context, p Program) (*Program, error) 
 	if err != nil {
 		return nil, err
 	}
+	p.Terms = strings.TrimSpace(p.Terms)
+	p.NotifyEmails = cleanEmails(p.NotifyEmails)
 	if !cur.Saved {
+		p.TermsVersion, p.TermsAt = 0, time.Time{}
+		if p.Terms != "" {
+			p.TermsVersion, p.TermsAt = 1, now
+		}
 		p.ID, p.TenantID, p.CreatedAt, p.UpdatedAt = newID("prog"), t, now, now
 		if err := m.create(ctx, &p); err != nil {
 			return nil, err
@@ -90,11 +96,28 @@ func (m *Manager) SaveProgram(ctx context.Context, p Program) (*Program, error) 
 	}
 	return change[Program](ctx, m, kindProgram, cur.ID, func(x *Program) error {
 		id, ten, created, ver := x.ID, x.TenantID, x.CreatedAt, x.Version
+		// the terms' version goes up only when the text changes
+		p.TermsVersion, p.TermsAt = x.TermsVersion, x.TermsAt
+		if p.Terms != "" && p.Terms != x.Terms {
+			p.TermsVersion, p.TermsAt = x.TermsVersion+1, now
+		}
 		*x = p
 		x.ID, x.TenantID, x.CreatedAt, x.UpdatedAt, x.Version = id, ten, created, now, ver
 		x.Saved = true
 		return nil
 	})
+}
+
+// cleanEmails trims, lowercases and drops empty and repeated addresses.
+func cleanEmails(in []string) []string {
+	var out []string
+	for _, e := range in {
+		e = strings.ToLower(strings.TrimSpace(e))
+		if e != "" && !slices.Contains(out, e) {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 func pickMode(j JoinMode) JoinMode {
