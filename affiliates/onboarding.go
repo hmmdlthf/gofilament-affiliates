@@ -2,6 +2,7 @@ package affiliates
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -77,7 +78,7 @@ func (m *Manager) ResendInvite(ctx context.Context, id, by string) (*Invite, str
 		if i.Status != InvitePending {
 			return fmt.Errorf("%w: the invitation is %s", ErrStatus, i.Status)
 		}
-		i.ExpiresAt = m.now().Add(m.inviteTTL)
+		i.ExpiresAt, i.SentAt = m.now().Add(m.inviteTTL), m.now()
 		delete(i.Reminded, EventRemindInvite)
 		return nil
 	})
@@ -244,13 +245,24 @@ func (m *Manager) NeedsAttention(ctx context.Context) ([]Attention, error) {
 }
 
 // joinedAt is when an affiliate last became active.
-func joinedAt(a *Affiliate) time.Time {
+func joinedAt(a *Affiliate) time.Time { return lastAt(a, Active) }
+
+// lastAt is when an affiliate last took a status (CreatedAt when never).
+func lastAt(a *Affiliate, s Status) time.Time {
 	for i := len(a.History) - 1; i >= 0; i-- {
-		if a.History[i].Status == Active {
+		if a.History[i].Status == s {
 			return a.History[i].At
 		}
 	}
 	return a.CreatedAt
+}
+
+// lastSent is when an invitation was last sent.
+func lastSent(i *Invite) time.Time {
+	if i.SentAt.After(i.CreatedAt) {
+		return i.SentAt
+	}
+	return i.CreatedAt
 }
 
 // TimelineEntry is a line of an affiliate's timeline.
@@ -319,22 +331,32 @@ func (m *Manager) Timeline(ctx context.Context, affiliateID string) ([]TimelineE
 func (m *Manager) SendReminders(ctx context.Context) (int, error) {
 	now := m.now()
 	sent := 0
+	errSkip := errors.New("skip")
 	invs, _, err := find[Invite](ctx, m, kindInvite, Filter{K2: string(InvitePending), PerPage: 1000})
 	if err != nil {
 		return 0, err
 	}
 	for _, i := range invs {
-		if i.State(now) != InvitePending || now.Sub(i.CreatedAt) < remindInvite || !i.Reminded[EventRemindInvite].IsZero() {
+		due := func(x *Invite) bool {
+			return x.State(now) == InvitePending && now.Sub(lastSent(x)) >= remindInvite && x.Reminded[EventRemindInvite].IsZero()
+		}
+		if !due(i) {
 			continue
 		}
 		tctx := at(ctx, i.TenantID)
 		x, err := change[Invite](tctx, m, kindInvite, i.ID, func(x *Invite) error {
+			if !due(x) {
+				return errSkip // used, cancelled or reminded meanwhile
+			}
 			if x.Reminded == nil {
 				x.Reminded = map[string]time.Time{}
 			}
 			x.Reminded[EventRemindInvite] = now
 			return nil
 		})
+		if errors.Is(err, errSkip) {
+			continue
+		}
 		if err != nil {
 			return sent, err
 		}
@@ -344,12 +366,18 @@ func (m *Manager) SendReminders(ctx context.Context) (int, error) {
 	remind := func(a *Affiliate, key, event string, e Event) error {
 		tctx := at(ctx, a.TenantID)
 		x, err := change[Affiliate](tctx, m, kindAffiliate, a.ID, func(x *Affiliate) error {
+			if x.Status != a.Status || !x.Reminded[key].IsZero() {
+				return errSkip // moved on or reminded meanwhile
+			}
 			if x.Reminded == nil {
 				x.Reminded = map[string]time.Time{}
 			}
 			x.Reminded[key] = now
 			return nil
 		})
+		if errors.Is(err, errSkip) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -363,13 +391,17 @@ func (m *Manager) SendReminders(ctx context.Context) (int, error) {
 		return sent, err
 	}
 	for _, a := range pend {
-		key := EventRemindApplication + ":" + a.UpdatedAt.Format(time.RFC3339)
-		if now.Sub(a.UpdatedAt) < remindApply || !a.Reminded[key].IsZero() {
+		applied := lastAt(a, Pending)
+		key := EventRemindApplication + ":" + applied.Format(time.RFC3339)
+		if now.Sub(applied) < remindApply || !a.Reminded[key].IsZero() {
 			continue
 		}
 		prog, err := m.Program(at(ctx, a.TenantID))
 		if err != nil {
 			return sent, err
+		}
+		if len(prog.NotifyEmails) == 0 {
+			continue // no one to tell yet; tried again once staff add emails
 		}
 		if err := remind(a, key, EventRemindApplication, Event{Notify: prog.NotifyEmails}); err != nil {
 			return sent, err

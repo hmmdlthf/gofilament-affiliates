@@ -179,3 +179,29 @@ func TestReminders(t *testing.T) {
 		eq(t, "once more", must(e.m.SendReminders(s.ctx)), 0)
 	})
 }
+
+func TestRemindersEdges(t *testing.T) {
+	each(t, func(t *testing.T, e *env) {
+		s := e.shop(t, "pudding", nil) // no staff emails, no terms
+		i, _, err := e.m.Invite(s.ctx, affiliates.InviteRequest{Email: "bo@x.test", Name: "Bo"})
+		ok(t, err)
+		a := must(e.m.Apply(s.ctx, affiliates.ApplyRequest{Name: "Cy", Email: "cy@x.test"}))
+		e.clock.days(20)
+		eq(t, "expired invite and no one to tell", must(e.m.SendReminders(s.ctx)), 0)
+		// resent: the reminder waits three days from the new send
+		_, _, err = e.m.ResendInvite(s.ctx, i.ID, "staff")
+		ok(t, err)
+		eq(t, "not at once", must(e.m.SendReminders(s.ctx)), 0)
+		e.clock.days(3)
+		eq(t, "after three days", must(e.m.SendReminders(s.ctx)), 1)
+		// staff emails added later: the waiting application is reminded
+		prog := must(e.m.Program(s.ctx))
+		prog.NotifyEmails = []string{"owner@pudding.test"}
+		must(e.m.SaveProgram(s.ctx, *prog))
+		must(e.m.UpdateProfile(s.ctx, a.ID, "Cy", affiliates.Profile{Phone: "1"}))
+		eq(t, "application", must(e.m.SendReminders(s.ctx)), 1)
+		// a profile change doesn't re-arm it
+		must(e.m.UpdateProfile(s.ctx, a.ID, "Cy", affiliates.Profile{Phone: "2"}))
+		eq(t, "once", must(e.m.SendReminders(s.ctx)), 0)
+	})
+}

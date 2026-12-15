@@ -355,6 +355,8 @@ type Invite struct {
 	// Note is the inviter's personal note, shown on the join page and in
 	// the email.
 	Note string `json:"note,omitempty"`
+	// SentAt is when it was last resent (CreatedAt before that).
+	SentAt time.Time `json:"sent_at,omitzero"`
 	// Reminded records the reminders sent, by key, so each goes once.
 	Reminded  map[string]time.Time `json:"reminded,omitempty"`
 	CreatedAt time.Time            `json:"created_at"`

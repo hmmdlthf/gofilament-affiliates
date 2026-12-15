@@ -31,7 +31,9 @@ func (m *Manager) Program(ctx context.Context) (*Program, error) {
 }
 
 // SaveProgram creates or updates the scope's program. The tenant, id and
-// creation time are kept.
+// creation time are kept; every other field is replaced, so load the
+// program, change it and save it (a Program without Terms clears them,
+// and commissions held for the terms are then paid).
 func (m *Manager) SaveProgram(ctx context.Context, p Program) (*Program, error) {
 	t, err := writeTenant(ctx)
 	if err != nil {
