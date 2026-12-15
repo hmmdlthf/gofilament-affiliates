@@ -112,6 +112,27 @@ m.ResetPassword(ctx, resetToken, newPassword)
 
 Passwords are golaravel `hash` hashes kept apart from the affiliate. Only active affiliates sign in, create codes or earn on new sales; a suspended or terminated affiliate keeps what they earned.
 
+## Onboarding
+
+```go
+// the offer: a plan, a personal note; the join page and EventInvited show what they'd earn
+inv, _, _ = m.Invite(ctx, affiliates.InviteRequest{Email: "cy@example.com", PlanID: plan.ID, Note: "Loved your cake blog!"})
+m.OfferText(ctx, plan.ID)              // "10% on everything"
+m.ResendInvite(ctx, inv.ID, "owner")   // new expiry, sent again; RevokeInvite cancels
+m.RejectWith(ctx, a.ID, "owner", "No website yet", true) // true: the email may give the reason
+
+// terms (Program.Terms, Markdown with {{shop}} {{name}} {{commission}} {{hold_days}} {{payout_threshold}} {{date}})
+text, version, _ := m.TermsFor(ctx, a)
+m.AcceptTerms(ctx, a.ID, version, ip, userAgent) // keeps the text, its SHA-256, the time, IP and browser
+
+m.Steps(ctx, a.ID)        // getting started: terms, payout details, share your link, first referral
+m.NeedsAttention(ctx)     // applications waiting, invitations expiring, set-up not done after a week
+m.Timeline(ctx, a.ID)     // invited, joined, terms accepted, first referral, payouts, status changes
+m.SendReminders(ctx)      // run daily: unused invitations (3 days), waiting applications (2), terms (3)
+```
+
+When the program has terms, an affiliate who never accepted them still gets their sales credited, but the commissions stay pending until they accept. Changing the text makes a new version: affiliates are asked again and keep earning meanwhile. Applications go to `Program.NotifyEmails` (the pending event's `Notify`); the active event carries the affiliate's referral `Code` and `Link` (a code is made when they have none).
+
 ## Codes and attribution
 
 ```go
@@ -216,7 +237,7 @@ The business edits products in **Products & sales kit**; affiliates see theirs i
 
 ## Events
 
-Dispatched on the `Options.Events` dispatcher (default the global one) with an `affiliates.Event` payload (`TenantID`, `Affiliate`, `Commission`, `Payout`, `Invite`, `Amount`, `Currency`, `Reason`, `At`). Post into your own books from them.
+Dispatched on the `Options.Events` dispatcher (default the global one) with an `affiliates.Event` payload (`TenantID`, `Affiliate`, `Commission`, `Payout`, `Invite`, `Amount`, `Currency`, `Reason`, `At`, and for onboarding `Notify`, `Offer`, `Code`, `Link`, `ShareReason`, `Acceptance`). Post into your own books from them.
 
 | Event | When | `Amount` |
 |---|---|---|
@@ -226,7 +247,9 @@ Dispatched on the `Options.Events` dispatcher (default the global one) with an `
 | `affiliates.payout.recorded` | `RecordPayout` | the payout |
 | `affiliates.payout.updated` | a batched payout changed status | the payout |
 | `affiliates.affiliate.<status>` | `pending`, `active`, `rejected`, `suspended`, `terminated` | |
-| `affiliates.invited` | an invitation was made | |
+| `affiliates.invited` | an invitation was made or resent (`Offer`, `Reason` "resent") | |
+| `affiliates.terms.accepted` | an affiliate accepted the terms (`Acceptance`) | |
+| `affiliates.remind.invite` / `.application` / `.terms` | `SendReminders` | |
 
 ## Screens
 

@@ -228,6 +228,9 @@ type OrderSummary struct {
 	At       time.Time `json:"at"`
 }
 
+// Now is the manager's clock (Options.Now).
+func (m *Manager) Now() time.Time { return m.now() }
+
 // OrdersHook returns the app's orders hook, or nil.
 func (m *Manager) OrdersHook() Orders { return m.orders }
 

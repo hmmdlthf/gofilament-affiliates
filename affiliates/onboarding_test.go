@@ -82,7 +82,6 @@ func TestJoinEvents(t *testing.T) {
 	})
 }
 
-
 func TestSteps(t *testing.T) {
 	each(t, func(t *testing.T, e *env) {
 		s := e.shop(t, "pudding", func(p *affiliates.Program) { p.Terms = shopTerms })

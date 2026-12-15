@@ -39,12 +39,16 @@ type PortalOptions struct {
 
 // PortalResources are an affiliate's own screens.
 type PortalResources struct {
-	Codes       *filament.BaseResource[*CodeRow]
-	Customers   *filament.BaseResource[*CustomerRow]
-	Commissions *filament.BaseResource[*CommissionRow]
-	Payouts     *filament.BaseResource[*PayoutRow]
-	Statement   *filament.BaseResource[*StatementRow]
-	Profile     *filament.BaseResource[*ProfileRow]
+	// GettingStarted is the affiliate's checklist; Terms shows the
+	// program's terms with "I accept".
+	GettingStarted *filament.BaseResource[*StepRow]
+	Terms          *filament.BaseResource[*TermsRow]
+	Codes          *filament.BaseResource[*CodeRow]
+	Customers      *filament.BaseResource[*CustomerRow]
+	Commissions    *filament.BaseResource[*CommissionRow]
+	Payouts        *filament.BaseResource[*PayoutRow]
+	Statement      *filament.BaseResource[*StatementRow]
+	Profile        *filament.BaseResource[*ProfileRow]
 	// SalesKit is every product's presentations, links, downloads and
 	// texts, with the affiliate's code already in them.
 	SalesKit *filament.BaseResource[*KitRow]
@@ -209,7 +213,8 @@ func Portal(p *filament.Panel, m *affiliates.Manager, opts ...PortalOptions) Por
 
 	r := PortalResources{Codes: myCodes(m, o), Customers: myCustomers(m, o), Commissions: myCommissions(m, o), Payouts: myPayouts(m, o),
 		Statement: myStatement(m, o), Profile: myProfile(m, o), SalesKit: mySalesKit(m, o), Stats: myStats(m, o), Share: myShare(m, o)}
-	p.Resource(r.SalesKit).Resource(r.Codes).Resource(r.Customers).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Profile)
+	r.GettingStarted, r.Terms = myGettingStarted(m, o), myTerms(m, o)
+	p.Resource(r.GettingStarted).Resource(r.Terms).Resource(r.SalesKit).Resource(r.Codes).Resource(r.Customers).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Profile)
 	p.Widgets(r.Stats, r.Share)
 	r.User = func(ctx *filament.Context, id string) (auth.Authenticatable, error) {
 		return loadPortalUser(ctx, m, o.Options, id)
