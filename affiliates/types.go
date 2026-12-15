@@ -136,6 +136,16 @@ type Program struct {
 	// WindowDays is how long a referral (a cookie, or a customer who hasn't
 	// bought yet) stays valid; 0 never expires.
 	WindowDays int `json:"window_days,omitempty"`
+	// NotifyEmails are the staff told of new applications (the app sends
+	// the email from the pending event's Notify).
+	NotifyEmails []string `json:"notify_emails,omitempty"`
+	// Terms are the affiliate terms (Markdown) with variables: {{shop}},
+	// {{name}}, {{commission}}, {{hold_days}}, {{payout_threshold}},
+	// {{date}}. Affiliates accept them before their commissions are paid.
+	// TermsVersion goes up each time the text changes (SaveProgram).
+	Terms        string    `json:"terms,omitempty"`
+	TermsVersion int       `json:"terms_version,omitempty"`
+	TermsAt      time.Time `json:"terms_at,omitzero"`
 	// Saved is false for the defaults returned before the program is saved.
 	Saved     bool      `json:"-"`
 	CreatedAt time.Time `json:"created_at"`
@@ -291,14 +301,19 @@ type Affiliate struct {
 	TierID   string            `json:"tier_id,omitempty"`
 	TierName string            `json:"tier_name,omitempty"`
 	Profile  Profile           `json:"profile,omitempty"`
-	Payout  PayoutDetails     `json:"payout,omitempty"`
-	Meta    map[string]string `json:"meta,omitempty"`
+	Payout   PayoutDetails     `json:"payout,omitempty"`
+	Meta     map[string]string `json:"meta,omitempty"`
 	// InviteID is the invitation they joined by.
-	InviteID  string         `json:"invite_id,omitempty"`
-	History   []StatusChange `json:"history,omitempty"`
-	CreatedAt time.Time      `json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
-	Version   int            `json:"version"`
+	InviteID string `json:"invite_id,omitempty"`
+	// TermsVersion is the version of the terms they last accepted.
+	TermsVersion    int       `json:"terms_version,omitempty"`
+	TermsAcceptedAt time.Time `json:"terms_accepted_at,omitzero"`
+	// Reminded records the reminders sent, by key, so each goes once.
+	Reminded  map[string]time.Time `json:"reminded,omitempty"`
+	History   []StatusChange       `json:"history,omitempty"`
+	CreatedAt time.Time            `json:"created_at"`
+	UpdatedAt time.Time            `json:"updated_at"`
+	Version   int                  `json:"version"`
 }
 
 // credential is an affiliate's sign-in, kept apart from the affiliate so it
@@ -321,6 +336,9 @@ const (
 	InvitePending  InviteStatus = "pending"
 	InviteAccepted InviteStatus = "accepted"
 	InviteRevoked  InviteStatus = "revoked"
+	// InviteExpired is never stored: State reports it for a pending
+	// invitation past its expiry.
+	InviteExpired InviteStatus = "expired"
 )
 
 // Invite is an invitation to join the program.
@@ -334,8 +352,37 @@ type Invite struct {
 	ExpiresAt   time.Time    `json:"expires_at"`
 	AffiliateID string       `json:"affiliate_id,omitempty"`
 	By          string       `json:"by,omitempty"`
-	CreatedAt   time.Time    `json:"created_at"`
-	Version     int          `json:"version"`
+	// Note is the inviter's personal note, shown on the join page and in
+	// the email.
+	Note string `json:"note,omitempty"`
+	// Reminded records the reminders sent, by key, so each goes once.
+	Reminded  map[string]time.Time `json:"reminded,omitempty"`
+	CreatedAt time.Time            `json:"created_at"`
+	Version   int                  `json:"version"`
+}
+
+// State is the invitation's status, expired for a pending one past its
+// expiry.
+func (i *Invite) State(now time.Time) InviteStatus {
+	if i.Status == InvitePending && !now.Before(i.ExpiresAt) {
+		return InviteExpired
+	}
+	return i.Status
+}
+
+// Acceptance is an affiliate's acceptance of a version of the program's
+// terms: the text as they saw it, its SHA-256 (hex), and where from.
+type Acceptance struct {
+	ID           string    `json:"id"`
+	TenantID     string    `json:"tenant_id,omitempty"`
+	AffiliateID  string    `json:"affiliate_id"`
+	TermsVersion int       `json:"terms_version"`
+	Text         string    `json:"text"`
+	Hash         string    `json:"hash"`
+	IP           string    `json:"ip,omitempty"`
+	UserAgent    string    `json:"user_agent,omitempty"`
+	AcceptedAt   time.Time `json:"accepted_at"`
+	Version      int       `json:"version"`
 }
 
 // Code is a referral code of an affiliate.

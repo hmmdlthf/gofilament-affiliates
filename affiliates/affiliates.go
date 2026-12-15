@@ -136,7 +136,7 @@ func (m *Manager) Apply(ctx context.Context, req ApplyRequest) (*Affiliate, erro
 			return nil, err
 		}
 	}
-	m.emit(EventAffiliatePrefix+string(Pending), t, Event{Affiliate: a})
+	m.emit(EventAffiliatePrefix+string(Pending), t, Event{Affiliate: a, Notify: prog.NotifyEmails})
 	return a, nil
 }
 
@@ -146,6 +146,8 @@ type InviteRequest struct {
 	Name   string
 	PlanID string
 	By     string
+	// Note is a personal note for the invitee.
+	Note string
 }
 
 // Invite creates an invitation. The returned token is the signed link
@@ -177,11 +179,11 @@ func (m *Manager) Invite(ctx context.Context, req InviteRequest) (*Invite, strin
 	}
 	now := m.now()
 	i := &Invite{ID: newID("inv"), TenantID: t, Email: email, Name: strings.TrimSpace(req.Name), PlanID: req.PlanID, Status: InvitePending,
-		ExpiresAt: now.Add(m.inviteTTL), By: req.By, CreatedAt: now}
+		ExpiresAt: now.Add(m.inviteTTL), By: req.By, Note: strings.TrimSpace(req.Note), CreatedAt: now}
 	if err := m.create(ctx, i); err != nil {
 		return nil, "", err
 	}
-	m.emit(EventInvited, t, Event{Invite: i, Reason: req.By})
+	m.emit(EventInvited, t, Event{Invite: i, Reason: req.By, Offer: m.OfferText(ctx, i.PlanID)})
 	return i, m.inviteToken(i), nil
 }
 
@@ -301,7 +303,7 @@ func (m *Manager) AcceptInvite(ctx context.Context, token string, req AcceptRequ
 	}); err != nil {
 		return nil, err
 	}
-	m.emit(EventAffiliatePrefix+string(Active), a.TenantID, Event{Affiliate: a, Reason: "invitation"})
+	m.activeEvent(ctx, a, "invitation")
 	return a, nil
 }
 
@@ -324,7 +326,21 @@ func (m *Manager) Invites(ctx context.Context, status InviteStatus, page, perPag
 // ---- status ----------------------------------------------------------------------------------
 
 func (m *Manager) transition(ctx context.Context, id string, from []Status, to Status, by, reason string) (*Affiliate, error) {
-	a, err := change[Affiliate](ctx, m, kindAffiliate, id, func(a *Affiliate) error {
+	a, err := m.move(ctx, id, from, to, by, reason)
+	if err != nil {
+		return nil, err
+	}
+	if to == Active {
+		m.activeEvent(ctx, a, reason)
+	} else {
+		m.emit(EventAffiliatePrefix+string(to), a.TenantID, Event{Affiliate: a, Reason: reason})
+	}
+	return a, nil
+}
+
+// move changes an affiliate's status, recording it in the history.
+func (m *Manager) move(ctx context.Context, id string, from []Status, to Status, by, reason string) (*Affiliate, error) {
+	return change[Affiliate](ctx, m, kindAffiliate, id, func(a *Affiliate) error {
 		ok := false
 		for _, f := range from {
 			ok = ok || f == a.Status
@@ -337,11 +353,6 @@ func (m *Manager) transition(ctx context.Context, id string, from []Status, to S
 		a.History = append(a.History, StatusChange{Status: to, At: now, By: by, Reason: reason})
 		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	m.emit(EventAffiliatePrefix+string(to), a.TenantID, Event{Affiliate: a, Reason: reason})
-	return a, nil
 }
 
 // Approve accepts an application.
@@ -351,7 +362,7 @@ func (m *Manager) Approve(ctx context.Context, id, by string) (*Affiliate, error
 
 // Reject turns an application down.
 func (m *Manager) Reject(ctx context.Context, id, by, reason string) (*Affiliate, error) {
-	return m.transition(ctx, id, []Status{Pending}, Rejected, by, reason)
+	return m.RejectWith(ctx, id, by, reason, false)
 }
 
 // Suspend stops an active affiliate earning on new sales and signing in.

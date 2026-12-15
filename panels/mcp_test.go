@@ -156,10 +156,10 @@ func TestPortalMCP(t *testing.T) {
 	if out := boAI.call("link_create", map[string]any{"code": "ANN10"}); !out.Result.IsError {
 		t.Fatalf("duplicate code: %s", out.text())
 	}
-	if out := annAI.call("links_list", nil); !strings.Contains(out.text(), "ANN10") || !strings.Contains(out.text(), `"total":1`) || !strings.Contains(out.text(), "Stall") {
+	if out := annAI.call("links_list", nil); !strings.Contains(out.text(), "ANN10") || !strings.Contains(out.text(), `"total":2`) || !strings.Contains(out.text(), "Stall") {
 		t.Fatalf("links_list: %s", out.text())
 	}
-	if out := boAI.call("links_list", nil); strings.Contains(out.text(), "ANN10") || !strings.Contains(out.text(), `"total":0`) {
+	if out := boAI.call("links_list", nil); strings.Contains(out.text(), "ANN10") || !strings.Contains(out.text(), `"total":1`) {
 		t.Fatalf("bo sees ann's links: %s", out.text())
 	}
 	if out := annAI.call("links_list", map[string]any{"cursor": "x"}); !out.Result.IsError {
@@ -168,10 +168,10 @@ func TestPortalMCP(t *testing.T) {
 	// paging
 	_, err = m.CreateCode(ctx, ann.ID, "ANN20", "")
 	must(err)
-	if out := annAI.call("links_list", map[string]any{"limit": 1}); !strings.Contains(out.text(), `"next_cursor":"2"`) || !strings.Contains(out.text(), `"total":2`) {
+	if out := annAI.call("links_list", map[string]any{"limit": 1}); !strings.Contains(out.text(), `"next_cursor":"2"`) || !strings.Contains(out.text(), `"total":3`) {
 		t.Fatalf("page 1: %s", out.text())
 	}
-	if out := annAI.call("links_list", map[string]any{"limit": 1, "cursor": "2"}); strings.Contains(out.text(), "next_cursor") {
+	if out := annAI.call("links_list", map[string]any{"limit": 1, "cursor": "3"}); strings.Contains(out.text(), "next_cursor") {
 		t.Fatalf("page 2: %s", out.text())
 	}
 

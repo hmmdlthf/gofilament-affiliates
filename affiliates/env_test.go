@@ -138,7 +138,8 @@ func newEnv(t *testing.T, store affiliates.Store) *env {
 	for _, n := range []string{affiliates.EventCommissionCreated, affiliates.EventCommissionPayable, affiliates.EventCommissionReversed,
 		affiliates.EventPayoutRecorded, affiliates.EventPayoutUpdated, affiliates.EventInvited,
 		"affiliates.affiliate.pending", "affiliates.affiliate.active", "affiliates.affiliate.rejected", "affiliates.affiliate.suspended",
-		"affiliates.affiliate.terminated"} {
+		"affiliates.affiliate.terminated", affiliates.EventTermsAccepted, affiliates.EventRemindInvite,
+		affiliates.EventRemindApplication, affiliates.EventRemindTerms} {
 		ev.Listen(n, func(name string) events.Listener {
 			return func(p any) error {
 				e.mu.Lock()

@@ -254,6 +254,13 @@ const (
 	EventPayoutRecorded     = "affiliates.payout.recorded"
 	EventPayoutUpdated      = "affiliates.payout.updated"
 	EventInvited            = "affiliates.invited"
+	// EventTermsAccepted: an affiliate accepted the program's terms.
+	EventTermsAccepted = "affiliates.terms.accepted"
+	// Reminders (SendReminders): an invitation not used, an application
+	// waiting (to the staff in Notify), terms not accepted.
+	EventRemindInvite      = "affiliates.remind.invite"
+	EventRemindApplication = "affiliates.remind.application"
+	EventRemindTerms       = "affiliates.remind.terms"
 	// EventAffiliatePrefix plus the status ("active", "suspended", ...) is
 	// the event of a status change.
 	EventAffiliatePrefix = "affiliates.affiliate."
@@ -272,6 +279,17 @@ type Event struct {
 	Currency string
 	Reason   string
 	At       time.Time
+	// Notify are the staff to tell (an application, a reminder of one).
+	Notify []string
+	// Offer is what the invitee would earn, in words (OfferText).
+	Offer string
+	// Code and Link are the affiliate's referral code and link, on the
+	// active event.
+	Code, Link string
+	// ShareReason says the rejection reason may be told to the applicant.
+	ShareReason bool
+	// Acceptance is the terms accepted (EventTermsAccepted).
+	Acceptance *Acceptance
 }
 
 // ---- records kept as docs ------------------------------------------------------------------
@@ -290,6 +308,7 @@ const (
 	kindPayout     = "payout"
 	kindTier       = "tier"
 	kindCampaign   = "campaign"
+	kindAcceptance = "acceptance"
 )
 
 type record interface {
@@ -326,6 +345,11 @@ func (a *Affiliate) ver() *int { return &a.Version }
 func (a *Affiliate) doc() Doc {
 	return Doc{Kind: kindAffiliate, ID: a.ID, Tenant: a.TenantID, K1: a.PlanID, K2: string(a.Status), K4: strings.ToLower(a.Email),
 		Uniq: "email:" + a.TenantID + ":" + strings.ToLower(a.Email), Search: lower(a.Name, a.Email, a.Profile.Phone, a.Profile.Company), CreatedAt: a.CreatedAt}
+}
+
+func (a *Acceptance) ver() *int { return &a.Version }
+func (a *Acceptance) doc() Doc {
+	return Doc{Kind: kindAcceptance, ID: a.ID, Tenant: a.TenantID, K1: a.AffiliateID, CreatedAt: a.AcceptedAt}
 }
 
 func (c *credential) ver() *int { return &c.Version }

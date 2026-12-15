@@ -10,7 +10,6 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/tables"
-	"github.com/golaravel/golaravel/pkg/payment"
 )
 
 // ProgramRow is a tenant's program settings, as the screen shows them.
@@ -192,30 +191,7 @@ func percentBP(v any) (int, error) {
 	return int(f*100 + 0.5), nil
 }
 
-func ruleText(r affiliates.Rule, cur string) string {
-	var what string
-	switch r.Type {
-	case affiliates.Percent:
-		what = strconv.FormatFloat(float64(r.Rate)/100, 'f', -1, 64) + "%"
-	default:
-		what = payment.FormatMoney(r.Amount, cur) + " per " + string(r.Per)
-	}
-	on := "everything"
-	switch r.Match {
-	case affiliates.MatchCategory:
-		on = "category " + strings.Join(r.Refs, ", ")
-	case affiliates.MatchProduct:
-		on = "product " + strings.Join(r.Refs, ", ")
-	}
-	out := what + " on " + on
-	switch r.Duration {
-	case affiliates.FirstPurchase:
-		out += ", first purchase only"
-	case affiliates.ForMonths:
-		out += fmt.Sprintf(", for %d months", r.Months)
-	}
-	return out
-}
+func ruleText(r affiliates.Rule, cur string) string { return affiliates.RuleText(r, cur) }
 
 func plansResource(m *affiliates.Manager, o Options) *filament.BaseResource[*PlanRow] {
 	row := func(ctx context.Context, p *affiliates.Plan) *PlanRow {

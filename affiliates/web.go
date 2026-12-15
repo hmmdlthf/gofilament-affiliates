@@ -119,12 +119,16 @@ label{display:block;font-weight:600;margin:14px 0 4px}
 input{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:inherit}
 button,a.btn{display:inline-block;margin-top:20px;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
 .err{color:var(--err);margin-bottom:12px}
+p.offer{color:var(--fg);font-weight:600}
+blockquote{margin:0 0 20px;padding:8px 14px;border-left:3px solid var(--accent);white-space:pre-line}
 </style></head><body><main><div class="card">
 {{if .Done}}<h1>{{if .Invite}}You're in{{else}}Thanks, we have your application{{end}}</h1>
 <p>{{if .Invite}}Your affiliate account is ready.{{else}}We'll review it and email you at {{.Email}}.{{end}}</p>
 {{if and .Invite .PortalURL}}<a class="btn" href="{{.PortalURL}}">Sign in</a>{{end}}
 {{else}}<h1>{{if .Invite}}Join the program{{else}}Become an affiliate{{end}}</h1>
-<p>{{if .Invite}}Choose a password for {{.Email}}.{{else}}Tell us about yourself. We review every application.{{end}}</p>
+{{if .Offer}}<p class="offer">You'd earn {{.Offer}}.</p>{{end}}
+{{if .Note}}<blockquote>{{.Note}}</blockquote>{{end}}
+<p>{{if .Invite}}Choose a password for {{.Email}}.{{if .Expires}} This invitation expires on {{.Expires}}.{{end}}{{else}}Tell us about yourself. We review every application.{{end}}</p>
 {{if .Error}}<div class="err">{{.Error}}</div>{{end}}
 <form method="post">
 <input type="hidden" name="invite" value="{{.Invite}}">
@@ -138,6 +142,7 @@ button,a.btn{display:inline-block;margin-top:20px;background:var(--accent);color
 
 type joinPage struct {
 	Invite, Name, Email, Phone, Error, PortalURL string
+	Offer, Note, Expires                         string
 	Done                                         bool
 }
 
@@ -162,7 +167,8 @@ func (m *Manager) joinState(c *gcontext.Context) (context.Context, *joinPage, er
 		if err != nil {
 			return ctx, nil, err
 		}
-		page.Email, page.Name = i.Email, i.Name
+		page.Email, page.Name, page.Note = i.Email, i.Name, i.Note
+		page.Offer, page.Expires = m.OfferText(at(ctx, i.TenantID), i.PlanID), i.ExpiresAt.Format("2 Jan 2006")
 		return ctx, page, nil
 	}
 	prog, err := m.Program(ctx)
