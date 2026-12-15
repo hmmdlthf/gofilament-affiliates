@@ -4,6 +4,8 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 
 ## [Unreleased]
 
+## [v0.6.0] - 2026-12-15
+
 ### Added
 - **Onboarding.** Invitations carry a personal note (`InviteRequest.Note`) and the offer in words (`OfferText`, `RuleText`; `Event.Offer`), shown on the join page with the expiry date. `ResendInvite` renews one; `Invite.State` reports expired ones. `InviteLink` and `InviteToken` build the join link.
 - **Applications noticed:** `Program.NotifyEmails`, sent on the pending event as `Event.Notify`. `RejectWith(..., tell)` sets `Event.ShareReason`.
