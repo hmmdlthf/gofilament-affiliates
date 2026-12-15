@@ -10,7 +10,6 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/tables"
-	"github.com/golaravel/golaravel/pkg/payment"
 )
 
 // ProgramRow is a tenant's program settings, as the screen shows them.
@@ -28,6 +27,11 @@ type ProgramRow struct {
 	Touch     string `json:"touch"`
 	Window    int    `json:"window_days"`
 	Saved     string `json:"saved"`
+	// Notify are the staff emails told of new applications, comma separated.
+	Notify string `json:"notify_emails"`
+	// Terms are the affiliate terms (Markdown); TermsVersion their version.
+	Terms        string `json:"terms"`
+	TermsVersion int    `json:"terms_version"`
 }
 
 // PlanRow is a commission plan, as the screen shows it.
@@ -44,7 +48,8 @@ type PlanRow struct {
 func programResource(m *affiliates.Manager, o Options) *filament.BaseResource[*ProgramRow] {
 	row := func(p *affiliates.Program) *ProgramRow {
 		r := &ProgramRow{ID: "program", Name: p.Name, Currency: p.Currency, JoinMode: string(p.JoinMode), HoldDays: p.HoldDays, Mask: p.MaskCustomerNames,
-			EarnOn: string(p.EarnOn), Touch: string(p.Touch), Window: p.WindowDays, Coupon: string(p.Coupon.Type), Saved: "Yes"}
+			EarnOn: string(p.EarnOn), Touch: string(p.Touch), Window: p.WindowDays, Coupon: string(p.Coupon.Type), Saved: "Yes",
+			Notify: strings.Join(p.NotifyEmails, ", "), Terms: p.Terms, TermsVersion: p.TermsVersion}
 		if !p.Saved {
 			r.Saved = "Not yet: these are the defaults"
 		}
@@ -93,6 +98,12 @@ func programResource(m *affiliates.Manager, o Options) *filament.BaseResource[*P
 				forms.TextInput("window_days").Label("Referral window (days, 0: never ends)").Numeric(),
 				forms.Toggle("mask_customer_names").Label("Hide customers' names from affiliates"),
 			),
+			forms.Section("Joining").Columns(1).Schema(
+				forms.TextInput("notify_emails").Label("Tell these staff of new applications (emails, comma separated)"),
+				forms.MarkdownEditor("terms").Label("Affiliate terms: affiliates accept them before they are paid. "+
+					"You can use {{shop}}, {{name}}, {{commission}}, {{hold_days}}, {{payout_threshold}} and {{date}}. "+
+					"Changing the text asks everyone to accept again."),
+			),
 			forms.Section("Customer discount with a code").Columns(2).Schema(
 				forms.Select("coupon_type").Label("Discount").Options(map[string]string{"": "None", string(affiliates.DiscountPercent): "Percent",
 					string(affiliates.DiscountFixed): "Fixed amount"}),
@@ -129,6 +140,10 @@ func programResource(m *affiliates.Manager, o Options) *filament.BaseResource[*P
 		join, earn, touch, coupon = string(p.JoinMode), string(p.EarnOn), string(p.Touch), string(p.Coupon.Type)
 		set("name", &p.Name)
 		set("currency", &p.Currency)
+		set("terms", &p.Terms)
+		if v, ok := data["notify_emails"]; ok {
+			p.NotifyEmails = strings.FieldsFunc(str(v), func(r rune) bool { return r == ',' || r == ';' || r == ' ' || r == '\n' })
+		}
 		set("join_mode", &join)
 		set("earn_on", &earn)
 		set("touch", &touch)
@@ -192,30 +207,7 @@ func percentBP(v any) (int, error) {
 	return int(f*100 + 0.5), nil
 }
 
-func ruleText(r affiliates.Rule, cur string) string {
-	var what string
-	switch r.Type {
-	case affiliates.Percent:
-		what = strconv.FormatFloat(float64(r.Rate)/100, 'f', -1, 64) + "%"
-	default:
-		what = payment.FormatMoney(r.Amount, cur) + " per " + string(r.Per)
-	}
-	on := "everything"
-	switch r.Match {
-	case affiliates.MatchCategory:
-		on = "category " + strings.Join(r.Refs, ", ")
-	case affiliates.MatchProduct:
-		on = "product " + strings.Join(r.Refs, ", ")
-	}
-	out := what + " on " + on
-	switch r.Duration {
-	case affiliates.FirstPurchase:
-		out += ", first purchase only"
-	case affiliates.ForMonths:
-		out += fmt.Sprintf(", for %d months", r.Months)
-	}
-	return out
-}
+func ruleText(r affiliates.Rule, cur string) string { return affiliates.RuleText(r, cur) }
 
 func plansResource(m *affiliates.Manager, o Options) *filament.BaseResource[*PlanRow] {
 	row := func(ctx context.Context, p *affiliates.Plan) *PlanRow {

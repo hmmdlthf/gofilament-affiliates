@@ -4,6 +4,17 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 
 ## [Unreleased]
 
+### Added
+- **Onboarding.** Invitations carry a personal note (`InviteRequest.Note`) and the offer in words (`OfferText`, `RuleText`; `Event.Offer`), shown on the join page with the expiry date. `ResendInvite` renews one; `Invite.State` reports expired ones. `InviteLink` and `InviteToken` build the join link.
+- **Applications noticed:** `Program.NotifyEmails`, sent on the pending event as `Event.Notify`. `RejectWith(..., tell)` sets `Event.ShareReason`.
+- **Terms:** `Program.Terms` (Markdown with variables), versioned when the text changes. `TermsFor`, `NeedsTerms`, `AcceptTerms` (an `Acceptance` with the text, SHA-256, IP and browser), `Acceptances`, `EventTermsAccepted`. An affiliate who never accepted them earns, but their commissions stay pending until they do.
+- `Steps` (getting started), `NeedsAttention`, `Timeline`, and `SendReminders` (`EventRemindInvite`, `EventRemindApplication`, `EventRemindTerms`, each once).
+- **Screens:** `AdminResources.Invitations` (resend, cancel), `AdminResources.Attention` ("Needs attention"), a note on the invite form, "Tell them why" when rejecting, terms and staff emails in Program settings, the timeline and terms state on an affiliate. `PortalResources.GettingStarted` and `PortalResources.Terms` ("I accept").
+- `Manager.Now`.
+
+### Changed
+- An affiliate who becomes active (approved, invitation accepted, reactivated) gets a referral code when they have none; the active event carries it (`Event.Code`, `Event.Link`).
+
 ## [v0.5.0] - 2026-12-14
 
 ### Added

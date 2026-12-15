@@ -26,7 +26,11 @@ type AdminResources struct {
 	// Products are what affiliates sell, each with its sales kit.
 	Products *filament.BaseResource[*ProductRow]
 	Program  *filament.BaseResource[*ProgramRow]
-	Stats    *widgets.StatsOverviewWidget
+	// Invitations lists invitations (resend, cancel); Attention is what
+	// needs staff: applications, invitations expiring, set-up not done.
+	Invitations *filament.BaseResource[*InvitationRow]
+	Attention   *filament.BaseResource[*AttentionRow]
+	Stats       *widgets.StatsOverviewWidget
 	// MCP are the screens' AI tools for MCPOptions.Providers:
 	// affiliates_list and affiliate_payouts_list, read-only, each listed
 	// only to users who may list its screen (CanViewAny).
@@ -48,6 +52,10 @@ type AffiliateRow struct {
 	status    affiliates.Status
 	Invite    bool   `json:"-"`
 	InviteURL string `json:"invite_url,omitempty"`
+	// Timeline is the affiliate's story, a line each (the record view).
+	Timeline string `json:"timeline,omitempty"`
+	// Terms says whether they accepted the program's terms.
+	Terms string `json:"terms,omitempty"`
 }
 
 // CommissionRow is a commission as the screen lists it.
@@ -88,8 +96,9 @@ func Admin(p *filament.Panel, m *affiliates.Manager, opts ...Options) AdminResou
 	o = o.withDefaults()
 	r := AdminResources{Affiliates: affiliatesResource(m, o), Commissions: commissionsResource(m, o), Payouts: payoutsResource(m, o),
 		Codes: codesResource(m, o), Plans: plansResource(m, o), Tiers: tiersResource(m, o), Campaigns: campaignsResource(m, o),
-		Products: productsResource(m, o), Program: programResource(m, o), Stats: statsWidget(m, o)}
-	p.Resource(r.Affiliates).Resource(r.Commissions).Resource(r.Codes).Resource(r.Payouts).
+		Products: productsResource(m, o), Program: programResource(m, o), Stats: statsWidget(m, o),
+		Invitations: invitationsResource(m, o), Attention: attentionResource(m, o)}
+	p.Resource(r.Attention).Resource(r.Invitations).Resource(r.Affiliates).Resource(r.Commissions).Resource(r.Codes).Resource(r.Payouts).
 		Resource(r.Plans).Resource(r.Tiers).Resource(r.Campaigns).Resource(r.Products).Resource(r.Program)
 	p.Widgets(r.Stats)
 	r.MCP = adminTools(m, o, r)
@@ -186,7 +195,15 @@ func affiliatesResource(m *affiliates.Manager, o Options) *filament.BaseResource
 				Handle(act(func(ctx context.Context, id, by, _ string) error { _, err := m.Approve(ctx, id, by); return err })).SuccessMessage("Approved"),
 			tables.Action[*AffiliateRow]("reject").Label("Reject").Icon("heroicon-x-mark").Color("danger").Visible(is(affiliates.Pending)).
 				Authorize(func(ctx context.Context, _ *AffiliateRow) bool { return o.allow(ctx, "reject") }).
-				Form(reason).Handle(act(func(ctx context.Context, id, by, why string) error { _, err := m.Reject(ctx, id, by, why); return err })).
+				Form(func(f *forms.Form) *forms.Form {
+					return f.Schema(forms.Textarea("reason").Label("Reason"),
+						forms.Toggle("tell").Label("Tell them why in the email"))
+				}).
+				Handle(func(ctx context.Context, a *AffiliateRow, data map[string]any) error {
+					tell := data["tell"] == true || str(data["tell"]) == "true" || str(data["tell"]) == "1"
+					_, err := m.RejectWith(o.scopedGo(ctx), a.ID, actor(ctx), str(data["reason"]), tell)
+					return pErr(err)
+				}).
 				SuccessMessage("Rejected"),
 			tables.Action[*AffiliateRow]("suspend").Label("Suspend").Icon("heroicon-pause").Color("danger").Visible(is(affiliates.Active)).
 				Authorize(func(ctx context.Context, _ *AffiliateRow) bool { return o.allow(ctx, "suspend") }).
@@ -212,11 +229,12 @@ func affiliatesResource(m *affiliates.Manager, o Options) *filament.BaseResource
 			forms.TextInput("name").Label("Name"),
 			forms.TextInput("email").Label("Email").Required(),
 			forms.Select("plan_id").Label("Commission plan").OptionsUsing(planOptions(m, o)),
+			forms.Textarea("note").Label("Personal note (shown in the email and on the join page)"),
 		))
 	})
 	res.OnCreate(func(ctx *filament.Context, data map[string]any) error {
 		_, _, err := m.Invite(o.scoped(ctx), affiliates.InviteRequest{Email: str(data["email"]), Name: str(data["name"]),
-			PlanID: str(data["plan_id"]), By: actor(ctx.GoContext())})
+			PlanID: str(data["plan_id"]), Note: str(data["note"]), By: actor(ctx.GoContext())})
 		if err != nil {
 			return fieldErr("email", err)
 		}
@@ -232,7 +250,17 @@ func affiliatesResource(m *affiliates.Manager, o Options) *filament.BaseResource
 			return nil, fmt.Errorf("record not found")
 		}
 		bals, _ := m.Balances(c, a.ID)
-		return affiliateRow(a, bals), nil
+		r := affiliateRow(a, bals)
+		r.Timeline = timelineText(c, m, a.ID)
+		switch {
+		case a.TermsVersion > 0 && !m.NeedsTerms(c, a):
+			r.Terms = "Accepted " + a.TermsAcceptedAt.Format("2 Jan 2006")
+		case a.TermsVersion > 0:
+			r.Terms = "Accepted an older version"
+		case m.NeedsTerms(c, a):
+			r.Terms = "Not accepted: earnings wait"
+		}
+		return r, nil
 	})
 	return res
 }

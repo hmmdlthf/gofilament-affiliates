@@ -28,7 +28,7 @@ func TestCodes(t *testing.T) {
 		_, err = e.m.CreateCode(s.ctx, s.aff.ID, "Ann10", "")
 		is(t, err, affiliates.ErrDuplicate)
 		list, n, _ := e.m.Codes(s.ctx, s.aff.ID, 1, 10)
-		eq(t, "codes", n, 2)
+		eq(t, "codes (one made when they joined)", n, 3)
 		eq(t, "newest first", list[0].ID, g.ID)
 
 		// coupon at the till

@@ -136,6 +136,13 @@ func (m *Manager) Commissions(ctx context.Context, q CommissionQuery) ([]*Commis
 
 // makePayable moves a pending commission to the payable balance.
 func (m *Manager) makePayable(ctx context.Context, id string) (*Commission, error) {
+	cur, err := get[Commission](ctx, m, kindCommission, id)
+	if err != nil {
+		return nil, err
+	}
+	if m.heldForTerms(ctx, cur.AffiliateID) {
+		return nil, fmt.Errorf("%w: the affiliate hasn't accepted the terms", ErrStatus)
+	}
 	c, err := change[Commission](ctx, m, kindCommission, id, func(c *Commission) error {
 		if c.Status != CommissionPending {
 			return fmt.Errorf("%w: the commission is %s", ErrStatus, c.Status)

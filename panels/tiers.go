@@ -113,12 +113,12 @@ func tiersResource(m *affiliates.Manager, o Options) *filament.BaseResource[*Tie
 
 // CampaignRow is a promotional campaign as the admin screen lists it.
 type CampaignRow struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Code       string `json:"code,omitempty"`
-	Active     string `json:"active"`
-	Boost      string `json:"boost"`
-	Window     string `json:"window,omitempty"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Code   string `json:"code,omitempty"`
+	Active string `json:"active"`
+	Boost  string `json:"boost"`
+	Window string `json:"window,omitempty"`
 }
 
 func campaignRow(c *affiliates.Campaign) *CampaignRow {
