@@ -198,6 +198,14 @@ func (m *Manager) inviteToken(i *Invite) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(p)) + "." + m.sign(p)
 }
 
+// InviteLink is the join link of an invitation (for the emails of
+// EventInvited and EventRemindInvite).
+func (m *Manager) InviteLink(i *Invite) string { return m.InviteURL(m.inviteToken(i)) }
+
+// InviteToken is the signed token of an invitation's join link, for apps
+// that build the link on their own host.
+func (m *Manager) InviteToken(i *Invite) string { return m.inviteToken(i) }
+
 // InviteURL is the link to mail for an invitation token.
 func (m *Manager) InviteURL(token string) string {
 	return m.baseURL + m.joinPath + "?invite=" + token
