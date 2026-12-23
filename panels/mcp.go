@@ -9,9 +9,9 @@ import (
 
 	"github.com/golaravel/gofilament-affiliates/affiliates"
 	"github.com/golaravel/gofilament/pkg/filament"
-	"github.com/golaravel/golaravel/pkg/auth"
-	"github.com/golaravel/golaravel/pkg/mcp"
-	"github.com/golaravel/golaravel/pkg/payment"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/mcp"
+	"github.com/hmmdlthf/golaravel/pkg/payment"
 )
 
 // Permissions of the portal's AI tools (mcp.Tool.Ability). Affiliates have

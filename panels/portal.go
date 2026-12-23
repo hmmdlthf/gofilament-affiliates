@@ -12,10 +12,10 @@ import (
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/golaravel/gofilament/pkg/widgets"
-	"github.com/golaravel/golaravel/pkg/auth"
-	"github.com/golaravel/golaravel/pkg/mcp"
-	"github.com/golaravel/golaravel/pkg/payment"
-	"github.com/golaravel/golaravel/pkg/session"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/mcp"
+	"github.com/hmmdlthf/golaravel/pkg/payment"
+	"github.com/hmmdlthf/golaravel/pkg/session"
 )
 
 // PortalOptions configure the affiliates' own panel.

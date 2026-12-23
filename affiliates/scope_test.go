@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/golaravel/gofilament-affiliates/affiliates"
-	"github.com/golaravel/golaravel/pkg/ledger"
-	"github.com/golaravel/golaravel/pkg/privacy"
+	"github.com/hmmdlthf/golaravel/pkg/ledger"
+	"github.com/hmmdlthf/golaravel/pkg/privacy"
 )
 
 func TestScopeFailsClosed(t *testing.T) {

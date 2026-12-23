@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/golaravel/gofilament-affiliates/affiliates"
-	"github.com/golaravel/golaravel/pkg/golaravel"
-	"github.com/golaravel/golaravel/pkg/hash"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/hash"
 )
 
 func (e *env) serve(t *testing.T, method, path, tenantID string, form url.Values, cookie string) *httptest.ResponseRecorder {

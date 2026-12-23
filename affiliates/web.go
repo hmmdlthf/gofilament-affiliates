@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	gcontext "github.com/golaravel/golaravel/pkg/context"
-	"github.com/golaravel/golaravel/pkg/router"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/router"
 )
 
 // ReferralLink is the link an affiliate shares for a code.

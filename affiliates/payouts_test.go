@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/golaravel/gofilament-affiliates/affiliates"
-	"github.com/golaravel/golaravel/pkg/payment"
+	"github.com/hmmdlthf/golaravel/pkg/payment"
 )
 
 func (e *env) earnPayable(t *testing.T, s *shop, a *affiliates.Affiliate, ref string, net int64) *affiliates.Commission {

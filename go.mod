@@ -2,16 +2,20 @@ module github.com/golaravel/gofilament-affiliates
 
 go 1.26.0
 
-replace github.com/golaravel/golaravel => github.com/hmmdlthf/golaravel v1.33.0
-
-replace github.com/golaravel/gofilament => github.com/hmmdlthf/gofilament v1.68.0
+replace github.com/golaravel/gofilament => github.com/hmmdlthf/gofilament v1.93.0
 
 require (
 	github.com/go-sql-driver/mysql v1.11.0
-	github.com/golaravel/gofilament v0.0.0-00010101000000-000000000000
-	github.com/golaravel/golaravel v1.33.0
+	github.com/golaravel/gofilament v1.93.0
+	github.com/hmmdlthf/golaravel v1.45.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/mattn/go-sqlite3 v1.14.52
+)
+
+require (
+	github.com/ebitengine/purego v0.10.1 // indirect
+	github.com/gen2brain/webp v0.6.4 // indirect
+	golang.org/x/image v0.49.0 // indirect
 )
 
 require (
@@ -37,7 +41,7 @@ require (
 	github.com/zclconf/go-cty v1.14.4 // indirect
 	github.com/zclconf/go-cty-yaml v1.1.0 // indirect
 	golang.org/x/crypto v0.58.0 // indirect
-	golang.org/x/sync v0.24.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 )

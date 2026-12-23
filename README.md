@@ -22,11 +22,10 @@ The engine is `affiliates`. `panels` has the GoFilament screens: `Admin` for the
 go get github.com/golaravel/gofilament-affiliates
 ```
 
-The module needs golaravel `v1.28.0` or later. Like the other `golaravel` modules it is served from the `hmmdlthf` repositories, so add the replace directives to your `go.mod`:
+The module needs golaravel `v1.45.0` or later (`github.com/hmmdlthf/golaravel`, no `replace` needed). gofilament is served from the `hmmdlthf` repositories, so add its replace directive to your `go.mod`:
 
 ```
-replace github.com/golaravel/golaravel => github.com/hmmdlthf/golaravel v1.28.0
-replace github.com/golaravel/gofilament => github.com/hmmdlthf/gofilament v1.62.0
+replace github.com/golaravel/gofilament => github.com/hmmdlthf/gofilament v1.93.0
 ```
 
 ## Wiring

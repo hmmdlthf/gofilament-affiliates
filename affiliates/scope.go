@@ -3,7 +3,7 @@ package affiliates
 import (
 	"context"
 
-	"github.com/golaravel/golaravel/pkg/tenantscope"
+	"github.com/hmmdlthf/golaravel/pkg/tenantscope"
 )
 
 // Tenant scope
