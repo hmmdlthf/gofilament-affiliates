@@ -13,7 +13,7 @@ import (
 	"github.com/golaravel/gofilament-affiliates/affiliates"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
-	"github.com/golaravel/golaravel/pkg/payment"
+	"github.com/hmmdlthf/golaravel/pkg/payment"
 )
 
 const timeLayout = "2006-01-02"

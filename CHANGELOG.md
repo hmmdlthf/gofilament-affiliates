@@ -4,6 +4,9 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 
 ## [Unreleased]
 
+### Changed
+- **Breaking for apps:** requires golaravel v1.45.0, whose module path is now `github.com/hmmdlthf/golaravel`, and gofilament v1.93.0. Change `github.com/golaravel/golaravel` to the new path in your imports and remove its `replace` line from `go.mod`.
+
 ## [v0.6.0] - 2026-12-15
 
 ### Added

@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/golaravel/golaravel/pkg/hash"
+	"github.com/hmmdlthf/golaravel/pkg/hash"
 )
 
 func normEmail(e string) (string, error) {
