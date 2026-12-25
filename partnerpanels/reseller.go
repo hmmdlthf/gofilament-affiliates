@@ -24,9 +24,13 @@ type ResellerResources struct {
 	Agreements  *filament.BaseResource[*MyAgreementRow]
 	Customers   *filament.BaseResource[*ResellerCustomerRow]
 	Invitations *filament.BaseResource[*CustomerInviteRow]
-	Earnings    *filament.BaseResource[*CommissionRow]
-	Payouts     *filament.BaseResource[*PayoutRow]
-	Statement   *filament.BaseResource[*StatementRow]
+	// Onboarding is where each customer is, and Waiting the dashboard's
+	// list of the ones that need the reseller now.
+	Onboarding *filament.BaseResource[*OnboardingRow]
+	Waiting    *widgets.TableWidget
+	Earnings   *filament.BaseResource[*CommissionRow]
+	Payouts    *filament.BaseResource[*PayoutRow]
+	Statement  *filament.BaseResource[*StatementRow]
 	// Partner-billed resellers only (hidden from the others).
 	MyPrices *filament.BaseResource[*MyPriceRow]
 	// Partner-price resellers only: their prices and the money collected
@@ -80,7 +84,8 @@ func Reseller(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) Rese
 	r.Earnings.CanViewAny(func(ctx *filament.Context) bool { return !partnerBills(ctx, o) })
 	r.Payouts.CanViewAny(func(ctx *filament.Context) bool { return !partnerBills(ctx, o) })
 	r.Statement.CanViewAny(func(ctx *filament.Context) bool { return !partnerBills(ctx, o) })
-	p.Resource(r.Program).Resource(r.Agreements).Resource(r.Customers).Resource(r.Invitations).
+	r.Onboarding, r.Waiting = onboardingScreen(m, o, group, partners.Reseller)
+	p.Resource(r.Program).Resource(r.Agreements).Resource(r.Customers).Resource(r.Onboarding).Resource(r.Invitations).
 		Resource(r.Earnings).Resource(r.Payouts).Resource(r.Statement).Resource(r.MyPrices).Resource(r.Bills).
 		Resource(r.CustomerInvoices).Resource(r.SellPrices).Resource(r.CustomerPrices).Resource(r.Money)
 	r.Payment = myPayment(m, o, group)
@@ -90,7 +95,7 @@ func Reseller(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) Rese
 	r.Themes = addThemes(p, m, o, partners.Reseller)
 	r.Studio = addStudio(p, m, o)
 	gs, gp := gettingStarted(m, o)
-	p.Widgets(gs, gp, r.Stats, r.Progress)
+	p.Widgets(gs, gp, r.Stats, r.Waiting, r.Progress)
 	partnerMenu(p, o, ResellerMenu()...)
 	partnerWorkflow(p, o, ResellerMap())
 	return r
@@ -548,7 +553,7 @@ func CustomerPartner(p *filament.Panel, m *partners.Manager, opts ...CustomerOpt
 			tables.Action[*PartnerLinkRow]("accept").Label("Accept").Icon("heroicon-check").Color("success").
 				Visible(func(r *PartnerLinkRow) bool { return r.Kind == "invitation" }).
 				RequiresConfirmation().ModalHeading("Make them your partner").
-				ModalDescription("They will see your subscription and can order, change and cancel plans for you. The bills still come from us.").
+				ModalDescription("They will see your subscription and how far you are with setting up, and can order, change and cancel plans for you. The bills still come from us.").
 				Handle(answer(true)).SuccessMessage("They are now your partner"),
 			tables.Action[*PartnerLinkRow]("decline").Label("Decline").Icon("heroicon-x-mark").Color("danger").
 				Visible(func(r *PartnerLinkRow) bool { return r.Kind == "invitation" }).

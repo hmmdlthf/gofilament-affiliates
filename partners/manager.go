@@ -11,6 +11,7 @@ import (
 	"net/mail"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/golaravel/gofilament-affiliates/billing"
@@ -59,6 +60,17 @@ type Options struct {
 	// reseller creates, returning the tenant id. Without it resellers can
 	// only invite existing customers.
 	ProvisionCustomer func(ctx context.Context, p *Partner, c NewCustomer) (string, error)
+	// CustomerSteps are the steps a new customer takes in the app, in order
+	// ("Products added", "First sale"), shown to its partner as progress
+	// between signing up and its plan. CustomerProgress says which ones
+	// each tenant has done and since when (tenant → step key → time; a
+	// zero time when nobody knows). Report only that a step is done, never
+	// a customer's figures: partners see it.
+	CustomerSteps    []CustomerStep
+	CustomerProgress func(ctx context.Context, tenantIDs []string) (map[string]map[string]time.Time, error)
+	// OwnSteps are the steps each kind of partner starts with on top, to
+	// tick by hand; partners change them (SetOwnSteps).
+	OwnSteps map[Kind][]string
 	// CustomerURL is the link in a reseller's invitation to a customer:
 	// the customer's billing page where it accepts.
 	CustomerURL func(i *CustomerInvite) string
@@ -126,6 +138,10 @@ type Manager struct {
 	archive           func(ctx context.Context, a *Acceptance) (string, error)
 	provisionCustomer func(ctx context.Context, p *Partner, c NewCustomer) (string, error)
 	customerURL       func(i *CustomerInvite) string
+	customerSteps     []CustomerStep
+	customerProgress  func(ctx context.Context, tenantIDs []string) (map[string]map[string]time.Time, error)
+	starterSteps      map[Kind][]string
+	journeysRun       atomic.Int64
 	inviteTTL         time.Duration
 	renderApplyFn     func(c *gcontext.Context, page *ApplyPage) (string, error)
 	linkKey           []byte
@@ -163,7 +179,8 @@ func New(opts Options) (*Manager, error) {
 	m := &Manager{store: opts.Store, cfg: opts.Config, billing: opts.Billing, ledger: opts.Ledger, payments: opts.Payments,
 		baseURL: strings.TrimRight(opts.BaseURL, "/"), prefix: "/" + strings.Trim(payment.Pick(opts.Prefix, "/partners"), "/"),
 		landing: opts.LandingURL, cookie: payment.Pick(opts.CookieName, "partner_ref"), provision: opts.ProvisionTenant,
-		archive: opts.Archive, provisionCustomer: opts.ProvisionCustomer, customerURL: opts.CustomerURL, linkKey: opts.LinkKey, customerTax: opts.CustomerTax, statementTax: opts.StatementTax,
+		archive: opts.Archive, provisionCustomer: opts.ProvisionCustomer, customerURL: opts.CustomerURL,
+		customerSteps: opts.CustomerSteps, customerProgress: opts.CustomerProgress, starterSteps: opts.OwnSteps, linkKey: opts.LinkKey, customerTax: opts.CustomerTax, statementTax: opts.StatementTax,
 		cardGateway: opts.CardGatewayID, accessRoles: opts.AccessRoles, newAccess: opts.NewCustomerAccess, lookupTXT: opts.LookupTXT, hosts: &hostCache{},
 		brandDisk: payment.Pick(opts.BrandDisk, "public"), domains: opts.Domains, domainTarget: opts.DomainTarget, renderApplyFn: opts.RenderApply, inviteTTL: time.Duration(max(opts.InviteDays, 0)) * 24 * time.Hour, now: opts.Now, log: opts.Logger}
 	if m.inviteTTL == 0 {
@@ -289,6 +306,9 @@ func (m *Manager) Settings(ctx context.Context) (*Settings, error) {
 	if s.ResignDays <= 0 {
 		s.ResignDays = 30
 	}
+	if s.CustomerStuckDays <= 0 {
+		s.CustomerStuckDays = 5
+	}
 	s.Reminders = s.Reminders.withDefaults()
 	if s.TierReview == "" {
 		s.TierReview = "month"
@@ -366,7 +386,7 @@ func domainOf(email string) string {
 // Application is what an applicant submits.
 type Application struct {
 	Kind    Kind              `json:"kind"`
-	Name    string            `json:"name"` // company
+	Name    string            `json:"name"` // the company; an agent without one leaves it empty
 	Contact string            `json:"contact"`
 	Email   string            `json:"email"`
 	Phone   string            `json:"phone"`
@@ -394,6 +414,11 @@ func (m *Manager) Apply(ctx context.Context, a Application) (*Partner, error) {
 		return nil, fmt.Errorf("%w: the %s program isn't taking applications", ErrDisabled, a.Kind)
 	}
 	a.Name, a.Email = strings.TrimSpace(a.Name), strings.ToLower(strings.TrimSpace(a.Email))
+	if a.Name == "" && a.Kind.CompanyOptional() {
+		if a.Name = strings.TrimSpace(a.Contact); a.Name == "" {
+			return nil, fmt.Errorf("%w: your name is required", ErrInvalid)
+		}
+	}
 	if a.Name == "" {
 		return nil, fmt.Errorf("%w: the company name is required", ErrInvalid)
 	}
@@ -903,7 +928,7 @@ func (m *Manager) checklist(ctx context.Context, p *Partner, set *Settings) ([]S
 		case StepProfile:
 			st.Auto = true
 			var miss []string
-			for _, f := range []struct{ v, name string }{{p.Name, "company name"}, {p.Email, "email"}, {p.Country, "country"},
+			for _, f := range []struct{ v, name string }{{p.Name, "name"}, {p.Email, "email"}, {p.Country, "country"},
 				{p.Address, "address"}} {
 				if strings.TrimSpace(f.v) == "" {
 					miss = append(miss, f.name)

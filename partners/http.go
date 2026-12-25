@@ -56,14 +56,16 @@ button{margin-top:20px;background:var(--accent);color:#fff;border:0;border-radiu
 .next{color:var(--muted);padding-left:20px;margin:0 0 8px}
 </style></head><body><main><div class="card">
 {{if .Done}}<h1>Thanks, we have your application</h1><p class="ok">We'll review it and email you at {{.Email}}.</p>
-{{else}}<h1>Become a{{if .An}}n{{end}} {{.Kind}}</h1><p>Tell us about your company. We review every application.</p>
+{{else}}<h1>Become a{{if .An}}n{{end}} {{.Kind}}</h1><p>Tell us about {{if .CompanyOptional}}yourself{{else}}your company{{end}}. We review every application.</p>
 {{if .OfferText}}<div class="offer"><strong>Your offer</strong><p>{{.OfferText}}</p>{{if .Note}}<p><em>{{.Note}}</em>{{if .InvitedBy}} — {{.InvitedBy}}{{end}}</p>{{end}}</div>{{end}}
 <ol class="next"><li>Apply with this form.</li><li>We review your application and email you.</li><li>You set up your account and partner panel.</li></ol>
 {{if .Error}}<div class="err">{{.Error}}</div>{{end}}
 <form method="post">
 <input type="hidden" name="invite" value="{{.Invite}}">
-<label for="name">Company *</label><input id="name" name="name" required value="{{.V.name}}">
-<label for="contact">Your name</label><input id="contact" name="contact" value="{{.V.contact}}">
+{{if .CompanyOptional}}<label for="contact">Your name *</label><input id="contact" name="contact" required value="{{.V.contact}}">
+<label for="name">Company, if you have one</label><input id="name" name="name" value="{{.V.name}}">
+{{else}}<label for="name">Company *</label><input id="name" name="name" required value="{{.V.name}}">
+<label for="contact">Your name</label><input id="contact" name="contact" value="{{.V.contact}}">{{end}}
 <label for="email">Email *</label><input id="email" name="email" type="email" required value="{{.V.email}}"{{if .EmailFixed}} readonly{{end}}>
 <label for="phone">Phone</label><input id="phone" name="phone" value="{{.V.phone}}">
 <label for="country">Country</label><input id="country" name="country" maxlength="2" placeholder="US" value="{{.V.country}}">
@@ -85,6 +87,9 @@ type ApplyPage struct {
 	Kind      Kind
 	KindLabel string
 	An        bool
+	// CompanyOptional: people without a company can apply, with their own
+	// name (agents).
+	CompanyOptional bool
 	// Invite is the invitation token; Offer, OfferText, Note and InvitedBy
 	// describe it (empty without one). EmailFixed: the email is the
 	// invitation's.
@@ -125,11 +130,16 @@ func (m *Manager) applyPage(c *gcontext.Context, k Kind) (*ApplyPage, error) {
 	if set.Paused[k] || (inv == "" && set.JoinMode(k) == JoinInvite) {
 		return nil, ErrDisabled
 	}
-	page := &ApplyPage{Kind: k, KindLabel: strings.ToLower(k.Label()), An: k == Agent, Invite: inv, Fields: set.Fields[k],
+	page := &ApplyPage{Kind: k, KindLabel: strings.ToLower(k.Label()), An: k == Agent, CompanyOptional: k.CompanyOptional(), Invite: inv, Fields: set.Fields[k],
 		V: map[string]string{}}
 	if inv != "" {
 		if i, err := m.InviteByID(c.Context(), inv); err == nil && i.Kind == k {
-			page.V["email"], page.V["name"] = i.Email, i.Name
+			page.V["email"] = i.Email
+			if page.CompanyOptional {
+				page.V["contact"] = i.Name
+			} else {
+				page.V["name"] = i.Name
+			}
 			page.EmailFixed, page.Offer, page.InvitedBy = true, i.Offer, i.By
 			page.OfferText = m.OfferText(c.Context(), k, i.Offer)
 			if i.Offer != nil {

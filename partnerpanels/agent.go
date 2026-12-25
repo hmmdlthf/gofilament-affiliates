@@ -38,6 +38,9 @@ type AgentOptions struct {
 	ShareMessage string
 	// ShareText is the referral links widget's description.
 	ShareText string
+	// Currency is the currency offered first when a partner sets up how it
+	// is paid (default USD).
+	Currency string
 	// Themes lets partners choose how their panel looks, and resellers and
 	// distributors how their customers' and resellers' panels look. nil:
 	// no such screens.
@@ -52,14 +55,20 @@ type AgentOptions struct {
 	// ("partner-brand", "reseller-brands") through the panel's connector:
 	// what the provider (ResellerTools, DistributorTools) gets.
 	AI ToolOptions
+	// agent: the panel is an agent's, who bills nobody.
+	agent bool
 }
 
 // AgentResources are an agent's (or any partner's) own screens.
 type AgentResources struct {
-	Program     *filament.BaseResource[*PartnerRow]
-	Agreements  *filament.BaseResource[*MyAgreementRow]
-	Codes       *filament.BaseResource[*CodeRow]
-	Customers   *filament.BaseResource[*ReferredRow]
+	Program    *filament.BaseResource[*PartnerRow]
+	Agreements *filament.BaseResource[*MyAgreementRow]
+	Codes      *filament.BaseResource[*CodeRow]
+	Customers  *filament.BaseResource[*ReferredRow]
+	// Onboarding is where each customer is, and Waiting the dashboard's
+	// list of the ones that need the partner now.
+	Onboarding  *filament.BaseResource[*OnboardingRow]
+	Waiting     *widgets.TableWidget
 	Commissions *filament.BaseResource[*CommissionRow]
 	Payouts     *filament.BaseResource[*PayoutRow]
 	Statement   *filament.BaseResource[*StatementRow]
@@ -85,6 +94,7 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 		o = opts[0]
 	}
 	o = o.withDefaults(m)
+	o.agent = true
 	group := payment.Pick(o.NavigationGroup, "Partner program")
 	c := commonScreens(m, o, group)
 	r := AgentResources{Program: c.program, Agreements: c.agreements, Codes: myCodes(m, o, group), Customers: myCustomers(m, o, group),
@@ -94,11 +104,12 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 	if m.Enabled(partners.Agent) {
 		p.Resource(r.Codes)
 	}
-	p.Resource(r.Customers).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Account)
+	r.Onboarding, r.Waiting = onboardingScreen(m, o, group, partners.Agent)
+	p.Resource(r.Customers).Resource(r.Onboarding).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Account)
 	r.Themes = addThemes(p, m, o, partners.Agent)
 	r.Studio = addStudio(p, m, o)
 	gs, gp := gettingStarted(m, o)
-	p.Widgets(gs, gp, r.Stats, r.Progress)
+	p.Widgets(gs, gp, r.Stats, r.Waiting, r.Progress)
 	if m.Enabled(partners.Agent) {
 		p.Widgets(r.Share)
 	}
@@ -297,20 +308,26 @@ func myProgram(m *partners.Manager, o AgentOptions, group string) *filament.Base
 		CanDeleteAny(func(*filament.Context) bool { return false })
 	res.Table(func(t *tables.Table[*PartnerRow]) *tables.Table[*PartnerRow] {
 		return t.Columns(
-			tables.TextColumn[*PartnerRow]("name").Label("Company").Weight("bold"),
+			tables.TextColumn[*PartnerRow]("name").Label("Name").Weight("bold"),
 			tables.BadgeColumn[*PartnerRow]("status").Label("Status").Colors(partnerStatusColors),
 			tables.TextColumn[*PartnerRow]("tier_name").Label("Tier"),
 			tables.TextColumn[*PartnerRow]("restricted").Label("Action needed"),
 		).Actions(tables.ViewAction[*PartnerRow](), tables.EditAction[*PartnerRow]())
 	})
 	res.Form(func(f *forms.Form) *forms.Form {
-		return f.Schema(forms.Section("Company profile").Description("Needed for onboarding and on your statements.").Columns(2).Schema(
+		details := []forms.Component{
 			forms.TextInput("contact").Label("Contact name"),
 			forms.TextInput("phone").Label("Phone"),
 			forms.TextInput("country").Label("Country (2 letters)").Required(),
 			forms.TextInput("website").Label("Website"),
 			forms.TextInput("tax_id").Label("Tax ID"),
 			forms.Textarea("address").Label("Address").Required(),
+		}
+		section := forms.Section("Your details").Description("Needed for onboarding and on your statements.").Columns(2)
+		if o.agent { // bills nobody: no gateway and no tax
+			return f.Schema(section.Schema(details...))
+		}
+		details = append(details,
 			help(forms.Select("gateway_id").Label("Payment gateway for your customers").OptionsUsing(func(ctx context.Context) []forms.Option {
 				fc := filament.FromContext(ctx)
 				if fc == nil || m.Billing() == nil {
@@ -326,14 +343,15 @@ func myProgram(m *partners.Manager, o AgentOptions, group string) *filament.Base
 					out = append(out, forms.Option{Value: g.ID, Label: payment.Pick(g.Name, g.ID)})
 				}
 				return out
-			}), "Partner-billed resellers: your customers pay your invoices through it."),
-		), forms.Section("Tax on your invoices").Description("Partner-billed resellers and distributors: added to the invoices you issue.").
-			Columns(3).Schema(taxFields()...))
+			}), "Partner-billed resellers: your customers pay your invoices through it."))
+		return f.Schema(section.Schema(details...),
+			forms.Section("Tax on your invoices").Description("Partner-billed resellers and distributors: added to the invoices you issue.").
+				Columns(3).Schema(taxFields()...))
 	})
 	res.Infolist(func(i *infolists.Infolist) *infolists.Infolist {
 		return i.Schema(
 			infolists.Section("Program").Columns(3).Schema(
-				infolists.TextEntry("name").Label("Company").Weight("bold"), infolists.TextEntry("kind_label").Label("Partner type"),
+				infolists.TextEntry("name").Label("Name").Weight("bold"), infolists.TextEntry("kind_label").Label("Partner type"),
 				infolists.TextEntry("status").Label("Status"), infolists.TextEntry("tier_name").Label("Tier"),
 				infolists.TextEntry("restricted").Label("Action needed"), infolists.TextEntry("balance_text").Label("Balance"),
 			),
