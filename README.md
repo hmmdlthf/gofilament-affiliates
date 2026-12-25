@@ -16,16 +16,32 @@ Each tenant (a shop on your SaaS, or the app itself) runs its own affiliate prog
 
 The engine is `affiliates`. `panels` has the GoFilament screens: `Admin` for the business and `Portal` for its affiliates.
 
+## Partner programs
+
+The module also runs the programs of a **platform's own partners**: agents, resellers and distributors who bring or
+serve the platform's subscribers.
+
+| Package | What it is |
+|---|---|
+| `partners` | the programs: applications, onboarding, agreements, tiers, commissions, margins, price lists, statements, payouts, transfers, delegated access, white-label. See [docs/partners.md](docs/partners.md) |
+| `partnerpanels` | their screens for the platform, each kind of partner and the customer, and their [AI tools](docs/partner-ai-tools.md) |
+| `billing` | what the programs need from the app's recurring billing. [gofilament-saas](https://github.com/hmmdlthf/gofilament-saas) provides it as it is; other billing can implement `billing.Service` |
+| `treebill` | accounts in a tree bill the accounts directly below them. See [docs/tree-billing.md](docs/tree-billing.md) |
+
+Which one to use: `affiliates` when each shop runs a program of its own on sales the app pushes in, `partners` when the
+platform pays or bills partners on its subscriptions. An app can use both. They keep separate records and calculate
+commissions separately. This module never imports gofilament-saas.
+
 ## Install
 
 ```bash
 go get github.com/golaravel/gofilament-affiliates
 ```
 
-The module needs golaravel `v1.45.0` or later (`github.com/hmmdlthf/golaravel`, no `replace` needed). gofilament is served from the `hmmdlthf` repositories, so add its replace directive to your `go.mod`:
+The module needs golaravel newer than `v1.45.0` (`github.com/hmmdlthf/golaravel`, no `replace` needed). gofilament is served from the `hmmdlthf` repositories, so add its replace directive to your `go.mod`:
 
 ```
-replace github.com/golaravel/gofilament => github.com/hmmdlthf/gofilament v1.93.0
+replace github.com/golaravel/gofilament => github.com/hmmdlthf/gofilament v1.95.0
 ```
 
 ## Wiring

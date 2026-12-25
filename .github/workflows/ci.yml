@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # golaravel and gofilament are fetched from github.com/hmmdlthf (see go.mod)
+  GOPRIVATE: github.com/hmmdlthf/*
+  # Go fetches those modules with several git commands in a row. git's
+  # background maintenance after the first can change the clone under the next
+  # ("shallow file has changed since we read it"), so keep it off.
+  GIT_CONFIG_COUNT: 2
+  GIT_CONFIG_KEY_0: maintenance.auto
+  GIT_CONFIG_VALUE_0: "false"
+  GIT_CONFIG_KEY_1: gc.auto
+  GIT_CONFIG_VALUE_1: "0"
+
+jobs:
+  go:
+    name: Go tests (SQLite, MySQL, Postgres)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: pw
+          MYSQL_DATABASE: affiliates
+        ports: ["3306:3306"]
+        options: --health-cmd="mysqladmin ping -ppw" --health-interval=5s --health-timeout=5s --health-retries=20
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: pw
+          POSTGRES_DB: affiliates
+        ports: ["5432:5432"]
+        options: --health-cmd="pg_isready -U postgres" --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      TEST_MYSQL_DSN: root:pw@tcp(127.0.0.1:3306)/affiliates
+      TEST_PG_URL: postgres://postgres:pw@127.0.0.1:5432/affiliates?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go mod download
+      - run: go vet ./...
+      - run: test -z "$(gofmt -l .)"
+      - name: The partner programs must not need gofilament-saas
+        run: |
+          ! go list -deps -test ./... | grep gofilament-saas
+      - run: go test -count=1 ./...
+      # not affiliates: its password hashing takes many minutes with -race
+      - run: go test -race -count=1 ./partners ./partnerpanels ./treebill ./panels
