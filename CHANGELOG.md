@@ -21,6 +21,9 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 - Requires gofilament newer than v1.95.0 and golaravel newer than v1.45.0. The `affiliates` engine and its `panels`
   are unchanged.
 
+### Fixed
+- Search works on MySQL. It failed there with an SQL error, in affiliates and partners.
+
 ## [v0.7.0] - 2026-12-23
 
 ### Changed

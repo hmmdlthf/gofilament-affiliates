@@ -350,8 +350,8 @@ func (s *SQLStore) Find(ctx context.Context, kind string, f Filter) ([]*Doc, int
 		conds, args = append(conds, "due IS NOT NULL AND due <= ?"), append(args, f.DueBy.UnixMilli())
 	}
 	if q := strings.ToLower(strings.TrimSpace(f.Search)); q != "" {
-		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q) + "%"
-		conds, args = append(conds, `(search LIKE ? ESCAPE '\' OR LOWER(id) LIKE ? ESCAPE '\')`), append(args, like, like)
+		like := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(q) + "%"
+		conds, args = append(conds, "(search LIKE ? ESCAPE '!' OR LOWER(id) LIKE ? ESCAPE '!')"), append(args, like, like)
 	}
 	where := " WHERE " + strings.Join(conds, " AND ")
 	var n int
