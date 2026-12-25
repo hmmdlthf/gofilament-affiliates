@@ -239,6 +239,9 @@ type Subscription struct {
 	// CheckoutURL is where the customer finishes a gateway checkout while
 	// the subscription is incomplete.
 	CheckoutURL string `json:"checkout_url,omitempty"`
+	// Offer is the limited-time offer the subscription was started with or
+	// given; nil is none. It stays after its months are over.
+	Offer *SubscriptionOffer `json:"offer,omitempty"`
 
 	// Dunning
 	FailedAttempts int       `json:"failed_attempts,omitempty"`
@@ -249,6 +252,36 @@ type Subscription struct {
 	CreatedAt time.Time         `json:"created_at"`
 	UpdatedAt time.Time         `json:"updated_at"`
 	Version   int               `json:"version"`
+}
+
+// SubscriptionOffer is an offer as a subscription holds it: a copy of what
+// the customer was promised, so a later change of the offer never reaches it.
+type SubscriptionOffer struct {
+	OfferID string `json:"offer_id"`
+	Name    string `json:"name"`
+	// Prices is what each covered price (by its ID) costs per unit and
+	// period during the offer, minor units. Other prices bill in full.
+	Prices map[string]int64 `json:"prices"`
+	Months int              `json:"months"`
+	// From and Until bound the periods that get the offer price: those
+	// starting at From or later and before Until.
+	From  time.Time `json:"from"`
+	Until time.Time `json:"until"`
+	// RefusesReferral says the offer can't be combined with a referral
+	// reward for the new customer.
+	RefusesReferral bool `json:"refuses_referral,omitempty"`
+	// Told are the notices (days before Until) already given.
+	Told []int `json:"told,omitempty"`
+}
+
+// PriceAt is what a period of the price starting at at costs under the offer;
+// false when the offer doesn't cover it. It is safe on nil.
+func (o *SubscriptionOffer) PriceAt(priceID string, at time.Time) (int64, bool) {
+	if o == nil || at.Before(o.From) || !at.Before(o.Until) {
+		return 0, false
+	}
+	v, ok := o.Prices[priceID]
+	return v, ok
 }
 
 // Event is the payload of billing events.
@@ -288,6 +321,11 @@ type SubscribeRequest struct {
 	// BilledTo makes the subscription partner-billed (see
 	// Subscription.BilledTo). Gateway-run prices can't be.
 	BilledTo string
+	// OfferID starts the subscription on a limited-time offer. OfferSeen is
+	// when the customer was shown it, for an app that lets someone finish a
+	// sign-up opened before the offer closed; zero is now.
+	OfferID   string
+	OfferSeen time.Time
 }
 
 // ChangeRequest changes a subscription's plan or seats.
