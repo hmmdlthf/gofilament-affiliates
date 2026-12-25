@@ -503,7 +503,7 @@ func (t *Team) screen(areas []TeamArea, group string) *filament.BaseResource[*Te
 					}
 					return t.o.SendLink(ctx, r.ID)
 				}).SuccessMessage("Link sent"),
-			tables.Action[*TeamRow]("stop").Label("Stop access").Icon("heroicon-no-symbol").Color("danger").
+			tables.Action[*TeamRow]("stop").Label("Stop access").Icon("heroicon-x-circle").Color("danger").
 				Visible(func(r *TeamRow) bool { return r.active && !r.owner }).
 				RequiresConfirmation().ModalHeading("Stop their access?").
 				ModalDescription("They can't sign in any more, here or in your customers' panels. What they did stays, and you can let them back in later.").
