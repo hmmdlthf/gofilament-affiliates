@@ -5,6 +5,10 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Partners choose how panels look.** `AgentOptions.Themes` adds *Themes* to the agent, reseller and distributor
+  panels (gofilament's `pkg/panelthemes`): a ready-made theme, one of their own, or one an AI writes. Distributors
+  also choose the look of their resellers' panels, and resellers of their customers' panels, for all of them or one
+  by one. `WhiteLabelOptions.Themes` shows the result; `Manager.AccountsAbove` says whose choices reach a tenant.
 - **Partner programs for a platform's own agents, resellers and distributors,** moved here from gofilament-saas:
   - `partners`: applications, onboarding, agreements, tiers, referral links, commissions, reseller margins, price
     lists, statements, prepaid balances, payouts, transfers, delegated access, brands and domains. See

@@ -11,6 +11,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
+	"github.com/golaravel/gofilament/pkg/panelthemes"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/hmmdlthf/golaravel/pkg/customdomain"
 )
@@ -20,6 +21,13 @@ type WhiteLabelOptions struct {
 	// Partners: the panel is a partner org's own panel (its tenant is the
 	// partner), not the customers' panel.
 	Partners bool
+	// Themes puts the theme somebody chose for the panel over the brand's
+	// colours: the tenant's own choice, else its reseller's, else the
+	// distributor's.
+	Themes *panelthemes.Themes
+	// OwnTheme says whether a tenant's own choice counts, e.g. by plan.
+	// nil: always.
+	OwnTheme func(ctx *filament.Context) bool
 }
 
 func filamentBrand(b *partners.Brand) *filament.Brand {
@@ -38,7 +46,7 @@ func WhiteLabel(p *filament.Panel, m *partners.Manager, opts ...WhiteLabelOption
 	if len(opts) > 0 {
 		o = opts[0]
 	}
-	p.BrandUsing(func(ctx *filament.Context) *filament.Brand {
+	brand := func(ctx *filament.Context) *filament.Brand {
 		c := ctx.GoContext()
 		if ctx.Request != nil {
 			if _, b := m.BrandForHost(c, ctx.Request.Host); b != nil {
@@ -55,6 +63,25 @@ func WhiteLabel(p *filament.Panel, m *partners.Manager, opts ...WhiteLabelOption
 			return nil
 		}
 		return filamentBrand(b)
+	}
+	p.BrandUsing(func(ctx *filament.Context) *filament.Brand {
+		b := brand(ctx)
+		if o.Themes == nil || ctx.Tenant() == "" {
+			return b
+		}
+		c, resolve := ctx.GoContext(), o.Themes.Resolve
+		if o.OwnTheme != nil && !o.OwnTheme(ctx) {
+			resolve = o.Themes.ResolveAbove
+		}
+		look, err := resolve(c, ctx.Tenant(), m.AccountsAbove(c, ctx.Tenant())...)
+		if err != nil || look.Theme.IsZero() {
+			return b
+		}
+		if b == nil {
+			b = &filament.Brand{}
+		}
+		themed := b.WithTheme(look.Theme)
+		return &themed
 	})
 }
 
