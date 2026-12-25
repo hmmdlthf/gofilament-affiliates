@@ -89,6 +89,10 @@ func (k Kind) Label() string {
 	return string(k)
 }
 
+// CompanyOptional reports whether a person without a company can be a
+// partner of this kind: agents can, and go by their own name.
+func (k Kind) CompanyOptional() bool { return k == Agent }
+
 // Status is where a partner stands in the lifecycle.
 type Status string
 
@@ -457,6 +461,9 @@ func DefaultSteps(k Kind) []Step {
 	steps := []Step{
 		{Key: StepAgreement, Label: "Accept the partner agreement", Required: true},
 		{Key: StepProfile, Label: "Company profile and tax details", Required: true},
+	}
+	if k.CompanyOptional() {
+		steps[1].Label = "Your details"
 	}
 	switch k {
 	case Agent, Reseller:
