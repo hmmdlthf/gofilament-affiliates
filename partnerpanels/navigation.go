@@ -33,7 +33,7 @@ func ResellerMenu() []*filament.NavigationGroupDef {
 		filament.NavGroup("Earnings & bills", "partner-commissions", "partner-payouts", "partner-statement",
 			"partner-money", "partner-statements", "partner-payment", "partner-payout-account").Icon("banknotes"),
 		filament.NavGroup("My program", "partner-program", "partner-agreements", "partner-brand",
-			"panel-themes", "customer-themes").Icon("identification"),
+			"panel-themes", "customer-themes", "seasonal-looks").Icon("identification"),
 	}
 }
 
@@ -44,6 +44,6 @@ func DistributorMenu() []*filament.NavigationGroupDef {
 		filament.NavGroup("Earnings & bills", "partner-commissions", "partner-payouts", "partner-statements",
 			"partner-payment", "partner-payout-account").Icon("banknotes"),
 		filament.NavGroup("My program", "partner-program", "partner-agreements", "partner-brand",
-			"panel-themes", "customer-themes").Icon("identification"),
+			"panel-themes", "customer-themes", "seasonal-looks").Icon("identification"),
 	}
 }

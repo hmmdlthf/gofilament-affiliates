@@ -2,7 +2,9 @@ package partnerpanels
 
 import (
 	"cmp"
+	"context"
 	"strings"
+	"time"
 
 	"github.com/golaravel/gofilament-affiliates/partners"
 	"github.com/golaravel/gofilament/pkg/filament"
@@ -24,12 +26,23 @@ type ThemeOptions struct {
 	Inherited func(ctx *filament.Context) paneltheme.Theme
 	// Changed drops cached brands.
 	Changed func()
+
+	// Seasons adds the Seasonal looks screen for resellers (their customers)
+	// and distributors (their resellers, and those resellers' customers).
+	// nil: no screen. Above are the accounts that may decorate an account,
+	// nearest first (nil: Manager.AccountsAbove); Now is the time where an
+	// account is.
+	Seasons *panelthemes.Seasons
+	Above   func(ctx context.Context, account string) []string
+	Now     func(ctx context.Context, account string) time.Time
 }
 
-// ThemeResources are the theme screens. Customers is nil for agents.
+// ThemeResources are the theme screens. Customers and Seasons are nil for
+// agents.
 type ThemeResources struct {
 	Themes    *filament.BaseResource[*panelthemes.ThemeRow]
 	Customers *filament.BaseResource[*panelthemes.CustomerRow]
+	Seasons   *filament.BaseResource[*panelthemes.SeasonRow]
 }
 
 // addThemes adds the screens to a partner's panel. A reseller's customers
@@ -82,19 +95,94 @@ func addThemes(p *filament.Panel, m *partners.Manager, o AgentOptions, kind part
 		r.Customers = s.CustomerThemes()
 		p.Resource(r.Customers)
 	}
+	if t.Seasons == nil || cfg.Customers == nil {
+		return r
+	}
+	accounts := cfg.Customers
+	if kind == partners.Distributor {
+		accounts = seasonAccounts(m, mine)
+	}
+	above := t.Above
+	if above == nil {
+		above = m.AccountsAbove
+	}
+	if r.Seasons, err = panelthemes.SeasonScreen(panelthemes.SeasonConfig{Seasons: t.Seasons, Owner: cfg.Account, Accounts: accounts,
+		Above: above, Now: t.Now, CanManage: t.CanManage, Group: cfg.Group}); err != nil {
+		panic(err) // everything required is set above
+	}
+	p.Resource(r.Seasons)
 	return r
 }
 
-func themeCustomers(m *partners.Manager, mine func(*filament.Context) *partners.Partner) *panelthemes.Customers {
-	row := func(ctx *filament.Context, a *partners.Attribution) panelthemes.Customer {
-		c := panelthemes.Customer{ID: a.TenantID, Name: cmp.Or(a.CustomerLabel, a.TenantID)}
-		if b := m.Billing(); b != nil {
-			if bc, err := b.CustomerByTenant(ctx.GoContext(), a.TenantID); err == nil && bc.Name != "" {
-				c.Name = bc.Name
+// seasonAccounts are a distributor's resellers, each followed by its
+// customers.
+func seasonAccounts(m *partners.Manager, mine func(*filament.Context) *partners.Partner) *panelthemes.Customers {
+	resellers := themeResellers(m, mine)
+	return &panelthemes.Customers{
+		One: "Account", Many: "Accounts",
+		List: func(ctx *filament.Context, search string, page, perPage int) ([]panelthemes.Customer, int, error) {
+			pt := mine(ctx)
+			if pt == nil {
+				return nil, 0, nil
 			}
-		}
-		return c
+			list, err := m.Resellers(ctx.GoContext(), pt.ID)
+			if err != nil {
+				return nil, 0, pErr(err)
+			}
+			search = strings.ToLower(strings.TrimSpace(search))
+			var out []panelthemes.Customer
+			for _, r := range list {
+				// a reseller found by name comes with all its customers
+				all := strings.Contains(strings.ToLower(r.Name), search)
+				if all && r.TenantID != "" {
+					out = append(out, panelthemes.Customer{ID: r.TenantID, Name: r.Name})
+				}
+				customers, _, err := m.Attributions(ctx.GoContext(), partners.AttributionQuery{PartnerID: r.ID, Live: true})
+				if err != nil {
+					return nil, 0, pErr(err)
+				}
+				for _, a := range customers {
+					if c := themeCustomer(ctx, m, a); all || strings.Contains(strings.ToLower(c.Name), search) {
+						c.Name += " (customer of " + r.Name + ")"
+						out = append(out, c)
+					}
+				}
+			}
+			return pageOf(out, page, perPage), len(out), nil
+		},
+		Find: func(ctx *filament.Context, id string) (panelthemes.Customer, error) {
+			if c, err := resellers.Find(ctx, id); err == nil {
+				return c, nil
+			}
+			pt := mine(ctx)
+			if pt == nil {
+				return panelthemes.Customer{}, errNoPartner
+			}
+			a, err := m.AttributionFor(ctx.GoContext(), id)
+			if err != nil {
+				return panelthemes.Customer{}, panelthemes.ErrNotFound
+			}
+			r, err := m.Partner(ctx.GoContext(), a.PartnerID)
+			if err != nil || r.Kind != partners.Reseller || r.ParentID != pt.ID {
+				return panelthemes.Customer{}, panelthemes.ErrNotFound
+			}
+			return themeCustomer(ctx, m, a), nil
+		},
 	}
+}
+
+// themeCustomer is a customer by its name in billing.
+func themeCustomer(ctx *filament.Context, m *partners.Manager, a *partners.Attribution) panelthemes.Customer {
+	c := panelthemes.Customer{ID: a.TenantID, Name: cmp.Or(a.CustomerLabel, a.TenantID)}
+	if b := m.Billing(); b != nil {
+		if bc, err := b.CustomerByTenant(ctx.GoContext(), a.TenantID); err == nil && bc.Name != "" {
+			c.Name = bc.Name
+		}
+	}
+	return c
+}
+
+func themeCustomers(m *partners.Manager, mine func(*filament.Context) *partners.Partner) *panelthemes.Customers {
 	return &panelthemes.Customers{
 		List: func(ctx *filament.Context, search string, page, perPage int) ([]panelthemes.Customer, int, error) {
 			pt := mine(ctx)
@@ -107,7 +195,7 @@ func themeCustomers(m *partners.Manager, mine func(*filament.Context) *partners.
 			}
 			out := make([]panelthemes.Customer, 0, len(list))
 			for _, a := range list {
-				out = append(out, row(ctx, a))
+				out = append(out, themeCustomer(ctx, m, a))
 			}
 			return out, n, nil
 		},
@@ -120,7 +208,7 @@ func themeCustomers(m *partners.Manager, mine func(*filament.Context) *partners.
 			if err != nil || a.PartnerID != pt.ID {
 				return panelthemes.Customer{}, panelthemes.ErrNotFound
 			}
-			return row(ctx, a), nil
+			return themeCustomer(ctx, m, a), nil
 		},
 	}
 }

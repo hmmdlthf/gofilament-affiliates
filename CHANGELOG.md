@@ -5,6 +5,9 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Seasonal looks.** With `ThemeOptions.Seasons`, resellers and distributors put a seasonal look (snow at Christmas,
+  lanterns at Vesak) on top of one account's theme: a reseller on its customers, a distributor on its resellers and
+  their customers. Agents don't get the screen.
 - **Partners choose how panels look.** `AgentOptions.Themes` adds *Themes* to the agent, reseller and distributor
   panels (gofilament's `pkg/panelthemes`): a ready-made theme, one of their own, or one an AI writes. Distributors
   also choose the look of their resellers' panels, and resellers of their customers' panels, for all of them or one
