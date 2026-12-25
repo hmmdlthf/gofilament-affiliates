@@ -11,6 +11,7 @@ import (
 
 	"github.com/golaravel/gofilament-affiliates/billing"
 	"github.com/golaravel/gofilament-affiliates/partners"
+	"github.com/golaravel/gofilament/pkg/brandstudio"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
@@ -41,6 +42,12 @@ type AgentOptions struct {
 	// distributors how their customers' and resellers' panels look. nil:
 	// no such screens.
 	Themes *ThemeOptions
+	// Studio lets partners make seals, business cards, letterheads and other
+	// papers for their own business (gofilament's pkg/brandstudio). Store,
+	// Key and FilesURL are required, and the app serves StudioResources.Files
+	// at FilesURL. The account and, when Business is nil, the business come
+	// from the partner. nil: no such screens.
+	Studio *brandstudio.Config
 	// AI is what AI apps need to read and change the brand screens
 	// ("partner-brand", "reseller-brands") through the panel's connector:
 	// what the provider (ResellerTools, DistributorTools) gets.
@@ -62,8 +69,9 @@ type AgentResources struct {
 	// Share lists the agent's active referral links to copy, share or
 	// scan (agent program only).
 	Share *widgets.ShareWidget
-	// Themes is there with AgentOptions.Themes.
+	// Themes is there with AgentOptions.Themes, Studio with AgentOptions.Studio.
 	Themes ThemeResources
+	Studio StudioResources
 }
 
 // Agent adds an agent's screens to the partner org's panel (a tenant panel
@@ -88,6 +96,7 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 	}
 	p.Resource(r.Customers).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Account)
 	r.Themes = addThemes(p, m, o, partners.Agent)
+	r.Studio = addStudio(p, m, o)
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Progress)
 	if m.Enabled(partners.Agent) {

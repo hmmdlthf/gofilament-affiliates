@@ -521,8 +521,10 @@ type DistributorResources struct {
 	// and its progress to the next tier.
 	Stats    *widgets.StatsOverviewWidget
 	Progress *widgets.ProgressWidget
-	// Themes are there with AgentOptions.Themes.
+	// Themes are there with AgentOptions.Themes, Studio with
+	// AgentOptions.Studio.
 	Themes ThemeResources
+	Studio StudioResources
 }
 
 // Distributor adds a distributor's screens to its org's panel: its program
@@ -570,6 +572,7 @@ func Distributor(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) D
 	p.Resource(r.Brand).Resource(r.ResellerBrands).Resource(r.Program).Resource(r.Agreements).Resource(r.Resellers).Resource(r.PriceLists).Resource(r.Statements).
 		Resource(r.ResellerStatement).Resource(r.Payment).Resource(r.Earnings).Resource(r.Payouts).Resource(r.Account)
 	r.Themes = addThemes(p, m, o, partners.Distributor)
+	r.Studio = addStudio(p, m, o)
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Progress)
 	partnerMenu(p, o, DistributorMenu()...)

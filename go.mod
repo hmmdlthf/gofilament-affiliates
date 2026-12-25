@@ -2,12 +2,12 @@ module github.com/golaravel/gofilament-affiliates
 
 go 1.26.0
 
-replace github.com/golaravel/gofilament => github.com/hmmdlthf/gofilament v1.95.1-0.20261225141041-dc715160f3e9
+replace github.com/golaravel/gofilament => github.com/hmmdlthf/gofilament v1.95.1-0.20261225193053-4378b371a144
 
 require (
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/golaravel/gofilament v1.95.0
-	github.com/hmmdlthf/golaravel v1.45.1-0.20261225135111-075c117d502a
+	github.com/hmmdlthf/golaravel v1.45.1-0.20261225192114-5070a02310b1
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/mattn/go-sqlite3 v1.14.52
 )
@@ -28,6 +28,7 @@ require (
 	github.com/apparentlymart/go-textseg/v15 v15.0.0 // indirect
 	github.com/bmatcuk/doublestar v1.3.4 // indirect
 	github.com/go-openapi/inflect v0.19.0 // indirect
+	github.com/go-text/typesetting v0.3.5 // indirect
 	github.com/goccy/go-json v0.12.0 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/uuid v1.3.0 // indirect

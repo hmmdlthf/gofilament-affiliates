@@ -5,6 +5,9 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Brand studio for partners.** `AgentOptions.Studio` adds *Seals & stamps*, *Business papers* and *Business details* to
+  the agent, reseller and distributor panels (gofilament's `pkg/brandstudio`): company and secretary seals, business
+  cards, letterheads, envelopes and email signatures for the partner's own business.
 - **Partners choose how panels look.** `AgentOptions.Themes` adds *Themes* to the agent, reseller and distributor
   panels (gofilament's `pkg/panelthemes`): a ready-made theme, one of their own, or one an AI writes. Distributors
   also choose the look of their resellers' panels, and resellers of their customers' panels, for all of them or one

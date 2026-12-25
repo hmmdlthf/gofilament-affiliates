@@ -41,8 +41,10 @@ type ResellerResources struct {
 	Account          *filament.BaseResource[*PayoutAccountRow]
 	Brand            *filament.BaseResource[*BrandRow]
 	Access           *filament.BaseResource[*AccessRow]
-	// Themes are there with AgentOptions.Themes.
+	// Themes are there with AgentOptions.Themes, Studio with
+	// AgentOptions.Studio.
 	Themes   ThemeResources
+	Studio   StudioResources
 	Stats    *widgets.StatsOverviewWidget
 	Progress *widgets.ProgressWidget
 }
@@ -86,6 +88,7 @@ func Reseller(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) Rese
 	r.Account, r.Brand = myPayoutAccount(m, o, group), myBrand(m, o, group)
 	p.Resource(r.Payment).Resource(r.Transfers).Resource(r.Access).Resource(r.Account).Resource(r.Brand)
 	r.Themes = addThemes(p, m, o, partners.Reseller)
+	r.Studio = addStudio(p, m, o)
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Progress)
 	partnerMenu(p, o, ResellerMenu()...)
