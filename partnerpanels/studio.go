@@ -1,0 +1,69 @@
+package partnerpanels
+
+import (
+	"cmp"
+	"context"
+
+	"github.com/golaravel/gofilament-affiliates/partners"
+	"github.com/golaravel/gofilament/pkg/brandstudio"
+	"github.com/golaravel/gofilament/pkg/filament"
+	"github.com/hmmdlthf/golaravel/pkg/brandkit"
+)
+
+// StudioResources are the brand studio's screens. Details is nil without
+// Config.SaveBusiness.
+type StudioResources struct {
+	Seals   *filament.BaseResource[*brandstudio.SealRow]
+	Papers  *filament.BaseResource[*brandstudio.PaperRow]
+	Details *filament.BaseResource[*brandstudio.DetailsRow]
+	// Files serves the downloads at Config.FilesURL.
+	Files *brandstudio.Studio
+}
+
+// addStudio adds the brand studio to a partner's panel. The account is the
+// partner's org.
+func addStudio(p *filament.Panel, m *partners.Manager, o AgentOptions) StudioResources {
+	if o.Studio == nil {
+		return StudioResources{}
+	}
+	cfg := *o.Studio
+	cfg.Group = cmp.Or(cfg.Group, o.NavigationGroup, "Brand studio")
+	cfg.Account = func(ctx *filament.Context) string {
+		pt, err := o.PartnerOf(ctx)
+		if err != nil {
+			return ""
+		}
+		return pt.TenantID
+	}
+	if cfg.Business == nil {
+		cfg.Business = func(ctx context.Context, account string) (brandkit.Business, error) {
+			pt, err := m.PartnerByTenant(ctx, account)
+			if err != nil {
+				return brandkit.Business{}, err
+			}
+			return StudioBusiness(pt), nil
+		}
+	}
+	s, err := brandstudio.New(cfg)
+	if err != nil {
+		panic(err) // the app left out something New needs
+	}
+	r := StudioResources{Seals: s.Seals(), Papers: s.Papers(), Files: s}
+	p.Resource(r.Seals).Resource(r.Papers)
+	if cfg.SaveBusiness != nil {
+		r.Details = s.Details()
+		p.Resource(r.Details)
+	}
+	return r
+}
+
+// StudioBusiness is what a partner's record says about its business. The
+// logo's file isn't in it: set Logo from the app's storage.
+func StudioBusiness(pt *partners.Partner) brandkit.Business {
+	b := brandkit.Business{Name: pt.Name, LegalName: pt.Name, TaxNo: pt.TaxID, Address: pt.Address, Phone: pt.Phone, Email: pt.Email, Website: pt.Website}
+	if br := pt.Brand; br != nil {
+		b.Name, b.Color, b.LogoURL = cmp.Or(br.Name, pt.Name), br.PrimaryColor, br.LogoURL
+		b.Phone, b.Email = cmp.Or(br.SupportPhone, b.Phone), cmp.Or(br.SupportEmail, b.Email)
+	}
+	return b
+}

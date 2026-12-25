@@ -634,6 +634,20 @@ partnerpanels.WhiteLabel(appPanel, m, partnerpanels.WhiteLabelOptions{Themes: th
 - Themes need no white-label tier: they change colours, not the platform's name. A suspended or terminated partner's choices, and those of one whose brand is blocked, reach nobody.
 - An app with its own `Panel.BrandUsing` asks `themes.Resolve(ctx, tenant, m.AccountsAbove(ctx, tenant)...)`.
 
+### Brand studio
+
+Partners can make seals, business cards, letterheads, envelopes and email signatures for their own business (gofilament's `pkg/brandstudio`).
+
+```go
+opts := partnerpanels.AgentOptions{Studio: &brandstudio.Config{Store: designs, Key: []byte(secret), FilesURL: "/brand-files",
+    Business: businessOf, SaveBusiness: saveBusiness, Seals: brandstudio.Access{CanView: isOwner, CanManage: isOwner}}}
+r := partnerpanels.Reseller(resellerPanel, m, opts) // also Distributor and Agent
+mux.Handle("GET /brand-files", r.Studio.Files)      // the downloads
+```
+
+- Without `Business`, the details come from the partner's record (`StudioBusiness`), without its logo file.
+- One handler can serve several panels and the app's own customers, when they share `Store`, `Key`, `FilesURL` and `Business`.
+
 ## 12. Screens
 
 **Super admin** (`partnerpanels.PartnersAdmin`), group *Partners*:
