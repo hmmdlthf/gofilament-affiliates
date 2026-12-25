@@ -146,7 +146,7 @@ A billing with add-ons may also implement `billing.Addons`, so partner screens c
   and can *Resend* it (a new expiry, `Sends` counts) or *Cancel* it.
 - **The application page** shows the offer and note, what happens next, and fixes the email to the invited one.
   `Options.RenderApply` renders it in the app's own look from an `ApplyPage`; the form posts back to the same address.
-- **The form** asks for the company, contact, email, phone, country, website and tax ID, plus extra fields per kind (*Program settings → Extra application fields*). It also accepts JSON (`POST /partners/apply/agent` with `Content-Type: application/json`).
+- **The form** asks for the company (optional for agents, who may apply under their own name), contact, email, phone, country, website and tax ID, plus extra fields per kind (*Program settings → Extra application fields*). It also accepts JSON (`POST /partners/apply/agent` with `Content-Type: application/json`).
 - **The review queue** (*Applications*) lists the oldest first, with how long each has waited, and shows:
   - the applicant's answers, and the invitation's offer and note;
   - possible duplicates: the same email domain (free mail domains ignored), tax ID or payout account as an existing partner.
@@ -167,7 +167,7 @@ After approval the partner works through a checklist. *Program settings → Onbo
 | Step | Done when |
 |---|---|
 | `agreement` | every current agreement is accepted (automatic) |
-| `profile` | company name, email, country and address are filled in (plus the tax ID for resellers and distributors) (automatic) |
+| `profile` | name (the company's, or an agent's own), email, country and address are filled in (plus the tax ID for resellers and distributors) (automatic) |
 | `payout_account` | the linked golaravel payout account is `active`. For manual bank details, staff mark the step done. |
 | `billing`, `gateway`, `training` | staff mark them done |
 | `first_customer` | the partner has a customer (automatic) |

@@ -386,7 +386,7 @@ func domainOf(email string) string {
 // Application is what an applicant submits.
 type Application struct {
 	Kind    Kind              `json:"kind"`
-	Name    string            `json:"name"` // company
+	Name    string            `json:"name"` // the company; an agent without one leaves it empty
 	Contact string            `json:"contact"`
 	Email   string            `json:"email"`
 	Phone   string            `json:"phone"`
@@ -414,6 +414,11 @@ func (m *Manager) Apply(ctx context.Context, a Application) (*Partner, error) {
 		return nil, fmt.Errorf("%w: the %s program isn't taking applications", ErrDisabled, a.Kind)
 	}
 	a.Name, a.Email = strings.TrimSpace(a.Name), strings.ToLower(strings.TrimSpace(a.Email))
+	if a.Name == "" && a.Kind.CompanyOptional() {
+		if a.Name = strings.TrimSpace(a.Contact); a.Name == "" {
+			return nil, fmt.Errorf("%w: your name is required", ErrInvalid)
+		}
+	}
 	if a.Name == "" {
 		return nil, fmt.Errorf("%w: the company name is required", ErrInvalid)
 	}
@@ -923,7 +928,7 @@ func (m *Manager) checklist(ctx context.Context, p *Partner, set *Settings) ([]S
 		case StepProfile:
 			st.Auto = true
 			var miss []string
-			for _, f := range []struct{ v, name string }{{p.Name, "company name"}, {p.Email, "email"}, {p.Country, "country"},
+			for _, f := range []struct{ v, name string }{{p.Name, "name"}, {p.Email, "email"}, {p.Country, "country"},
 				{p.Address, "address"}} {
 				if strings.TrimSpace(f.v) == "" {
 					miss = append(miss, f.name)
