@@ -86,6 +86,7 @@ func Reseller(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) Rese
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Progress)
 	partnerMenu(p, o, ResellerMenu()...)
+	partnerWorkflow(p, o, ResellerMap())
 	return r
 }
 
@@ -582,7 +583,10 @@ func openLink(fc *filament.Context, m *partners.Manager, o AgentOptions, partner
 	for _, g := range gs {
 		if g.Live(m.Now()) {
 			if tok, err := m.DelegationToken(ctx, g.ID, delegateOf(fc)); err == nil {
-				return o.OpenCustomer(tok)
+				// "": a role the app opens no panel for (AI apps only)
+				if link := o.OpenCustomer(tok); link != "" {
+					return link
+				}
 			}
 		}
 	}
