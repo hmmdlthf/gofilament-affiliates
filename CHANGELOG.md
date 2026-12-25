@@ -5,6 +5,9 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- `billing.Subscription.Offer` (`SubscriptionOffer`): the limited-time offer a subscription holds, and
+  `SubscribeRequest.OfferID` to start on one. gofilament-saas runs the offers. Commissions and margins that are a
+  percentage of a bill follow what the customer really pays.
 - **Partners choose how panels look.** `AgentOptions.Themes` adds *Themes* to the agent, reseller and distributor
   panels (gofilament's `pkg/panelthemes`): a ready-made theme, one of their own, or one an AI writes. Distributors
   also choose the look of their resellers' panels, and resellers of their customers' panels, for all of them or one
