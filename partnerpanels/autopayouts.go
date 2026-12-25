@@ -83,9 +83,9 @@ func payoutFieldsForm(ctx context.Context, m *partners.Manager) []forms.Componen
 	}
 	var out []forms.Component
 	for _, f := range order {
-		helpText := "For " + strings.Join(seen[f.Name], ", ")
-		if f.Help != "" {
-			helpText += ". " + f.Help
+		helpText := f.Help
+		if len(gs) > 1 { // which choice asks for it
+			helpText = strings.TrimSuffix("For "+strings.Join(seen[f.Name], ", ")+". "+f.Help, ". ")
 		}
 		if f.Type == payment.FieldTextarea {
 			out = append(out, help(forms.Textarea("d_"+f.Name).Label(f.Label), helpText))
@@ -140,7 +140,7 @@ func myPayoutAccount(m *partners.Manager, o AgentOptions, group string) *filamen
 								}
 								return out
 							}),
-							forms.TextInput("currency").Label("Currency").Default("USD"),
+							forms.TextInput("currency").Label("Currency").Default(payment.Pick(o.Currency, "USD")),
 						),
 						forms.Section("Details").Description("Only what your choice asks for. Stripe asks on its own pages.").
 							Columns(2).Schema(payoutFieldsForm(context.Background(), m)...),

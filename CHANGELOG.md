@@ -5,6 +5,11 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **People without a company can become agents.** The application form asks them for their name, and the company is
+  optional (`Kind.CompanyOptional`, `ApplyPage.CompanyOptional` for apps that render the form). Without one, the agent
+  goes by their own name. Resellers and distributors still need a company.
+- Agents see only their own details on *My program*: the customers' payment gateway and invoice tax are gone, since
+  agents bill nobody. `AgentOptions.Currency` is the currency offered first for payouts.
 - **Partners choose how panels look.** `AgentOptions.Themes` adds *Themes* to the agent, reseller and distributor
   panels (gofilament's `pkg/panelthemes`): a ready-made theme, one of their own, or one an AI writes. Distributors
   also choose the look of their resellers' panels, and resellers of their customers' panels, for all of them or one
