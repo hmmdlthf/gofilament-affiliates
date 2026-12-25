@@ -5,6 +5,12 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Customer onboarding** for agents and resellers, and **Reseller onboarding** for distributors: the step each one is
+  at, who is stuck, and what to do next, as a list and a board. The app says which steps its customers have done
+  (`Options.CustomerSteps`, `Options.CustomerProgress`); partners add their own steps, a follow-up date, a note and who
+  looks after them, and send a ready message on WhatsApp. `EventJourneysWaiting` tells a partner once when someone
+  stops for `Settings.CustomerStuckDays` days (default 5) or a follow-up is due. AI apps read it with
+  `onboarding_list`. See [docs/partners.md](docs/partners.md#3a-customer-onboarding).
 - **Partners choose how panels look.** `AgentOptions.Themes` adds *Themes* to the agent, reseller and distributor
   panels (gofilament's `pkg/panelthemes`): a ready-made theme, one of their own, or one an AI writes. Distributors
   also choose the look of their resellers' panels, and resellers of their customers' panels, for all of them or one

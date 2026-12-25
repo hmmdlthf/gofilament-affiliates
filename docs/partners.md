@@ -197,6 +197,42 @@ onboarding past those times, invitations expiring within two days, agreements pa
 balances; `Timeline(partner)` is how a partner joined. The program dashboard shows the funnel (90 days) and Needs
 attention, and each partner's page its timeline.
 
+## 3a. Customer onboarding
+
+Agents and resellers follow each customer from signing up to working on their own, and distributors each reseller from
+the invitation to its first customer. `partnerpanels` adds *Customer onboarding* (`customer-onboarding`) or *Reseller
+onboarding* (`reseller-onboarding`) and, on the dashboard, the ones that need them.
+
+| Steps | Where they come from |
+|---|---|
+| Signed up, Plan active | this package |
+| what the app knows of a customer, such as *Products added* | `Options.CustomerSteps` and `Options.CustomerProgress` |
+| a reseller's: invited, applied, approved, agreement, account, prices, first customer | this package |
+| the partner's own, ticked by hand | *My steps* on the screen; `Options.OwnSteps` are the starters of each kind |
+
+```go
+CustomerSteps: []partners.CustomerStep{
+	{Key: "products", Label: "Products added", Next: "Add products", Message: "Hi {{customer}}, shall I help you add your products?"},
+},
+// when each tenant did each step; leave out the steps it hasn't done
+CustomerProgress: func(ctx context.Context, tenantIDs []string) (map[string]map[string]time.Time, error) { … },
+```
+
+Give dates only: a partner sees that a step is done and when, never the customer's figures. Agents see the masked name,
+as everywhere else. The customer is told so when it accepts a reseller.
+
+- `Journeys(ctx, partnerID)` returns everyone, the ones needing attention first. Someone needs attention after
+  `Settings.CustomerStuckDays` days without a step (*Program settings*, default 5), or on their follow-up date. A
+  follow-up date in the future means they aren't stuck, and neither is one waiting for the platform's review.
+- `UpdateJourney` keeps the partner's ticks, follow-up date, note and who looks after them, and marks a customer
+  finished or stopped. With every step done they finish by themselves. Own steps left unticked stop mattering 30 days
+  after the last automatic one.
+- `RunDue` calls `RemindJourneys` at most once an hour. It fires `EventJourneysWaiting` with `Event.Partner` and
+  `Event.Journeys`, one event per partner, once for each stop or follow-up; the app writes the email.
+  `Reminders.Off` stops it.
+
+Nothing needs a migration: the partner's part is kept as documents in `partners.Store`.
+
 ## 4. Agreements
 
 - **Versions.** Each kind has its documents (`key`: `partner` is the one needed for onboarding; add `dpa`, `brand` ... as you like). Publishing makes a new version, and versions are never edited.
@@ -637,6 +673,7 @@ A dashboard widget shows:
 
 | Screen | What it does |
 |---|---|
+| Customer onboarding | the step each customer is at, who is stuck, follow-ups, and a message to send (section 3a) |
 | Customers | its customers with full billing details, plan, status and renewal. Actions: create a customer, order, change plan, cancel, keep, pay link. |
 | Invitations | invite an existing customer by email; see the answers; withdraw |
 | Earnings | its margin per invoice (platform-billed resellers) |
@@ -647,7 +684,7 @@ A dashboard widget shows:
 
 Partner-billed resellers also choose the gateway their customers pay through, in *My program*. Platform-billed resellers don't see the partner-billed screens, and partner-billed ones don't see Earnings, Payouts or Statement.
 
-**A distributor's own panel** (`partnerpanels.Distributor`): program and agreements, *Resellers* (invite one), *Price lists* (what its resellers pay), *Statements* (from the platform), and *Reseller statements* (what it issued; record payments).
+**A distributor's own panel** (`partnerpanels.Distributor`): program and agreements, *Resellers* (invite one), *Reseller onboarding* (section 3a), *Price lists* (what its resellers pay), *Statements* (from the platform), and *Reseller statements* (what it issued; record payments).
 
 **The customer's panel** (`partnerpanels.CustomerPartner`): *Your partner* shows:
 
@@ -674,6 +711,7 @@ Staff get *Transfers* (with a badge for disputes; let a transfer go ahead, decli
 | My program | status, tier, what to do next, the onboarding checklist; edit the company profile |
 | Agreements | read the version rendered for them; accept it (recorded with the user, IP and browser) |
 | Referral links | share links, clicks and sign-ups; add a code; turn one off (agents) |
+| Customer onboarding | the step each referred customer is at, who is stuck, follow-ups (section 3a) |
 | Customers | referred customers with a masked name ("A*** L***"), plan and status; never their details |
 | Commissions, Payouts, Statement | their money: owed, on hold, paid, and each payout's status |
 | Payout account | set up how it is paid (gateway and details); finish at the gateway (a new tab, or the browser in the apps; the screen reloads when they come back); check status |

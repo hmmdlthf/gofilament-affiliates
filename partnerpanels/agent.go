@@ -49,10 +49,14 @@ type AgentOptions struct {
 
 // AgentResources are an agent's (or any partner's) own screens.
 type AgentResources struct {
-	Program     *filament.BaseResource[*PartnerRow]
-	Agreements  *filament.BaseResource[*MyAgreementRow]
-	Codes       *filament.BaseResource[*CodeRow]
-	Customers   *filament.BaseResource[*ReferredRow]
+	Program    *filament.BaseResource[*PartnerRow]
+	Agreements *filament.BaseResource[*MyAgreementRow]
+	Codes      *filament.BaseResource[*CodeRow]
+	Customers  *filament.BaseResource[*ReferredRow]
+	// Onboarding is where each customer is, and Waiting the dashboard's
+	// list of the ones that need the partner now.
+	Onboarding  *filament.BaseResource[*OnboardingRow]
+	Waiting     *widgets.TableWidget
 	Commissions *filament.BaseResource[*CommissionRow]
 	Payouts     *filament.BaseResource[*PayoutRow]
 	Statement   *filament.BaseResource[*StatementRow]
@@ -86,10 +90,11 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 	if m.Enabled(partners.Agent) {
 		p.Resource(r.Codes)
 	}
-	p.Resource(r.Customers).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Account)
+	r.Onboarding, r.Waiting = onboardingScreen(m, o, group, partners.Agent)
+	p.Resource(r.Customers).Resource(r.Onboarding).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Account)
 	r.Themes = addThemes(p, m, o, partners.Agent)
 	gs, gp := gettingStarted(m, o)
-	p.Widgets(gs, gp, r.Stats, r.Progress)
+	p.Widgets(gs, gp, r.Stats, r.Waiting, r.Progress)
 	if m.Enabled(partners.Agent) {
 		p.Widgets(r.Share)
 	}
