@@ -523,6 +523,10 @@ type DistributorResources struct {
 	Progress *widgets.ProgressWidget
 	// Themes are there with AgentOptions.Themes.
 	Themes ThemeResources
+	// Onboarding is where each reseller is, and Waiting the dashboard's
+	// list of the ones that need the distributor now.
+	Onboarding *filament.BaseResource[*OnboardingRow]
+	Waiting    *widgets.TableWidget
 }
 
 // Distributor adds a distributor's screens to its org's panel: its program
@@ -569,9 +573,11 @@ func Distributor(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) D
 	r.Payment, r.Brand, r.ResellerBrands = myPayment(m, o, group), myBrand(m, o, group), resellerBrands(m, o, group)
 	p.Resource(r.Brand).Resource(r.ResellerBrands).Resource(r.Program).Resource(r.Agreements).Resource(r.Resellers).Resource(r.PriceLists).Resource(r.Statements).
 		Resource(r.ResellerStatement).Resource(r.Payment).Resource(r.Earnings).Resource(r.Payouts).Resource(r.Account)
+	r.Onboarding, r.Waiting = onboardingScreen(m, o, group, partners.Distributor)
+	p.Resource(r.Onboarding)
 	r.Themes = addThemes(p, m, o, partners.Distributor)
 	gs, gp := gettingStarted(m, o)
-	p.Widgets(gs, gp, r.Stats, r.Progress)
+	p.Widgets(gs, gp, r.Stats, r.Waiting, r.Progress)
 	partnerMenu(p, o, DistributorMenu()...)
 	partnerWorkflow(p, o, DistributorMap())
 	return r

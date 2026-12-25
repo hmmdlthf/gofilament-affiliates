@@ -405,6 +405,7 @@ func ResellerTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) mcp
 				return mcp.JSON(out), nil
 			},
 		},
+		onboardingTool(m, o, to, group, partners.Reseller, reseller),
 		commissionsTool(m, o, to, group, earns),
 		payoutsTool(m, o, to, group, earns),
 		statementsTool(m, o, to, group, false, billed),
@@ -471,6 +472,7 @@ func DistributorTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) 
 		return d, nil
 	}
 	return mcp.Set{Tools: append(resellerManageTools(m, o, to, group), []mcp.Tool{
+		onboardingTool(m, o, to, group, partners.Distributor, distributor),
 		statementsTool(m, o, to, group, true, distributor),
 		{
 			Name: "resellers_list", Title: "List your resellers", Group: group, Ability: to.ability("my-resellers.viewAny"),
@@ -534,6 +536,7 @@ func AgentTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) mcp.Pr
 	group := payment.Pick(to.Group, o.NavigationGroup, "Partner program")
 	agent := hasPartner(m, o, "")
 	return mcp.Set{Tools: []mcp.Tool{
+		onboardingTool(m, o, to, group, partners.Agent, hasPartner(m, o, partners.Agent)),
 		commissionsTool(m, o, to, group, agent),
 		payoutsTool(m, o, to, group, agent),
 		{

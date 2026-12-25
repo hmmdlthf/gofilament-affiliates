@@ -8,6 +8,12 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 - **Seasonal looks.** With `ThemeOptions.Seasons`, resellers and distributors put a seasonal look (snow at Christmas,
   lanterns at Vesak) on top of one account's theme: a reseller on its customers, a distributor on its resellers and
   their customers. Agents don't get the screen.
+- **Customer onboarding** for agents and resellers, and **Reseller onboarding** for distributors: the step each one is
+  at, who is stuck, and what to do next, as a list and a board. The app says which steps its customers have done
+  (`Options.CustomerSteps`, `Options.CustomerProgress`); partners add their own steps, a follow-up date, a note and who
+  looks after them, and send a ready message on WhatsApp. `EventJourneysWaiting` tells a partner once when someone
+  stops for `Settings.CustomerStuckDays` days (default 5) or a follow-up is due. AI apps read it with
+  `onboarding_list`. See [docs/partners.md](docs/partners.md#3a-customer-onboarding).
 - **People without a company can become agents.** The application form asks them for their name, and the company is
   optional (`Kind.CompanyOptional`, `ApplyPage.CompanyOptional` for apps that render the form). Without one, the agent
   goes by their own name. Resellers and distributors still need a company.
