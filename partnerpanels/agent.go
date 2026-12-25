@@ -37,6 +37,10 @@ type AgentOptions struct {
 	ShareMessage string
 	// ShareText is the referral links widget's description.
 	ShareText string
+	// Themes lets partners choose how their panel looks, and resellers and
+	// distributors how their customers' and resellers' panels look. nil:
+	// no such screens.
+	Themes *ThemeOptions
 	// AI is what AI apps need to read and change the brand screens
 	// ("partner-brand", "reseller-brands") through the panel's connector:
 	// what the provider (ResellerTools, DistributorTools) gets.
@@ -58,6 +62,8 @@ type AgentResources struct {
 	// Share lists the agent's active referral links to copy, share or
 	// scan (agent program only).
 	Share *widgets.ShareWidget
+	// Themes is there with AgentOptions.Themes.
+	Themes ThemeResources
 }
 
 // Agent adds an agent's screens to the partner org's panel (a tenant panel
@@ -81,6 +87,7 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 		p.Resource(r.Codes)
 	}
 	p.Resource(r.Customers).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Account)
+	r.Themes = addThemes(p, m, o, partners.Agent)
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Progress)
 	if m.Enabled(partners.Agent) {
