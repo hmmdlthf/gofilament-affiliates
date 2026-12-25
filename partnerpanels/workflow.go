@@ -45,7 +45,9 @@ func AgentMap() *filament.WorkflowMap {
 		Block(filament.MapBlock("customers", "Customers").At(0, 0).Span(3, 1).Icon("users")).
 		Block(filament.MapBlock("earnings", "Earnings").At(0, 1).Span(3, 1).Icon("banknotes")).
 		Task(filament.MapScreen("referral-codes", "customers").Label("Referral links").LeadsTo("referred-customers")).
-		Task(filament.MapScreen("referred-customers", "customers").Label("My customers").LeadsTo("partner-commissions")).
+		Task(filament.MapScreen("referred-customers", "customers").Label("My customers").LeadsTo(CustomerOnboardingSlug)).
+		Task(filament.MapScreen(CustomerOnboardingSlug, "customers").Label("Onboarding").Icon("clipboard-document-check").
+			LeadsTo("partner-commissions")).
 		Task(filament.MapScreen("partner-commissions", "earnings").Label("Commissions").Cell(1, 0).LeadsTo("partner-payouts")).
 		Task(filament.MapScreen("partner-payouts", "earnings").Label("Payouts").Cell(2, 0).LeadsTo("partner-statement")).
 		Task(filament.MapScreen("partner-statement", "earnings").Label("Statement").Cell(2, 1)).
@@ -65,7 +67,8 @@ func ResellerMap() *filament.WorkflowMap {
 		Task(filament.MapScreen("customer-invitations", "customers").Label("Invite a customer").Opens(filament.MapCreate).Cell(0, 0).
 			LeadsTo("partner-customers")).
 		Task(filament.MapScreen("partner-customers", "customers").Label("My customers").Cell(1, 0).
-			LeadsTo("customer-prices", "customer-invoices", "partner-commissions")).
+			LeadsTo(CustomerOnboardingSlug, "customer-prices", "customer-invoices", "partner-commissions")).
+		Task(filament.MapScreen(CustomerOnboardingSlug, "customers").Label("Onboarding").Icon("clipboard-document-check").Cell(1, 1)).
 		Task(filament.MapScreen("partner-transfers", "customers").Label("Take over a customer").Cell(2, 0).
 			LeadsTo("partner-customers")).
 		Task(filament.MapScreen("partner-access", "customers").Label("Customer access").Cell(3, 0)).
@@ -93,7 +96,8 @@ func DistributorMap() *filament.WorkflowMap {
 		Block(filament.MapBlock("resellers", "Resellers").At(0, 0).Span(3, 1).Icon("building-storefront")).
 		Block(filament.MapBlock("earnings", "Earnings & bills").At(0, 1).Span(3, 1).Icon("banknotes")).
 		Task(filament.MapScreen("partner-price-lists", "resellers").Label("Price lists").LeadsTo("my-resellers")).
-		Task(filament.MapScreen("my-resellers", "resellers").Label("My resellers").LeadsTo("reseller-statements", "partner-commissions")).
+		Task(filament.MapScreen("my-resellers", "resellers").Label("My resellers").LeadsTo(ResellerOnboardingSlug, "reseller-statements", "partner-commissions")).
+		Task(filament.MapScreen(ResellerOnboardingSlug, "resellers").Label("Onboarding").Icon("clipboard-document-check")).
 		Task(filament.MapScreen("reseller-statements", "resellers").Label("Reseller statements").Icon("receipt")).
 		Task(filament.MapScreen("reseller-brands", "resellers").Label("Reseller brands").Icon("color-swatch")).
 		Task(filament.MapScreen("partner-commissions", "earnings").Label("Commissions").Cell(1, 0).LeadsTo("partner-payouts")).

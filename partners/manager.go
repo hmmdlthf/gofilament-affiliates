@@ -11,6 +11,7 @@ import (
 	"net/mail"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/golaravel/gofilament-affiliates/billing"
@@ -59,6 +60,17 @@ type Options struct {
 	// reseller creates, returning the tenant id. Without it resellers can
 	// only invite existing customers.
 	ProvisionCustomer func(ctx context.Context, p *Partner, c NewCustomer) (string, error)
+	// CustomerSteps are the steps a new customer takes in the app, in order
+	// ("Products added", "First sale"), shown to its partner as progress
+	// between signing up and its plan. CustomerProgress says which ones
+	// each tenant has done and since when (tenant → step key → time; a
+	// zero time when nobody knows). Report only that a step is done, never
+	// a customer's figures: partners see it.
+	CustomerSteps    []CustomerStep
+	CustomerProgress func(ctx context.Context, tenantIDs []string) (map[string]map[string]time.Time, error)
+	// OwnSteps are the steps each kind of partner starts with on top, to
+	// tick by hand; partners change them (SetOwnSteps).
+	OwnSteps map[Kind][]string
 	// CustomerURL is the link in a reseller's invitation to a customer:
 	// the customer's billing page where it accepts.
 	CustomerURL func(i *CustomerInvite) string
@@ -126,6 +138,10 @@ type Manager struct {
 	archive           func(ctx context.Context, a *Acceptance) (string, error)
 	provisionCustomer func(ctx context.Context, p *Partner, c NewCustomer) (string, error)
 	customerURL       func(i *CustomerInvite) string
+	customerSteps     []CustomerStep
+	customerProgress  func(ctx context.Context, tenantIDs []string) (map[string]map[string]time.Time, error)
+	starterSteps      map[Kind][]string
+	journeysRun       atomic.Int64
 	inviteTTL         time.Duration
 	renderApplyFn     func(c *gcontext.Context, page *ApplyPage) (string, error)
 	linkKey           []byte
@@ -163,7 +179,8 @@ func New(opts Options) (*Manager, error) {
 	m := &Manager{store: opts.Store, cfg: opts.Config, billing: opts.Billing, ledger: opts.Ledger, payments: opts.Payments,
 		baseURL: strings.TrimRight(opts.BaseURL, "/"), prefix: "/" + strings.Trim(payment.Pick(opts.Prefix, "/partners"), "/"),
 		landing: opts.LandingURL, cookie: payment.Pick(opts.CookieName, "partner_ref"), provision: opts.ProvisionTenant,
-		archive: opts.Archive, provisionCustomer: opts.ProvisionCustomer, customerURL: opts.CustomerURL, linkKey: opts.LinkKey, customerTax: opts.CustomerTax, statementTax: opts.StatementTax,
+		archive: opts.Archive, provisionCustomer: opts.ProvisionCustomer, customerURL: opts.CustomerURL,
+		customerSteps: opts.CustomerSteps, customerProgress: opts.CustomerProgress, starterSteps: opts.OwnSteps, linkKey: opts.LinkKey, customerTax: opts.CustomerTax, statementTax: opts.StatementTax,
 		cardGateway: opts.CardGatewayID, accessRoles: opts.AccessRoles, newAccess: opts.NewCustomerAccess, lookupTXT: opts.LookupTXT, hosts: &hostCache{},
 		brandDisk: payment.Pick(opts.BrandDisk, "public"), domains: opts.Domains, domainTarget: opts.DomainTarget, renderApplyFn: opts.RenderApply, inviteTTL: time.Duration(max(opts.InviteDays, 0)) * 24 * time.Hour, now: opts.Now, log: opts.Logger}
 	if m.inviteTTL == 0 {
@@ -288,6 +305,9 @@ func (m *Manager) Settings(ctx context.Context) (*Settings, error) {
 	}
 	if s.ResignDays <= 0 {
 		s.ResignDays = 30
+	}
+	if s.CustomerStuckDays <= 0 {
+		s.CustomerStuckDays = 5
 	}
 	s.Reminders = s.Reminders.withDefaults()
 	if s.TierReview == "" {

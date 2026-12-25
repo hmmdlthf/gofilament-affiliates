@@ -34,6 +34,7 @@ Pass the same `AgentOptions` the screens got.
 | `AgentTools` | `referrals_list` | referred customers, with only what the partner may see |
 | | `commissions_summary` | balances (owed, on hold, in transit), customers, tier, next tier's criteria |
 | | `commissions_list`, `payouts_list` | the agent's commissions (`status`, `search`) and payouts, as its screens |
+| all three | `onboarding_list` | the step each customer (a distributor's: reseller) is at, who needs attention and why |
 
 Lists take `limit` (1–50, default 20) and `cursor` and return `{items, next_cursor, total}`. Money is a decimal
 string next to its currency.

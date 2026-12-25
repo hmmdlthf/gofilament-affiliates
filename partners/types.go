@@ -452,8 +452,11 @@ type Settings struct {
 	CollectionFeeFixed map[string]int64 `json:"collection_fee_fixed,omitempty"`
 	// Reminders are when onboarding reminders go (defaults filled in).
 	Reminders ReminderTimes `json:"reminders,omitzero"`
-	UpdatedAt time.Time     `json:"updated_at"`
-	Version   int           `json:"version"`
+	// CustomerStuckDays without progress a new customer (or a
+	// distributor's reseller) needs its partner's attention (default 5).
+	CustomerStuckDays int       `json:"customer_stuck_days,omitempty"`
+	UpdatedAt         time.Time `json:"updated_at"`
+	Version           int       `json:"version"`
 }
 
 // DefaultSteps are the onboarding steps of a kind when Settings has none.
@@ -1203,6 +1206,8 @@ type Event struct {
 	PriceChange *PriceChange
 	// Reminder is set on the reminder events.
 	Reminder *Reminder
+	// Journeys are set on EventJourneysWaiting.
+	Journeys []*Journey
 }
 
 // Events fired on Options.Events. Every status change fires

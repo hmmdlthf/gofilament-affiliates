@@ -1911,6 +1911,7 @@ type SettingsRow struct {
 	RemindOnboard  string `json:"remind_onboarding"`
 	RemindStaff    int    `json:"remind_onboarding_staff"`
 	RemindAgree    string `json:"remind_agreement"`
+	CustomerStuck  int    `json:"customer_stuck_days"`
 	// join_<kind> and paused_<kind>
 	PerKind map[string]any `json:"-"`
 }
@@ -1936,7 +1937,8 @@ func settingsRow(m *partners.Manager, s *partners.Settings) *SettingsRow {
 		FeeRate: strconv.FormatFloat(float64(s.CollectionFeeRate)/100, 'f', -1, 64), FeeFixed: formatFees(s.CollectionFeeFixed),
 		RemindOff: s.Reminders.Off, RemindUnused: s.Reminders.InviteUnusedDays, RemindExpiry: s.Reminders.InviteExpiryDays,
 		RemindReview: s.Reminders.ReviewWorkingDays, RemindOnboard: joinDays(s.Reminders.OnboardingDays),
-		RemindStaff: s.Reminders.OnboardingStaffDays, RemindAgree: joinDays(s.Reminders.AgreementDays)}
+		RemindStaff: s.Reminders.OnboardingStaffDays, RemindAgree: joinDays(s.Reminders.AgreementDays),
+		CustomerStuck: s.CustomerStuckDays}
 	var sum []string
 	for _, k := range m.EnabledKinds() {
 		r.PerKind["join_"+string(k)] = string(s.JoinMode(k))
@@ -2007,6 +2009,8 @@ func settingsResource(m *partners.Manager) *filament.BaseResource[*SettingsRow] 
 				forms.TextInput("remind_onboarding").Label("Onboarding unfinished after (days)").HelperText("To the partner. Default 3, 7."),
 				forms.TextInput("remind_onboarding_staff").Label("Tell the partner team after (days)").Numeric().HelperText("Default 14."),
 				forms.TextInput("remind_agreement").Label("Before an agreement is due (days)").HelperText("To the partner. Default 7, 1."),
+				forms.TextInput("customer_stuck_days").Label("Customer without progress after (days)").Numeric().
+					HelperText("To the partner who looks after it. Default 5."),
 			),
 			forms.Section("Reviews").Columns(3).Schema(
 				forms.TextInput("reapply_days").Label("Days before a rejected applicant can reapply").Numeric(),
@@ -2085,6 +2089,7 @@ func settingsResource(m *partners.Manager) *filament.BaseResource[*SettingsRow] 
 				return pFieldErr("remind_agreement", err)
 			}
 			s.Reminders = rem
+			s.CustomerStuckDays, _ = strconv.Atoi(str(data["customer_stuck_days"]))
 			s.CollectionFeeRate = 0
 			if v := strings.TrimSpace(strings.TrimSuffix(str(data["collection_fee_rate"]), "%")); v != "" {
 				f, err := strconv.ParseFloat(v, 64)
