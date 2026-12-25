@@ -4,6 +4,23 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 
 ## [Unreleased]
 
+### Added
+- **Partner programs for a platform's own agents, resellers and distributors,** moved here from gofilament-saas:
+  - `partners`: applications, onboarding, agreements, tiers, referral links, commissions, reseller margins, price
+    lists, statements, prepaid balances, payouts, transfers, delegated access, brands and domains. See
+    [docs/partners.md](docs/partners.md).
+  - `partnerpanels`: their screens and AI tools ([docs/partner-ai-tools.md](docs/partner-ai-tools.md)).
+  - `treebill`: accounts in a tree bill the accounts below them ([docs/tree-billing.md](docs/tree-billing.md)).
+  - `billing`: the contract the programs need from an app's recurring billing (`billing.Service`). gofilament-saas
+    implements it; an app with other billing can too.
+
+  Tables, screen addresses, AI tool names, events and ledger accounts are the ones gofilament-saas used.
+- The tests run on GitHub, on SQLite, MySQL and Postgres.
+
+### Changed
+- Requires gofilament newer than v1.95.0 and golaravel newer than v1.45.0. The `affiliates` engine and its `panels`
+  are unchanged.
+
 ## [v0.7.0] - 2026-12-23
 
 ### Changed
