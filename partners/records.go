@@ -28,6 +28,7 @@ const (
 	kindAccess      = "access"
 	kindJourney     = "journey"
 	kindOwnSteps    = "own_steps"
+	kindMember      = "member"
 )
 
 // record is a type kept as a Doc.

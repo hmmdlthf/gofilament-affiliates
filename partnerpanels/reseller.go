@@ -46,7 +46,9 @@ type ResellerResources struct {
 	Brand            *filament.BaseResource[*BrandRow]
 	Access           *filament.BaseResource[*AccessRow]
 	// Themes are there with AgentOptions.Themes.
-	Themes   ThemeResources
+	Themes ThemeResources
+	// Team is there with AgentOptions.Team.
+	Team     *filament.BaseResource[*TeamRow]
 	Stats    *widgets.StatsOverviewWidget
 	Progress *widgets.ProgressWidget
 }
@@ -91,6 +93,7 @@ func Reseller(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) Rese
 	r.Account, r.Brand = myPayoutAccount(m, o, group), myBrand(m, o, group)
 	p.Resource(r.Payment).Resource(r.Transfers).Resource(r.Access).Resource(r.Account).Resource(r.Brand)
 	r.Themes = addThemes(p, m, o, partners.Reseller)
+	r.Team = addTeam(p, o, group, partners.Reseller)
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Waiting, r.Progress)
 	partnerMenu(p, o, ResellerMenu()...)
@@ -265,7 +268,8 @@ func resellerCustomers(m *partners.Manager, o AgentOptions, group string) *filam
 			requestAccessAction(m, o),
 			tables.Action[*ResellerCustomerRow]("open").Label("Open their panel").Icon("heroicon-arrow-top-right-on-square").
 				Visible(func(r *ResellerCustomerRow) bool { return r.OpenLink != "" }).
-				URL(func(r *ResellerCustomerRow) string { return r.OpenLink }),
+				URL(func(r *ResellerCustomerRow) string { return r.OpenLink }).
+				ReadOnly(), // OpenLink is there for who may (partners.AreaShops)
 		)
 	})
 	res.Form(func(f *forms.Form) *forms.Form {
@@ -580,7 +584,7 @@ func CustomerPartner(p *filament.Panel, m *partners.Manager, opts ...CustomerOpt
 // openLink is the link that opens a customer's panel with the reseller's
 // active access, for the signed-in partner user ("" without one).
 func openLink(fc *filament.Context, m *partners.Manager, o AgentOptions, partnerID, tenantID string) string {
-	if o.OpenCustomer == nil {
+	if o.OpenCustomer == nil || !o.Team.Level(fc, partners.AreaShops).Changes() {
 		return ""
 	}
 	ctx := fc.GoContext()

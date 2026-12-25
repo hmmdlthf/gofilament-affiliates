@@ -48,6 +48,9 @@ type AgentOptions struct {
 	// ("partner-brand", "reseller-brands") through the panel's connector:
 	// what the provider (ResellerTools, DistributorTools) gets.
 	AI ToolOptions
+	// Team lets the partner add its own employees and choose what each may
+	// use (NewTeam). nil: whoever signs in may use every screen.
+	Team *Team
 	// agent: the panel is an agent's, who bills nobody.
 	agent bool
 }
@@ -73,6 +76,8 @@ type AgentResources struct {
 	Share *widgets.ShareWidget
 	// Themes is there with AgentOptions.Themes.
 	Themes ThemeResources
+	// Team is there with AgentOptions.Team.
+	Team *filament.BaseResource[*TeamRow]
 }
 
 // Agent adds an agent's screens to the partner org's panel (a tenant panel
@@ -99,6 +104,7 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 	r.Onboarding, r.Waiting = onboardingScreen(m, o, group, partners.Agent)
 	p.Resource(r.Customers).Resource(r.Onboarding).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Account)
 	r.Themes = addThemes(p, m, o, partners.Agent)
+	r.Team = addTeam(p, o, group, partners.Agent)
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Waiting, r.Progress)
 	if m.Enabled(partners.Agent) {
@@ -112,7 +118,7 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 // myShareLinks is the agent's active referral links, each with copy, the
 // share sheet and a QR code.
 func myShareLinks(m *partners.Manager, o AgentOptions) *widgets.ShareWidget {
-	return widgets.NewShareWidget("Your referral links").
+	w := widgets.NewShareWidget("Your referral links").
 		Description(payment.Pick(o.ShareText, "Share a link; customers who sign up through it are credited to you.")).
 		EmptyText("Create a referral link to share it here.").
 		Items(func(ctx *filament.Context) []widgets.ShareItem {
@@ -134,6 +140,8 @@ func myShareLinks(m *partners.Manager, o AgentOptions) *widgets.ShareWidget {
 			}
 			return out
 		}).Span(3).Key("partner-share")
+	w.VisibleWhen(o.sees(AreaCustomers, nil))
+	return w
 }
 
 // AgentOptions defaults.
@@ -239,6 +247,7 @@ func commonScreens(m *partners.Manager, o AgentOptions, group string) *common {
 			*widgets.NewStat("Tier", tier).Description(strings.ReplaceAll(string(pt.Status), "_", " ")).Color("info"),
 		}
 	}).Span(3).Key("partner-stats")
+	r.stats.VisibleWhen(o.sees(AreaEarnings, nil))
 	r.progress = widgets.NewProgressWidget("Next tier").Items(func(ctx *filament.Context) []widgets.ProgressItem {
 		pt, err := o.PartnerOf(ctx)
 		if err != nil {
@@ -271,6 +280,7 @@ func commonScreens(m *partners.Manager, o AgentOptions, group string) *common {
 		}
 		return out
 	})
+	r.progress.VisibleWhen(o.sees(AreaProgram, nil))
 	return r
 }
 

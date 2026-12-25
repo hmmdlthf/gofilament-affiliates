@@ -1,0 +1,301 @@
+package partnerpanels_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/golaravel/gofilament-affiliates/billing"
+	"github.com/golaravel/gofilament-affiliates/partnerpanels"
+	"github.com/golaravel/gofilament-affiliates/partners"
+	"github.com/golaravel/gofilament/pkg/filament"
+	"github.com/golaravel/gofilament/pkg/forms"
+	"github.com/hmmdlthf/golaravel/pkg/auth"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
+	"github.com/hmmdlthf/golaravel/pkg/golaravel"
+	"github.com/hmmdlthf/golaravel/pkg/invoice"
+	"github.com/hmmdlthf/golaravel/pkg/ledger"
+	"github.com/hmmdlthf/golaravel/pkg/mcp"
+	"github.com/hmmdlthf/golaravel/pkg/payment"
+)
+
+// noBilling has no customers, plans or subscriptions.
+type noBilling struct{ billing.Service }
+
+func (noBilling) Invoices() *invoice.Manager { return invoice.New(invoice.Options{}) }
+func (noBilling) Payments() *payment.Manager {
+	return payment.NewManager(payment.Options{Registry: payment.NewRegistry(), BaseURL: "https://app.test"})
+}
+
+func (noBilling) BeforeRenewal(func(context.Context, *billing.Subscription)) {}
+func (noBilling) UsePricer(billing.PriceFunc)                                {}
+func (noBilling) Plans(context.Context) ([]*billing.Plan, error)             { return nil, nil }
+func (noBilling) Prices(context.Context, string) ([]*billing.Price, error)   { return nil, nil }
+
+// teamApp is a partner panel whose user is the bearer token: "1" owns it.
+type teamApp struct {
+	t     *testing.T
+	app   *golaravel.Engine
+	m     *partners.Manager
+	p     *partners.Partner
+	team  *partnerpanels.Team
+	opts  partnerpanels.AgentOptions
+	panel *filament.Panel
+	users []partnerpanels.TeamUser
+	sent  []string
+}
+
+func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
+	t.Helper()
+	a := &teamApp{t: t, users: []partnerpanels.TeamUser{
+		{ID: "1", Name: "Olive", Email: "olive@partner.test", Owner: true, Active: true},
+		{ID: "2", Name: "Ed", Email: "ed@partner.test", Active: true},
+	}}
+	ctx := context.Background()
+	var err error
+	a.m, err = partners.New(partners.Options{Store: partners.NewMemoryStore(), LinkKey: []byte("k"), BaseURL: "https://app.test",
+		Billing: noBilling{}, Ledger: ledger.New(ledger.Options{}),
+		Config: partners.Config{Agents: true, Resellers: true, Distributors: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.m.UpdateSettings(ctx, func(s *partners.Settings) error {
+		s.Join = map[partners.Kind]partners.JoinMode{kind: partners.JoinOpen}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if a.p, err = a.m.Apply(ctx, partners.Application{Kind: kind, Name: "Rita", Email: "rita@partner.test", Country: "gb"}); err != nil {
+		t.Fatal(err)
+	}
+	partnerOf := func(*filament.Context) (*partners.Partner, error) { return a.m.Partner(ctx, a.p.ID) }
+	user := func(id string) *partnerpanels.TeamUser {
+		for i := range a.users {
+			if a.users[i].ID == id {
+				return &a.users[i]
+			}
+		}
+		return nil
+	}
+	a.team, err = partnerpanels.NewTeam(a.m, partnerpanels.TeamOptions{
+		PartnerOf: partnerOf,
+		Users:     func(*filament.Context) ([]partnerpanels.TeamUser, error) { return slices.Clone(a.users), nil },
+		Add: func(_ *filament.Context, u partnerpanels.NewTeamUser) (string, error) {
+			if u.Email == "ed@partner.test" {
+				return "", &forms.ValidationError{Errors: map[string]string{"email": "already used"}}
+			}
+			a.users = append(a.users, partnerpanels.TeamUser{ID: "3", Name: u.Name, Email: u.Email, Active: true})
+			return "3", nil
+		},
+		Update: func(_ *filament.Context, id, name, email string) error {
+			user(id).Name, user(id).Email = name, email
+			return nil
+		},
+		SetActive: func(_ *filament.Context, id string, on bool) error { user(id).Active = on; return nil },
+		SendLink:  func(_ *filament.Context, id string) error { a.sent = append(a.sent, id); return nil },
+		IsOwner:   func(c *filament.Context) bool { return c.User() != nil && c.User().GetAuthIdentifier() == "1" },
+		Areas:     []partnerpanels.TeamArea{{Key: "books", Label: "Accounting", Slugs: []string{"books"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.opts = partnerpanels.AgentOptions{Team: a.team, PartnerOf: partnerOf}
+	a.panel = filament.NewPanel("partner").Path("/p").TokenValidator(func(_ *filament.Context, token string) (auth.Authenticatable, error) {
+		if u := user(token); u == nil || !u.Active {
+			return nil, errors.New("unauthenticated")
+		}
+		return &filament.PanelUser{ID: token, Login: token}, nil
+	})
+	a.panel.Page(filament.FlutterPage("books", "Books")).Page(filament.FlutterPage("other", "Other"))
+	switch kind {
+	case partners.Agent:
+		partnerpanels.Agent(a.panel, a.m, a.opts)
+	case partners.Reseller:
+		partnerpanels.Reseller(a.panel, a.m, a.opts)
+	case partners.Distributor:
+		partnerpanels.Distributor(a.panel, a.m, a.opts)
+	}
+	a.app = golaravel.New()
+	if err := a.panel.Register(a.app); err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+func (a *teamApp) do(user, method, path string, body any) (int, string) {
+	b, _ := json.Marshal(body)
+	req := httptest.NewRequest(method, "http://example.com/p/api/"+path, strings.NewReader(string(b)))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+user)
+	rec := httptest.NewRecorder()
+	a.app.ServeHTTP(rec, req)
+	return rec.Code, rec.Body.String()
+}
+
+func (a *teamApp) want(code int, user, method, path string, body any) string {
+	a.t.Helper()
+	got, out := a.do(user, method, path, body)
+	if got != code {
+		a.t.Fatalf("%s %s as %s: got %d, want %d: %s", method, path, user, got, code, out)
+	}
+	return out
+}
+
+func TestTeamScreen(t *testing.T) {
+	a := newTeamApp(t, partners.Reseller)
+	const team = "resources/my-team"
+	// before anything is decided everyone uses every screen, but My team
+	a.want(200, "2", "GET", "resources/partner-commissions", nil)
+	a.want(403, "2", "GET", team, nil)
+	a.want(403, "2", "PUT", team+"/2", map[string]any{"name": "Ed", "email": "ed@partner.test", "area_earnings": "change"})
+	if out := a.want(200, "1", "GET", team, nil); !strings.Contains(out, "Everything (owner)") || !strings.Contains(out, "Everything but this list") {
+		t.Fatal(out)
+	}
+
+	// a new employee, who gets a link to choose a password
+	sam := map[string]any{"name": "Sam", "email": "sam@partner.test", "title": "Sales", "area_customers": "change", "area_shops": "none",
+		"area_prices": "none", "area_earnings": "see", "area_program": "none", "area_books": "none"}
+	if code, out := a.do("1", "POST", team, sam); code >= 300 {
+		t.Fatal(code, out)
+	}
+	if len(a.sent) != 1 || a.sent[0] != "3" {
+		t.Fatalf("links sent: %v", a.sent)
+	}
+	if out := a.want(200, "1", "GET", team, nil); !strings.Contains(out, "Customers, Earnings (only see)") {
+		t.Fatal(out)
+	}
+	if out := a.want(200, "1", "GET", team+"/3", nil); !strings.Contains(out, `"area_earnings":"see"`) || !strings.Contains(out, `"area_shops":"none"`) {
+		t.Fatal(out)
+	}
+	a.want(200, "3", "GET", "resources/partner-customers", nil)
+	a.want(200, "3", "GET", "resources/partner-commissions", nil)
+	a.want(403, "3", "GET", "resources/partner-program", nil)
+	a.want(403, "3", "GET", "resources/partner-access", nil)
+	a.want(403, "3", "GET", team, nil)
+	menu := a.want(200, "3", "GET", "schema", nil)
+	for slug, shown := range map[string]bool{"partner-customers": true, "partner-commissions": true, "partner-program": false,
+		"my-team": false, "books": false, "other": false} {
+		if strings.Contains(menu, `"slug":"`+slug+`"`) != shown {
+			t.Errorf("%s in Sam's panel: want %v", slug, shown)
+		}
+	}
+
+	// refused input reaches the field, and nothing is saved
+	if code, out := a.do("1", "POST", team, map[string]any{"name": "Two", "email": "ed@partner.test", "area_customers": "none", "area_shops": "none",
+		"area_prices": "none", "area_earnings": "none", "area_program": "none", "area_books": "none"}); code != 422 || !strings.Contains(out, "already used") {
+		t.Fatal(code, out)
+	}
+
+	// changing, stopping, and letting back in
+	sam["area_program"], sam["name"] = "see", "Samira"
+	a.want(200, "1", "PUT", team+"/3", sam)
+	a.want(200, "3", "GET", "resources/partner-program", nil)
+	if a.users[2].Name != "Samira" {
+		t.Fatalf("name: %+v", a.users[2])
+	}
+	a.want(200, "1", "POST", team+"/3/actions/stop", map[string]any{})
+	a.want(401, "3", "GET", "resources/partner-customers", nil)
+	if x, _ := a.m.Member(context.Background(), a.p.ID, "3"); x == nil || !x.Off {
+		t.Fatalf("stopped member: %+v", x)
+	}
+	a.want(200, "1", "POST", team+"/3/actions/restore", map[string]any{})
+	a.want(200, "3", "GET", "resources/partner-customers", nil)
+
+	// nobody changes an owner here
+	if code, _ := a.do("1", "PUT", team+"/1", sam); code < 400 {
+		t.Fatal("an owner was changed")
+	}
+	if code, _ := a.do("1", "POST", team+"/1/actions/stop", map[string]any{}); code < 400 || !a.users[0].Active {
+		t.Fatal("an owner was stopped")
+	}
+}
+
+// Every screen of a partner panel belongs to an area: one that doesn't would
+// be hidden from everybody but the owner.
+func TestTeamAreasCoverScreens(t *testing.T) {
+	for _, kind := range []partners.Kind{partners.Agent, partners.Reseller, partners.Distributor} {
+		a := newTeamApp(t, kind)
+		if _, err := a.m.SaveMember(context.Background(), a.p.ID, "2", "1", func(x *partners.Member) error {
+			x.Limited = true
+			for _, k := range []string{partnerpanels.AreaCustomers, partnerpanels.AreaPrices, partnerpanels.AreaEarnings, partnerpanels.AreaProgram,
+				partners.AreaShops, "books"} {
+				x.Areas[k] = partners.AreaChange
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		ctx := filamentContext(t, "2")
+		n := 0
+		for _, r := range a.panel.GetResources() {
+			n++
+			if want := r.Slug() != partnerpanels.TeamSlug; (a.panel.AccessTo(ctx, r.Slug()) == filament.ScreenFull) != want {
+				t.Errorf("%s: may a member with every area use %s? want %v", kind, r.Slug(), want)
+			}
+		}
+		if n < 8 {
+			t.Errorf("%s: only %d screens", kind, n)
+		}
+	}
+}
+
+func TestTeamTools(t *testing.T) {
+	for kind, make := range map[partners.Kind]func(*partners.Manager, partnerpanels.AgentOptions, ...partnerpanels.ToolOptions) mcp.Provider{
+		partners.Agent: partnerpanels.AgentTools, partners.Reseller: partnerpanels.ResellerTools, partners.Distributor: partnerpanels.DistributorTools,
+	} {
+		a := newTeamApp(t, kind)
+		set := make(a.m, a.opts).(mcp.Set)
+		allowed := func(user string) (read, write []string) {
+			c := &mcp.Caller{Values: map[string]any{"filament.ctx": filamentContext(t, user)}}
+			for _, tool := range set.Tools {
+				if tool.Allow(context.Background(), c) {
+					if tool.Annotations.ReadOnly {
+						read = append(read, tool.Name)
+					} else {
+						write = append(write, tool.Name)
+					}
+				}
+			}
+			return
+		}
+		or, ow := allowed("1")
+		if len(or) == 0 {
+			t.Fatalf("%s: the owner has no tools", kind)
+		}
+		decide := func(l partners.AreaLevel) {
+			if _, err := a.m.SaveMember(context.Background(), a.p.ID, "2", "1", func(x *partners.Member) error {
+				x.Limited = true
+				for _, k := range []string{partnerpanels.AreaCustomers, partnerpanels.AreaEarnings, partners.AreaShops} {
+					x.Areas[k] = l
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		decide(partners.AreaChange) // every tool has an area
+		if r, w := allowed("2"); !slices.Equal(r, or) || !slices.Equal(w, ow) {
+			t.Errorf("%s: a member with every area has %v %v, the owner %v %v", kind, r, w, or, ow)
+		}
+		decide(partners.AreaSee)
+		if r, w := allowed("2"); !slices.Equal(r, or) || len(w) != 0 {
+			t.Errorf("%s: a member who only sees has %v %v", kind, r, w)
+		}
+		decide(partners.AreaNone)
+		if r, w := allowed("2"); len(r)+len(w) != 0 {
+			t.Errorf("%s: a member without areas has %v %v", kind, r, w)
+		}
+	}
+}
+
+func filamentContext(t *testing.T, user string) *filament.Context {
+	t.Helper()
+	gc := gcontext.NewContext()
+	gc.Request = httptest.NewRequest("GET", "/", nil)
+	gc.Set(auth.ContextUserKey, auth.Authenticatable(&filament.PanelUser{ID: user, Login: user}))
+	return filament.NewContext(gc, nil)
+}

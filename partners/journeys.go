@@ -738,3 +738,22 @@ func (m *Manager) RemindJourneys(ctx context.Context) (int, error) {
 	})
 	return sent, err
 }
+
+// JourneyOwners are the names put in charge of a partner's customers.
+func (m *Manager) JourneyOwners(ctx context.Context, partnerID string) ([]string, error) {
+	if partnerID == "" {
+		return nil, ErrNotFound
+	}
+	cards, _, err := find[JourneyCard](ctx, m.store, kindJourney, Filter{K1: partnerID})
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, c := range cards {
+		if c.Owner != "" && !slices.Contains(out, c.Owner) {
+			out = append(out, c.Owner)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}

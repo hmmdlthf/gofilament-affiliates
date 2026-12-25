@@ -200,7 +200,7 @@ func newWorld(t *testing.T) *world {
 	w.l = ledger.New(ledger.Options{Now: clock})
 	w.m, err = partners.New(partners.Options{Store: partners.NewMemoryStore(), Billing: w.b, Ledger: w.l, Events: ev,
 		Config:  partners.Config{Agents: true, Resellers: true},
-		BaseURL: "https://app.test", LinkKey: []byte("k"), Now: clock,
+		BaseURL: "https://app.test", LinkKey: []byte("k"), Now: clock, AccessRoles: map[string]string{"MANAGER": "Manager"},
 		ProvisionTenant: func(_ context.Context, p *partners.Partner) (string, error) { return "org-" + p.ID, nil },
 		ProvisionCustomer: func(_ context.Context, _ *partners.Partner, c partners.NewCustomer) (string, error) {
 			return "cust-" + strings.Split(c.Email, "@")[0], nil

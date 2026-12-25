@@ -273,6 +273,9 @@ func statementsTool(m *partners.Manager, o AgentOptions, to ToolOptions, group s
 			if status != "" && status != partners.StatementOpen && status != partners.StatementPaid && status != partners.StatementVoid {
 				return mcp.Error(fmt.Sprintf("status %q is not one of open, paid, void", status)), nil
 			}
+			if issued && a.Bool("issued") && !o.Team.Level(toolCtx(ctx), AreaPrices).Sees() {
+				return mcp.Error("you may not see the statements sent to resellers; the owner decides this on My team"), nil
+			}
 			q := partners.StatementQuery{BuyerID: p.ID, Status: status, Page: page, PerPage: limit}
 			if issued && a.Bool("issued") {
 				q.BuyerID, q.SellerID = "", &p.ID
@@ -346,7 +349,7 @@ func ResellerTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) mcp
 		}
 		return it
 	}
-	return mcp.Set{Tools: append(customerManageTools(m, o, to, group), []mcp.Tool{
+	return o.limitTools(mcp.Set{Tools: append(customerManageTools(m, o, to, group), []mcp.Tool{
 		{
 			Name: "customers_list", Title: "List your customers", Group: group, Ability: to.ability("partner-customers.viewAny"),
 			Description: "The customers you look after: plan, price, status, next renewal and the access you have to their workspace. " +
@@ -409,7 +412,7 @@ func ResellerTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) mcp
 		commissionsTool(m, o, to, group, earns),
 		payoutsTool(m, o, to, group, earns),
 		statementsTool(m, o, to, group, false, billed),
-	}...)}
+	}...)})
 }
 
 // ResellerDelegate gives a reseller panel's AI connector the client
@@ -471,7 +474,7 @@ func DistributorTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) 
 		}
 		return d, nil
 	}
-	return mcp.Set{Tools: append(resellerManageTools(m, o, to, group), []mcp.Tool{
+	return o.limitTools(mcp.Set{Tools: append(resellerManageTools(m, o, to, group), []mcp.Tool{
 		onboardingTool(m, o, to, group, partners.Distributor, distributor),
 		statementsTool(m, o, to, group, true, distributor),
 		{
@@ -522,7 +525,7 @@ func DistributorTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) 
 				return mcp.JSON(out), nil
 			},
 		},
-	}...)}
+	}...)})
 }
 
 // AgentTools are an agent's tools: referrals_list (the customers it
@@ -535,7 +538,7 @@ func AgentTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) mcp.Pr
 	o = o.withDefaults(m)
 	group := payment.Pick(to.Group, o.NavigationGroup, "Partner program")
 	agent := hasPartner(m, o, "")
-	return mcp.Set{Tools: []mcp.Tool{
+	return o.limitTools(mcp.Set{Tools: []mcp.Tool{
 		onboardingTool(m, o, to, group, partners.Agent, hasPartner(m, o, partners.Agent)),
 		commissionsTool(m, o, to, group, agent),
 		payoutsTool(m, o, to, group, agent),
@@ -606,5 +609,5 @@ func AgentTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) mcp.Pr
 				return mcp.JSON(out), nil
 			},
 		},
-	}}
+	}})
 }

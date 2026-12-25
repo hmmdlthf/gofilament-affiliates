@@ -79,7 +79,7 @@ func gettingStarted(m *partners.Manager, o AgentOptions) (*widgets.QuickActionsW
 			}
 			return out
 		})
-	list.Span(3).Key("partner-getting-started").VisibleWhen(onboarding)
+	list.Span(3).Key("partner-getting-started").VisibleWhen(o.sees(AreaProgram, onboarding))
 	bar := widgets.NewProgressWidget("Your progress").Items(func(ctx *filament.Context) []widgets.ProgressItem {
 		_, list := steps(ctx)
 		done, total := 0, 0
@@ -99,6 +99,6 @@ func gettingStarted(m *partners.Manager, o AgentOptions) (*widgets.QuickActionsW
 			Percentage: float64(done) * 100 / float64(total), Color: "emerald",
 			Subtitle: fmt.Sprintf("%d of %d done: you become active when all are done", done, total)}}
 	})
-	bar.Span(3).Key("partner-getting-started-progress").VisibleWhen(onboarding)
+	bar.Span(3).Key("partner-getting-started-progress").VisibleWhen(o.sees(AreaProgram, onboarding))
 	return list, bar
 }
