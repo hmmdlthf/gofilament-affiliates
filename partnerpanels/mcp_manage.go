@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/golaravel/gofilament-affiliates/partners"
 	"github.com/golaravel/gofilament-affiliates/billing"
+	"github.com/golaravel/gofilament-affiliates/partners"
 	"github.com/hmmdlthf/golaravel/pkg/mcp"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
 )
