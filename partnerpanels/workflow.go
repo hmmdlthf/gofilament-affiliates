@@ -57,6 +57,8 @@ func AgentMap() *filament.WorkflowMap {
 		Task(filament.MapScreen(SalesKitSlug, "customers").Label("Sales kit").Icon("presentation-chart-bar").LeadsTo("referral-codes")).
 		// there with SalesKitOptions.Demos
 		Task(filament.MapScreen(DemosSlug, "customers").Label("Demo shops").Icon("play").LeadsTo("referral-codes")).
+		// for agents that set their own prices
+		Task(filament.MapScreen("your-prices", "customers").Label("My selling prices").Icon("tag").LeadsTo("referral-codes")).
 		Task(filament.MapScreen("referral-codes", "customers").Label("Referral links").LeadsTo("referred-customers")).
 		Task(filament.MapScreen("referred-customers", "customers").Label("My customers").LeadsTo(CustomerOnboardingSlug)).
 		Task(filament.MapScreen(CustomerOnboardingSlug, "customers").Label("Onboarding").Icon("clipboard-document-check").

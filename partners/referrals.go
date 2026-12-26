@@ -255,6 +255,9 @@ type AttributeRequest struct {
 	// ClickedAt is when the referral link was clicked (from the cookie);
 	// it must be within the program's attribution window.
 	ClickedAt time.Time
+	// OurPrices: the customer wasn't shown the agent's own prices, so it pays
+	// the platform's. Only for custom agents (Partner.OwnPrices).
+	OurPrices bool
 	// CustomerEmail is checked against the partner's (self-referral).
 	CustomerEmail string
 	// CustomerLabel is what the partner sees for the customer; default a
@@ -272,28 +275,9 @@ func (m *Manager) Attribute(ctx context.Context, req AttributeRequest) (*Attribu
 	if req.TenantID == "" || req.Code == "" {
 		return nil, fmt.Errorf("%w: a tenant and a code are required", ErrInvalid)
 	}
-	code, err := m.Code(ctx, req.Code)
-	if err != nil || !code.Active {
-		return nil, fmt.Errorf("%w: the referral code %q is not valid", ErrInvalid, req.Code)
-	}
-	p, err := m.Partner(ctx, code.PartnerID)
+	code, p, prog, err := m.referrer(ctx, req.Code, req.ClickedAt)
 	if err != nil {
 		return nil, err
-	}
-	if ok, why := m.CanEarn(ctx, p); !ok {
-		return nil, fmt.Errorf("%w: %s", ErrDisabled, why)
-	}
-	var prog *Program
-	if p.Kind == Agent {
-		if prog, err = m.programOf(ctx, p); err != nil {
-			return nil, err
-		}
-		if prog.Paused {
-			return nil, fmt.Errorf("%w: the program is paused", ErrDisabled)
-		}
-		if !req.ClickedAt.IsZero() && m.now().Sub(req.ClickedAt) > prog.attributionWindow() {
-			return nil, fmt.Errorf("%w: the referral click is older than the attribution window", ErrInvalid)
-		}
 	}
 	if req.Source == "" {
 		req.Source = SourceCode
@@ -307,6 +291,36 @@ func (m *Manager) Attribute(ctx context.Context, req AttributeRequest) (*Attribu
 		_, _ = change[Code](ctx, m, kindCode, code.ID, func(c *Code) error { c.Signups++; return nil })
 	}
 	return a, nil
+}
+
+// referrer checks that a code brings customers now, and whose it is (prog for
+// an agent).
+func (m *Manager) referrer(ctx context.Context, id string, clicked time.Time) (*Code, *Partner, *Program, error) {
+	code, err := m.Code(ctx, id)
+	if err != nil || !code.Active {
+		return nil, nil, nil, fmt.Errorf("%w: the referral code %q is not valid", ErrInvalid, id)
+	}
+	p, err := m.Partner(ctx, code.PartnerID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if ok, why := m.CanEarn(ctx, p); !ok {
+		return nil, nil, nil, fmt.Errorf("%w: %s", ErrDisabled, why)
+	}
+	if p.Kind != Agent {
+		return code, p, nil, nil
+	}
+	prog, err := m.programOf(ctx, p)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if prog.Paused {
+		return nil, nil, nil, fmt.Errorf("%w: the program is paused", ErrDisabled)
+	}
+	if !clicked.IsZero() && m.now().Sub(clicked) > prog.attributionWindow() {
+		return nil, nil, nil, fmt.Errorf("%w: the referral click is older than the attribution window", ErrInvalid)
+	}
+	return code, p, prog, nil
 }
 
 // AttributeManual makes a partner the customer's partner of record (staff).
@@ -375,6 +389,9 @@ func (m *Manager) attribute(ctx context.Context, p *Partner, prog *Program, req 
 		}
 		if p.Kind == Reseller {
 			a.Mode = p.Mode()
+		}
+		if p.OwnPrices() && !req.OurPrices && (req.Source == SourceLink || req.Source == SourceCode) {
+			a.Mode = PartnerPrice // it saw the agent's prices
 		}
 		err = m.create(ctx, a)
 		if errors.Is(err, ErrDuplicate) {

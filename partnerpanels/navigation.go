@@ -21,7 +21,7 @@ func partnerMenu(p *filament.Panel, o AgentOptions, groups ...*filament.Navigati
 // AgentMenu is the side menu of the agent panel: every screen by its slug.
 func AgentMenu() []*filament.NavigationGroupDef {
 	return []*filament.NavigationGroupDef{
-		filament.NavGroup("Customers", LeadsSlug, SalesKitSlug, DemosSlug, "referral-codes", "referred-customers", CustomerOnboardingSlug).Icon("users"),
+		filament.NavGroup("Customers", LeadsSlug, SalesKitSlug, DemosSlug, "referral-codes", "your-prices", "referred-customers", CustomerOnboardingSlug).Icon("users"),
 		filament.NavGroup("Earnings", "partner-commissions", "partner-payouts", "partner-statement",
 			"partner-payout-account").Icon("banknotes"),
 		teamMenu(),

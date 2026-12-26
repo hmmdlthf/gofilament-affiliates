@@ -156,8 +156,12 @@ type Partner struct {
 	// PayoutAccountID is the golaravel payout account (pkg/payment).
 	PayoutAccountID string `json:"payout_account_id,omitempty"`
 	// BillingMode is how a reseller's customers are billed (default
-	// PlatformBills).
+	// PlatformBills). PartnerPrice makes an agent a custom one: it sets
+	// the price its customers pay (OwnPrices).
 	BillingMode BillingMode `json:"billing_mode,omitempty"`
+	// MaxRate is the most of its own price a custom agent earns (basis
+	// points); 0 is Settings.CustomAgentCap.
+	MaxRate int `json:"max_rate,omitempty"`
 	// ParentID is the distributor a reseller buys from ("" buys from the
 	// platform).
 	ParentID string `json:"parent_id,omitempty"`
@@ -168,8 +172,8 @@ type Partner struct {
 	// Prices are what a partner-billed reseller charges its customers, per
 	// price id (per unit and period); unset prices sell at list price.
 	Prices map[string]int64 `json:"prices,omitempty"`
-	// SellPrices are a partner-price reseller's prices by price id, oldest
-	// first (SetSellPrice).
+	// SellPrices are a partner-price reseller's or a custom agent's prices
+	// by price id, oldest first (SetSellPrice).
 	SellPrices map[string][]SellPrice `json:"sell_prices,omitempty"`
 	// GatewayID is the gateway the reseller's customers pay its invoices
 	// through (pkg/payment, in the reseller's tenant scope).
@@ -267,7 +271,8 @@ const (
 	PartnerBills BillingMode = "partner_bills"
 	// PartnerPrice: the reseller sets its own prices (SetSellPrice); the
 	// platform invoices and collects at them, keeps the reseller's
-	// wholesale amount and owes it the rest, setup fees included.
+	// wholesale amount and owes it the rest, setup fees included. An agent
+	// in this mode is a custom agent: see OwnPrices.
 	PartnerPrice BillingMode = "partner_price"
 )
 
@@ -445,6 +450,11 @@ type Settings struct {
 	// PriceNoticeDays is how long before a partner's price change reaches
 	// an existing customer (default 14).
 	PriceNoticeDays int `json:"price_notice_days,omitempty"`
+	// CustomAgentCap is the most of its own price a custom agent earns, in
+	// basis points (default DefaultCustomAgentCap); Partner.MaxRate is one
+	// agent's own. CustomAgentPublic lets people apply to be one.
+	CustomAgentCap    int  `json:"custom_agent_cap,omitempty"`
+	CustomAgentPublic bool `json:"custom_agent_public,omitempty"`
 	// CollectionFeeRate (basis points) and CollectionFeeFixed (per payment,
 	// per currency) are the card and gateway fees taken from what is
 	// collected for a partner-price reseller.
@@ -754,7 +764,8 @@ type Attribution struct {
 	// CustomerLabel is a privacy-safe name shown to the partner.
 	CustomerLabel string `json:"customer_label,omitempty"`
 	// Mode is the reseller's billing mode when the customer was attributed:
-	// customers stay on the mode they were sold under.
+	// customers stay on the mode they were sold under. PartnerPrice for an
+	// agent's: they came by its link or code while it set its own prices.
 	Mode BillingMode `json:"mode,omitempty"`
 	// Prices are a partner-price reseller's prices for this customer, per
 	// price ID, oldest first (SetCustomerPrice).

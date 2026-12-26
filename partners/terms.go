@@ -167,6 +167,10 @@ func (m *Manager) termsVars(ctx context.Context, p *Partner) map[string]string {
 	if p.Terms != nil {
 		v["terms.kind"], v["terms.tier_clause"] = "fixed", ""
 	}
+	if p.OwnPrices() {
+		v["terms.tier_clause"] = strings.TrimSpace("These rates are for customers paying our normal price. You set " +
+			ownPriceText(m.CustomAgentCap(ctx, p)) + " We can change that maximum for later payments. " + v["terms.tier_clause"])
+	}
 	now := m.now()
 	var prog *Program
 	if p.Kind == Agent {

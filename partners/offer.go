@@ -16,8 +16,11 @@ type Offer struct {
 	TierID string `json:"tier_id,omitempty"`
 	// Terms are fixed rates outside the tiers; nil is tier terms.
 	Terms *Terms `json:"terms,omitempty"`
-	// BillingMode of a reseller; blank is PlatformBills.
+	// BillingMode of a reseller; blank is PlatformBills. For an agent
+	// PartnerPrice offers setting its own prices, and MaxRate the most of
+	// them it earns (basis points; 0 is the general setting).
 	BillingMode BillingMode `json:"billing_mode,omitempty"`
+	MaxRate     int         `json:"max_rate,omitempty"`
 	// ProgramID is an agent's commission program; blank is the default.
 	ProgramID string `json:"program_id,omitempty"`
 	// Note is a personal note for the invitation email and page.
@@ -103,11 +106,17 @@ func (m *Manager) cleanOffer(ctx context.Context, kind Kind, o *Offer) (*Offer, 
 	switch c.BillingMode {
 	case "":
 	case PlatformBills, PartnerBills, PartnerPrice:
-		if kind == Agent {
-			return nil, fmt.Errorf("%w: agents have no billing mode", ErrInvalid)
+		if kind == Agent && c.BillingMode == PartnerBills {
+			return nil, fmt.Errorf("%w: agents don't bill", ErrInvalid)
 		}
 	default:
 		return nil, fmt.Errorf("%w: billing mode %q", ErrInvalid, c.BillingMode)
+	}
+	if !validRate(c.MaxRate) {
+		return nil, fmt.Errorf("%w: rates are between 0%% and 100%%", ErrInvalid)
+	}
+	if c.MaxRate != 0 && (kind != Agent || c.BillingMode != PartnerPrice) {
+		return nil, fmt.Errorf("%w: only agents that set their own prices have a maximum", ErrInvalid)
 	}
 	if c.ProgramID != "" {
 		if kind != Agent {
@@ -226,6 +235,8 @@ func (m *Manager) OfferText(ctx context.Context, kind Kind, o *Offer) string {
 		mode = o.BillingMode
 	}
 	switch {
+	case kind == Agent && mode == PartnerPrice:
+		return "You'd set " + ownPriceText(m.offerCap(ctx, o)) + " We bill your customers and pay you your part."
 	case kind == Agent && r.Flat:
 		return "You'd earn a fixed amount for each paying customer you refer " + on + "."
 	case kind == Agent:
@@ -264,6 +275,8 @@ func (m *Manager) TermsText(ctx context.Context, kind Kind, o *Offer) string {
 		mode = o.BillingMode
 	}
 	switch {
+	case kind == Agent && mode == PartnerPrice:
+		return fmt.Sprintf("sets its own prices and earns up to %s of them; %s at our price", pct(m.offerCap(ctx, o)), rates("as commission"))
 	case kind == Agent && r.Flat:
 		return "a fixed amount per paying customer, " + on
 	case kind == Agent:
@@ -316,10 +329,26 @@ func (m *Manager) offerChanges(ctx context.Context, kind Kind, offer, got *Offer
 		}
 		return o.BillingMode
 	}
+	if kind == Agent && mode(offer) != mode(got) {
+		words := map[BillingMode]string{PlatformBills: "our prices", PartnerPrice: "your own prices"}
+		out = append(out, "Prices: "+words[mode(offer)]+" → "+words[mode(got)])
+	}
+	if a, b := m.offerCap(ctx, offer), m.offerCap(ctx, got); mode(got) == PartnerPrice && kind == Agent && a != b {
+		out = append(out, "Most you earn of your price: "+pct(a)+" → "+pct(b))
+	}
 	if kind == Reseller && mode(offer) != mode(got) {
 		words := map[BillingMode]string{PlatformBills: "we bill your customers", PartnerBills: "you bill your customers",
 			PartnerPrice: "we bill your customers at your prices"}
 		out = append(out, "Billing: "+words[mode(offer)]+" → "+words[mode(got)])
 	}
 	return out
+}
+
+// offerCap is the most of its price a custom agent earns under an offer.
+func (m *Manager) offerCap(ctx context.Context, o *Offer) int {
+	p := &Partner{Kind: Agent}
+	if o != nil {
+		p.MaxRate = o.MaxRate
+	}
+	return m.CustomAgentCap(ctx, p)
 }

@@ -371,6 +371,30 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 
   Staff can also approve early, void, or claw back an amount (a chargeback, say). If your app both refunds a payment and issues a credit note for it, the same money is taken back twice: do one or the other.
 
+### Agents who set their price
+
+Two types of agent bring customers to the platform. A **regular** agent's customers pay the platform's price. A **custom**
+agent (`Partner.OwnPrices()`, billing mode `partner_price`) chooses what its customers pay, from the platform's price up.
+Everything after the payment is the same: the earning window, the hold, clawbacks and payouts.
+
+- **What it earns.** The platform always keeps its own price less the regular commission on it. The agent earns the rest,
+  at most a share of its price (the cap). Example: with a price of 2,500 and a 20% commission the platform keeps 2,000, so
+  a price of 10,000 would earn 8,000. A cap of 65% makes it 6,500 and the platform keeps 3,500. At the platform's own
+  price it earns what a regular agent does.
+- **The cap** is *Partners → Settings → Custom partners* (`Settings.CustomAgentCap`, 65% to start with), and each agent
+  can have its own (`Partner.MaxRate`, `SetAgentMaxRate`). It applies from the next payment.
+- **What the platform keeps is never shown to a partner**, nor in what is sent to its browser: *Your prices* shows the
+  platform's price, the agent's price and what it earns. Your own pages must do the same (`CustomAgentEarns` and
+  `AgentEarns` do the sum on the server).
+- **Who becomes one.** Staff choose the type when they approve or invite, or later with *Partner type* (`SetBillingMode`).
+  People can apply for it themselves only while `Settings.CustomAgentPublic` is on.
+- **Which customers pay the agent's price:** those that came by its link or code, on plans it priced above the platform's.
+  Set `AttributeRequest.OurPrices` when your sign-up didn't show the agent's price: that customer then pays the platform's.
+  `Referrer` and `AgentPrice` tell a sign-up page whose prices to show. Customers that staff assign, and those an agent had
+  before it became a custom one, keep the platform's price.
+- **Price changes** reach existing customers after the notice period, from the next bill (`EventPriceChanged`), as for
+  resellers. A limited-time offer a customer holds runs its months first. The setup fee is always the platform's.
+
 ### Ledger
 
 | Account (platform scope) | Type | Holds |
