@@ -29,6 +29,10 @@ github.com/go-sql-driver/mysql v1.11.0 h1:0dFnuu2mR7g+8Smo/rL18y1WnTLgVrHttzSahf
 github.com/go-sql-driver/mysql v1.11.0/go.mod h1:evJsoGjlO/9BFsnfXyjtluDYb3OSGzPNOnUaBl/2Dao=
 github.com/go-test/deep v1.0.3 h1:ZrJSEWsXzPOxaZnFteGEfooLba+ju3FYIbOrS+rQd68=
 github.com/go-test/deep v1.0.3/go.mod h1:wGDj63lr65AM2AQyKZd/NYHGb0R+1RLqB8NKt3aSFNA=
+github.com/go-text/typesetting v0.3.5 h1:XZPUooClHY0Vf/rFyUyuPRNEkawARaFzLMQcXLSEyPk=
+github.com/go-text/typesetting v0.3.5/go.mod h1:XZO1hD+nQVyvVa5IicQk7FsCa4PFQaJ2soWAP1f//68=
+github.com/go-text/typesetting-utils v0.0.0-20260419141703-4ffe8874dabc h1:8FGo2It5K75XkavhTiCKExUfVaVDS1feBnLCru5qeoY=
+github.com/go-text/typesetting-utils v0.0.0-20260419141703-4ffe8874dabc/go.mod h1:3/62I4La/HBRX9TcTpBj4eipLiwzf+vhI+7whTc9V7o=
 github.com/goccy/go-json v0.12.0 h1:pD+oWouAiz4yruwXIt/iT+lOMeyhr1aTtxzaMP/RgVI=
 github.com/goccy/go-json v0.12.0/go.mod h1:3NdmfEkZlB7YI5UFw/qdFKq8XN1aiWR0YyRPWZNQltY=
 github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=
@@ -39,10 +43,10 @@ github.com/gorilla/websocket v1.5.3 h1:saDtZ6Pbx/0u+bgYQ3q96pZgCzfhKXGPqt7kZ72aN
 github.com/gorilla/websocket v1.5.3/go.mod h1:YR8l580nyteQvAITg2hZ9XVh4b55+EU/adAjf1fMHhE=
 github.com/hashicorp/hcl/v2 v2.13.0 h1:0Apadu1w6M11dyGFxWnmhhcMjkbAiKCv7G1r/2QgCNc=
 github.com/hashicorp/hcl/v2 v2.13.0/go.mod h1:e4z5nxYlWNPdDSNYX+ph14EvWYMFm3eP0zIUqPc2jr0=
-github.com/hmmdlthf/gofilament v1.95.1-0.20261225204556-da46d5c68eb9 h1:A/W85N8+CvUDYUqWfKTzLkmTqB/ttuW5kyYqISGLUM4=
-github.com/hmmdlthf/gofilament v1.95.1-0.20261225204556-da46d5c68eb9/go.mod h1:+q/B52c4wvKs/puivC8TEilS9HVCPeqW532cqujdyyA=
-github.com/hmmdlthf/golaravel v1.45.1-0.20261225203849-09d4f3bd63e4 h1:poBHerm80aK03Zx/eBx+BIeEXLKRbNfDWWTvcIe0rOU=
-github.com/hmmdlthf/golaravel v1.45.1-0.20261225203849-09d4f3bd63e4/go.mod h1:1K1lkvIJJrCKFslULA8qC1mttd07WYDd/ejHCigBY80=
+github.com/hmmdlthf/gofilament v1.95.1-0.20261226064304-af95417ebfac h1:qVD2FfOuxyytlmmjJr5s0cSKbp4vXzaZTStPJNryfkY=
+github.com/hmmdlthf/gofilament v1.95.1-0.20261226064304-af95417ebfac/go.mod h1:cKNwTEksEEFIAbg1EUND7e3YEQ8wDuB3Kf8FUOZgtd4=
+github.com/hmmdlthf/golaravel v1.45.1-0.20261226063812-3fb2ac244c02 h1:soTjFOmnTwJgT6ZoNPURsBX82jLoalO97oJPsJkOVkI=
+github.com/hmmdlthf/golaravel v1.45.1-0.20261226063812-3fb2ac244c02/go.mod h1:z8bJbJ3PGKbUSwY+kRuqyXqM3ULRm/fpeBmwEh42ZOw=
 github.com/jackc/pgpassfile v1.0.0 h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM=
 github.com/jackc/pgpassfile v1.0.0/go.mod h1:CEx0iS5ambNFdcRtxPj5JhEz+xB6uRky5eyVu/W2HEg=
 github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 h1:iCEnooe7UlwOQYpKFhBabPMi4aNAfoODPEFNiAnClxo=

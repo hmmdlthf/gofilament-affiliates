@@ -22,6 +22,7 @@ func AgentMenu() []*filament.NavigationGroupDef {
 		filament.NavGroup("Earnings", "partner-commissions", "partner-payouts", "partner-statement",
 			"partner-payout-account").Icon("banknotes"),
 		filament.NavGroup("My program", "partner-program", "partner-agreements", "panel-themes").Icon("identification"),
+		studioMenu(),
 	}
 }
 
@@ -34,6 +35,7 @@ func ResellerMenu() []*filament.NavigationGroupDef {
 			"partner-money", "partner-statements", "partner-payment", "partner-payout-account").Icon("banknotes"),
 		filament.NavGroup("My program", "partner-program", "partner-agreements", "partner-brand",
 			"panel-themes", "customer-themes", "seasonal-looks").Icon("identification"),
+		studioMenu(),
 	}
 }
 
@@ -45,5 +47,11 @@ func DistributorMenu() []*filament.NavigationGroupDef {
 			"partner-payment", "partner-payout-account").Icon("banknotes"),
 		filament.NavGroup("My program", "partner-program", "partner-agreements", "partner-brand",
 			"panel-themes", "customer-themes", "seasonal-looks").Icon("identification"),
+		studioMenu(),
 	}
+}
+
+// studioMenu holds the screens of AgentOptions.Studio.
+func studioMenu() *filament.NavigationGroupDef {
+	return filament.NavGroup("Brand studio", "seals", "business-papers", "business-details").Icon("sparkles")
 }
