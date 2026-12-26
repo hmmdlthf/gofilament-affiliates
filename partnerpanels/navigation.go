@@ -56,5 +56,5 @@ func DistributorMenu() []*filament.NavigationGroupDef {
 
 // studioMenu holds the screens of AgentOptions.Studio.
 func studioMenu() *filament.NavigationGroupDef {
-	return filament.NavGroup("Brand studio", "seals", "business-papers", "business-details").Icon("sparkles")
+	return filament.NavGroup("Brand studio", "marketing", "business-papers", "seals", "business-details").Icon("sparkles")
 }

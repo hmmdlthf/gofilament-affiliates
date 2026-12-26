@@ -11,11 +11,13 @@ import (
 )
 
 // StudioResources are the brand studio's screens. Details is nil without
-// Config.SaveBusiness.
+// Config.SaveBusiness, Marketing without Config.Items.
 type StudioResources struct {
 	Seals   *filament.BaseResource[*brandstudio.SealRow]
 	Papers  *filament.BaseResource[*brandstudio.PaperRow]
 	Details *filament.BaseResource[*brandstudio.DetailsRow]
+	// Marketing is Leaflets & banners (see SellingItems).
+	Marketing *filament.BaseResource[*brandstudio.AdvertRow]
 	// Files serves the downloads at Config.FilesURL.
 	Files *brandstudio.Studio
 }
@@ -46,11 +48,16 @@ func addStudio(p *filament.Panel, m *partners.Manager, o AgentOptions) StudioRes
 	}
 	cfg.Seals, cfg.Papers = o.studioAccess(AreaSeals, cfg.Seals), o.studioAccess(AreaPapers, cfg.Papers)
 	cfg.BusinessDetails = o.studioAccess(AreaPapers, cfg.BusinessDetails)
+	cfg.Marketing = o.studioAccess(AreaMarketing, cfg.Marketing)
 	s, err := brandstudio.New(cfg)
 	if err != nil {
 		panic(err) // the app left out something New needs
 	}
 	r := StudioResources{Seals: s.Seals(), Papers: s.Papers(), Files: s}
+	if cfg.Items.Find != nil {
+		r.Marketing = s.Marketing()
+		p.Resource(r.Marketing)
+	}
 	p.Resource(r.Seals).Resource(r.Papers)
 	if cfg.SaveBusiness != nil {
 		r.Details = s.Details()

@@ -260,6 +260,7 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 | `program` | details, agreements, brand, themes |
 | `papers` (with `Studio`) | business papers and the details on them |
 | `seals` (with `Studio`) | seals and stamps |
+| `marketing` (with `Studio.Items`) | leaflets, posters, posts and banners |
 
 - Each area is *Not shown*, *Can see* or *Can see and change*. The panel applies it to screens with gofilament's
   `Panel.ScreenAccess`, and so do the dashboard's widgets, `AgentTools`, `ResellerTools`, `DistributorTools` and
@@ -686,6 +687,21 @@ mux.Handle("GET /brand-files", r.Studio.Files)      // the downloads
 ```
 
 - Without `Business`, the details come from the partner's record (`StudioBusiness`), without its logo file.
+- `Studio.Items` adds *Leaflets & banners*: what partners sell the platform with. `SellingItems` builds it from the app's own subjects:
+
+```go
+opts.Studio.Items = partnerpanels.SellingItems(m, partnerpanels.SellingOptions{
+    Subjects: func(ctx context.Context, s partnerpanels.Seller) ([]partnerpanels.Subject, error) {
+        sub := partnerpanels.Subject{ID: "restaurants", Name: "Acme for restaurants", Text: "Orders from the table to the kitchen.", Photo: photoOf("table")}
+        if o, ok := s.Cheapest(); ok { sub.Price = "From " + money(o.Amount, o.Price.Currency) + " a month" }
+        return []partnerpanels.Subject{sub}, nil
+    }})
+```
+
+  - `Seller.Offers` (`Manager.PlanOffers`) has the public plans with what the partner's own customers pay: a reseller's prices where it sets them, never its cost. A distributor has none: give it subjects that find resellers.
+  - `Seller.Brand` is the white-label brand; write its name instead of the platform's.
+  - The QR code is an agent's oldest active referral link, or a reseller's own site. Without one there is no code, and it never leads a reseller's customer to the platform.
+  - When a price changes, the designs with the old one say so. A suspended partner's designs say they are no longer available.
 - One handler can serve several panels and the app's own customers, when they share `Store`, `Key`, `FilesURL` and `Business`.
 
 ## 12. Screens

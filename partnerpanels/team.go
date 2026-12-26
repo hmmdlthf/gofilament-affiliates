@@ -32,8 +32,9 @@ const (
 	AreaPrices    = "prices"
 	AreaEarnings  = "earnings"
 	AreaProgram   = "program"
-	AreaPapers    = "papers" // with AgentOptions.Studio
-	AreaSeals     = "seals"  // with AgentOptions.Studio
+	AreaPapers    = "papers"    // with AgentOptions.Studio
+	AreaSeals     = "seals"     // with AgentOptions.Studio
+	AreaMarketing = "marketing" // with AgentOptions.Studio.Items
 )
 
 // TeamUser is a user of the partner's workspace, as the app knows them.
@@ -106,7 +107,7 @@ func NewTeam(m *partners.Manager, o TeamOptions) (*Team, error) {
 
 // areas are the areas of a kind of partner, in the menu's order. studio adds
 // the brand studio's.
-func (t *Team) areas(kind partners.Kind, studio bool) []TeamArea {
+func (t *Team) areas(kind partners.Kind, studio *brandstudio.Config) []TeamArea {
 	customers := TeamArea{Key: AreaCustomers, Label: "Customers", Help: "Customers, their plans, onboarding and invitations.",
 		Slugs: []string{"referral-codes", "referred-customers", "partner-customers", CustomerOnboardingSlug, "customer-invitations", "partner-transfers"}}
 	if kind == partners.Distributor {
@@ -129,7 +130,11 @@ func (t *Team) areas(kind partners.Kind, studio bool) []TeamArea {
 		{Key: AreaProgram, Label: "My program", Help: "Your details, agreements, brand, themes and seasonal looks.",
 			Slugs: []string{"partner-program", "partner-agreements", "partner-brand", "panel-themes", "customer-themes", "seasonal-looks"}},
 	}
-	if studio {
+	if studio != nil && studio.Items.Find != nil {
+		all = append(all, TeamArea{Key: AreaMarketing, Label: "Leaflets and banners", Help: "What you sell with: leaflets, posters, posts and banners.",
+			Slugs: []string{brandstudio.SlugMarketing}})
+	}
+	if studio != nil {
 		all = append(all,
 			TeamArea{Key: AreaPapers, Label: "Business papers", Help: "Business cards, letterheads, email signatures and the details on them.",
 				Slugs: []string{brandstudio.SlugPapers, brandstudio.SlugDetails}},
@@ -250,7 +255,7 @@ func addTeam(p *filament.Panel, o AgentOptions, group string, kind partners.Kind
 	if o.Team == nil {
 		return nil
 	}
-	areas := o.Team.areas(kind, o.Studio != nil)
+	areas := o.Team.areas(kind, o.Studio)
 	res := o.Team.screen(areas, group)
 	p.Resource(res)
 	p.ScreenAccess(o.Team.screenLevel(areas))
