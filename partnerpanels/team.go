@@ -12,6 +12,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
+	"github.com/golaravel/gofilament/pkg/payroll"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/hmmdlthf/golaravel/pkg/mcp"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
@@ -34,6 +35,7 @@ const (
 	AreaProgram   = "program"
 	AreaPapers    = "papers"    // with AgentOptions.Studio
 	AreaSeals     = "seals"     // with AgentOptions.Studio
+	AreaSalaries  = "salaries"  // with AgentOptions.Salaries
 	AreaMarketing = "marketing" // with AgentOptions.Studio.Items
 )
 
@@ -84,6 +86,9 @@ type TeamArea struct {
 	Kinds []partners.Kind
 	// YesNo has no "can see": the member may, or may not.
 	YesNo bool
+	// Private areas are for the owner and the members the owner gave them
+	// to: not for someone nobody decided about (Team.Private).
+	Private bool
 }
 
 // Team is who works for a partner and what each may do
@@ -105,9 +110,9 @@ func NewTeam(m *partners.Manager, o TeamOptions) (*Team, error) {
 	return &Team{m: m, o: o}, nil
 }
 
-// areas are the areas of a kind of partner, in the menu's order. studio adds
-// the brand studio's.
-func (t *Team) areas(kind partners.Kind, studio *brandstudio.Config) []TeamArea {
+// areas are the areas of a kind of partner, in the menu's order, with
+// those of the screens the app has.
+func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 	customers := TeamArea{Key: AreaCustomers, Label: "Customers", Help: "Customers, their plans, onboarding and invitations.",
 		Slugs: []string{"referral-codes", "referred-customers", "partner-customers", CustomerOnboardingSlug, "customer-invitations", "partner-transfers"}}
 	if kind == partners.Distributor {
@@ -127,14 +132,19 @@ func (t *Team) areas(kind partners.Kind, studio *brandstudio.Config) []TeamArea 
 		{Key: AreaEarnings, Label: "Earnings", Help: "What you earn, payouts, bills and how you are paid.",
 			Slugs: []string{"partner-commissions", "partner-payouts", "partner-statement", "partner-statements", "partner-money",
 				"partner-payment", "partner-payout-account"}},
-		{Key: AreaProgram, Label: "My program", Help: "Your details, agreements, brand, themes and seasonal looks.",
-			Slugs: []string{"partner-program", "partner-agreements", "partner-brand", "panel-themes", "customer-themes", "seasonal-looks"}},
 	}
-	if studio != nil && studio.Items.Find != nil {
+	if o.Salaries != nil {
+		all = append(all, TeamArea{Key: AreaSalaries, Label: "Salaries", Help: "What everyone in your team earns, and paying them.",
+			Slugs: payroll.Slugs(), Private: true})
+	}
+	all = append(all,
+		TeamArea{Key: AreaProgram, Label: "My program", Help: "Your details, agreements, brand, themes and seasonal looks.",
+			Slugs: []string{"partner-program", "partner-agreements", "partner-brand", "panel-themes", "customer-themes", "seasonal-looks"}})
+	if o.Studio != nil && o.Studio.Items.Find != nil {
 		all = append(all, TeamArea{Key: AreaMarketing, Label: "Leaflets and banners", Help: "What you sell with: leaflets, posters, posts and banners.",
 			Slugs: []string{brandstudio.SlugMarketing}})
 	}
-	if studio != nil {
+	if o.Studio != nil {
 		all = append(all,
 			TeamArea{Key: AreaPapers, Label: "Business papers", Help: "Business cards, letterheads, email signatures and the details on them.",
 				Slugs: []string{brandstudio.SlugPapers, brandstudio.SlugDetails}},
@@ -200,6 +210,15 @@ func (t *Team) Level(ctx *filament.Context, area string) partners.AreaLevel {
 	return a.member.Level(area)
 }
 
+// Private is Level for a private area: someone whose access the owner never
+// limited doesn't have it either.
+func (t *Team) Private(ctx *filament.Context, area string) partners.AreaLevel {
+	if t == nil || !t.Limited(ctx) && !t.access(ctx).owner {
+		return partners.AreaNone
+	}
+	return t.Level(ctx, area)
+}
+
 // Limited reports whether the owner chose what the signed-in user may do.
 // An app whose areas had rules of their own before keeps them for the rest.
 func (t *Team) Limited(ctx *filament.Context) bool {
@@ -212,10 +231,10 @@ func (t *Team) Limited(ctx *filament.Context) bool {
 
 // screenLevel is the rule for Panel.ScreenAccess.
 func (t *Team) screenLevel(areas []TeamArea) func(ctx *filament.Context, slug string) filament.ScreenLevel {
-	bySlug := map[string]string{}
+	bySlug, private := map[string]string{}, map[string]bool{}
 	for _, a := range areas {
 		for _, s := range a.Slugs {
-			bySlug[s] = a.Key
+			bySlug[s], private[s] = a.Key, a.Private
 		}
 	}
 	return func(ctx *filament.Context, slug string) filament.ScreenLevel {
@@ -225,14 +244,21 @@ func (t *Team) screenLevel(areas []TeamArea) func(ctx *filament.Context, slug st
 			}
 			return filament.ScreenHidden
 		}
-		if !t.Limited(ctx) {
+		if !t.Limited(ctx) && (!private[slug] || t.access(ctx).owner) {
 			return filament.ScreenFull
+		}
+		if slug == payroll.SlugMine && !t.access(ctx).failed {
+			return filament.ScreenFull // their own payslips, whatever else they may use
 		}
 		area, ok := bySlug[slug]
 		if !ok {
 			return filament.ScreenHidden // nobody decided about it
 		}
-		switch l := t.Level(ctx, area); {
+		l := t.Level(ctx, area)
+		if private[slug] {
+			l = t.Private(ctx, area)
+		}
+		switch {
 		case l.Changes():
 			return filament.ScreenFull
 		case l.Sees():
@@ -255,7 +281,7 @@ func addTeam(p *filament.Panel, o AgentOptions, group string, kind partners.Kind
 	if o.Team == nil {
 		return nil
 	}
-	areas := o.Team.areas(kind, o.Studio)
+	areas := o.Team.areas(kind, o)
 	res := o.Team.screen(areas, group)
 	p.Resource(res)
 	p.ScreenAccess(o.Team.screenLevel(areas))
@@ -352,11 +378,13 @@ func teamRow(u TeamUser, t *partners.Member, areas []TeamArea) *TeamRow {
 	if t != nil {
 		r.Title, r.Phone, limited = t.Title, t.Phone, t.Limited && !u.Owner
 	}
-	var parts []string
+	var parts, private []string
 	for _, a := range areas {
 		l := partners.AreaChange
 		if limited {
 			l = t.Areas[a.Key]
+		} else if a.Private && !u.Owner {
+			l, private = partners.AreaNone, append(private, strings.ToLower(a.Label))
 		}
 		r.levels[a.Key] = l
 		switch {
@@ -370,7 +398,7 @@ func teamRow(u TeamUser, t *partners.Member, areas []TeamArea) *TeamRow {
 	case u.Owner:
 		r.Access = "Everything (owner)"
 	case !limited:
-		r.Access = "Everything but this list"
+		r.Access = "Everything but " + strings.Join(append(private, "this list"), " and ")
 	case len(parts) == 0:
 		r.Access = "Nothing yet"
 	default:

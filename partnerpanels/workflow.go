@@ -1,6 +1,9 @@
 package partnerpanels
 
-import "github.com/golaravel/gofilament/pkg/filament"
+import (
+	"github.com/golaravel/gofilament/pkg/filament"
+	"github.com/golaravel/gofilament/pkg/payroll"
+)
 
 // WorkflowMapID is the id of the partner panels' workflow map
 // (#/maps/workflow).
@@ -34,7 +37,9 @@ func addProgram(m *filament.WorkflowMap, block *filament.WorkflowMapBlock, brand
 	agreements := filament.MapScreen("partner-agreements", "program").Label("Agreements").Cell(1, 0)
 	m.Task(agreements)
 	// there with AgentOptions.Team
-	m.Task(filament.MapScreen(TeamSlug, "program").Label("My team").Icon("user-group").Cell(0, 1))
+	m.Task(filament.MapScreen(TeamSlug, "program").Label("My team").Icon("user-group").Cell(0, 1).LeadsTo(payroll.SlugPayslips))
+	// there with AgentOptions.Salaries
+	m.Task(filament.MapScreen(payroll.SlugPayslips, "program").Label("Pay salaries").Icon("banknotes").Cell(0, 2))
 	if brand {
 		agreements.LeadsTo("partner-brand")
 		m.Task(filament.MapScreen("partner-brand", "program").Label("My brand").Icon("color-swatch").Cell(1, 1))

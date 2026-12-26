@@ -9,6 +9,11 @@ All notable changes to **gofilament-affiliates** are documented here. The format
   online posts, banners and billboards for the platform, with their own name, contact details, link and prices.
   `SellingItems` builds the items from the app's subjects, `Manager.PlanOffers` is what a partner's new customers pay for
   each plan. In *My team* it has an area of its own. See [docs/partners.md](docs/partners.md#brand-studio).
+- **Salaries** for agents', resellers' and distributors' own employees (`AgentOptions.Salaries`, gofilament's
+  `pkg/payroll`): salaries, payslips with a PDF, advances, and what is owed to funds and the tax office, in the
+  partner's own books. Only the owner sees them, and members the owner gave them to; employees see their own payslips.
+  `TeamArea.Private` and `Team.Private` do the same for an app's own areas. See
+  [docs/partners.md](docs/partners.md#salaries).
 - **Seasonal looks.** With `ThemeOptions.Seasons`, resellers and distributors put a seasonal look (snow at Christmas,
   lanterns at Vesak) on top of one account's theme: a reseller on its customers, a distributor on its resellers and
   their customers. Agents don't get the screen. In *My team* it belongs to My program, and an employee who may change
