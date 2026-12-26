@@ -538,9 +538,19 @@ func (m *Manager) track(ctx context.Context, w http.ResponseWriter, r *http.Requ
 		}
 	}
 	_, _ = change[Code](ctx, m, kindCode, code.ID, func(c *Code) error { c.Clicks++; return nil })
-	http.SetCookie(w, &http.Cookie{Name: m.cookie, Value: code.ID + "." + strconv.FormatInt(m.now().UnixMilli(), 10),
+	ck := &http.Cookie{Name: m.cookie, Value: code.ID + "." + strconv.FormatInt(m.now().UnixMilli(), 10),
 		Path: "/", MaxAge: int(window.Seconds()), HttpOnly: true, Secure: r.TLS != nil || strings.HasPrefix(m.baseURL, "https://"),
-		SameSite: http.SameSiteLaxMode})
+		SameSite: http.SameSiteLaxMode}
+	http.SetCookie(w, ck)
+	// the page being opened knows it too (ReferralFrom)
+	sent := r.Cookies()
+	r.Header.Del("Cookie")
+	r.AddCookie(ck)
+	for _, c := range sent {
+		if c.Name != m.cookie {
+			r.AddCookie(c)
+		}
+	}
 	return true
 }
 

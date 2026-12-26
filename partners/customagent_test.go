@@ -3,12 +3,15 @@ package partners_test
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/golaravel/gofilament-affiliates/billing"
 	"github.com/golaravel/gofilament-affiliates/partners"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
 	"github.com/hmmdlthf/golaravel/pkg/invoice"
 )
 
@@ -381,5 +384,26 @@ func TestCustomAgentTexts(t *testing.T) {
 	w.ok(err)
 	if body := m.Render(ctx, a, p); !strings.Contains(body, "up to 65%") || !strings.Contains(body, "20%") {
 		t.Errorf("agreement: %s", body)
+	}
+}
+
+// The page a ?ref= link opens knows who sent the visitor, before its cookie
+// comes back.
+func TestReferralKnownOnTheFirstPage(t *testing.T) {
+	w := newWorld(t)
+	p := w.custom("Kamala", 0)
+	codes, err := w.m.Codes(context.Background(), p.ID)
+	w.ok(err)
+	r := httptest.NewRequest("GET", "/pricing?ref="+codes[0].ID, nil)
+	r.AddCookie(&http.Cookie{Name: "partner_ref", Value: "OLD.1"})
+	r.AddCookie(&http.Cookie{Name: "theme", Value: "dark"})
+	c := gcontext.NewContext()
+	c.Reset(httptest.NewRecorder(), r)
+	w.ok(w.m.TrackReferrals(c))
+	if ref, ok := w.m.ReferralFrom(c.Request); !ok || ref.Code != codes[0].ID {
+		t.Errorf("came by %+v", ref)
+	}
+	if ck, err := c.Request.Cookie("theme"); err != nil || ck.Value != "dark" {
+		t.Error("another cookie was lost")
 	}
 }
