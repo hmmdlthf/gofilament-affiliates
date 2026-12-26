@@ -14,6 +14,10 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 - **One message to many leads** (`AgentOptions.LeadMessages`, `SendLeadMessages`): emails go out by themselves, a hundred a
   day; for leads with only a phone number each WhatsApp message is ready to send. Distributors write to future resellers.
   AI apps get `leads_message`. See [docs/partners.md](docs/partners.md#messages-to-many-leads).
+- **What a new partner earns** (`Manager.Earnings`): per tier and public plan, an agent's commission, a reseller's margin,
+  and what a reseller or distributor pays, by the same rules as real invoices and statements. It is for an earnings
+  calculator on a public page. `Manager.DefaultProgram` is the program agents join, with its defaults filled in. See
+  [docs/partners.md](docs/partners.md#an-earnings-calculator).
 - **Customer questions** for resellers (`AgentOptions.Questions`, `NewQuestions`, gofilament's `support.Inbox`): a reseller
   who turns it on answers its customers' help chat first, and passes on what it can't solve. What waits a day, and what a
   reseller who left, stopped or was suspended still has, goes to the platform by itself (`Questions.Run`). In *My team* it
