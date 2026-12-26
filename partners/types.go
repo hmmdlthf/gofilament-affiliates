@@ -1208,6 +1208,12 @@ type Event struct {
 	Reminder *Reminder
 	// Journeys are set on EventJourneysWaiting.
 	Journeys []*Journey
+	// Credit is set on EventCreditWarning, with the Distributor the partner
+	// buys from (nil: the platform).
+	Credit      *Credit
+	Distributor *Partner
+	// News is set on EventNewsSent.
+	News *News
 }
 
 // Events fired on Options.Events. Every status change fires

@@ -580,6 +580,32 @@ Card and prepaid apply to the platform's statements. A distributor's statements 
 - **Buying from the distributor.** These resellers are partner-billed, buy from the distributor, and are listed under *Resellers*.
 - **Onboarding.** Distributors, and resellers who pay, have *billing setup* in their checklist instead of a payout account.
 
+#### Results, targets and news
+
+*Results and targets* lists a distributor's approved resellers, the one with the most new customers first
+(`ResellerResults`, `ResellerResult`). For this month and the five before it, each has:
+
+- **New customers:** those who became its customer in the month.
+- **Lost customers:** those who left the reseller, and those whose plan ended. `Options.PlansEnded` tells the last one;
+  leave it out and only customers who left count.
+- **Bought from you:** its charges, or for a reseller who sets its own prices the wholesale part of what its customers
+  paid, before tax.
+- **Target:** new customers, an amount, or both (`SetTarget`). It counts from the current month until it is changed;
+  past months keep theirs. The reseller sees it on its dashboard.
+
+A reseller needs its distributor when it has gone quiet (`QuietDays`, 45 days without a new customer), when 80% of its
+credit limit is used (`CreditWarning`), or when a statement is late. The distributor sees numbers only, never who the
+customers are.
+
+`RunDue` calls `RemindCredit` at most once an hour. It fires `EventCreditWarning` with `Event.Partner`, `Event.Credit`
+and `Event.Distributor` (nil when the partner buys from the platform) at 80% of a limit and again at the limit, once
+each until the partner owes less. Distributors near their own limit get it too. `Reminders.Off` stops it.
+
+*News and material* sends a title, a text and a link to all resellers, or to some (`SendNews`). `EventNewsSent` has
+`Event.News` and `Event.Partners`, who get it; the app writes the email. Resellers read it in *From your distributor*,
+and the distributor sees who opened it and when. Taking it back (`RemoveNews`) removes it from the panel, not from
+anyone's inbox. In *My team* the reseller's screen belongs to *Sales kit*, or to *Customers* without one.
+
 ## 9. Changing partner
 
 Changing partner follows Microsoft CSP partner transfers.
@@ -831,6 +857,7 @@ A dashboard widget shows:
 | Customer onboarding | the step each customer is at, who is stuck, follow-ups, and a message to send (section 3a) |
 | Customers | its customers with full billing details, plan, status and renewal. Actions: create a customer, order, change plan, cancel, keep, pay link. |
 | Invitations | invite an existing customer by email; see the answers; withdraw |
+| From your distributor | news, material and lessons its distributor sent (resellers with a distributor) |
 | Earnings | its margin per invoice (platform-billed resellers) |
 | My prices | list price, its cost and its own price per plan; edit its price (partner-billed) |
 | Bills | its statements, with a pay link for the platform's (partner-billed) |
@@ -839,7 +866,7 @@ A dashboard widget shows:
 
 Partner-billed resellers also choose the gateway their customers pay through, in *My program*. Platform-billed resellers don't see the partner-billed screens, and partner-billed ones don't see Earnings, Payouts or Statement.
 
-**A distributor's own panel** (`partnerpanels.Distributor`): program and agreements, *Resellers* (invite one), *Reseller onboarding* (section 3a), *Price lists* (what its resellers pay), *Statements* (from the platform), and *Reseller statements* (what it issued; record payments).
+**A distributor's own panel** (`partnerpanels.Distributor`): program and agreements, *Resellers* (invite one), *Reseller onboarding* (section 3a), *Results and targets* and *News and material* (section 8), *Price lists* (what its resellers pay), *Statements* (from the platform), and *Reseller statements* (what it issued; record payments).
 
 **The customer's panel** (`partnerpanels.CustomerPartner`): *Your partner* shows:
 

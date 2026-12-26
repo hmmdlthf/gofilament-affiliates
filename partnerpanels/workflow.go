@@ -83,6 +83,8 @@ func ResellerMap() *filament.WorkflowMap {
 		Task(filament.MapScreen(SalesKitSlug, "customers").Label("Sales kit").Icon("presentation-chart-bar").Cell(2, 1).LeadsTo("partner-customers")).
 		// there with SalesKitOptions.Demos
 		Task(filament.MapScreen(DemosSlug, "customers").Label("Demo shops").Icon("play").Cell(3, 1).LeadsTo("partner-customers")).
+		// for resellers with a distributor
+		Task(filament.MapScreen(DistributorNewsSlug, "customers").Label("From your distributor").Icon("megaphone").Cell(0, 2)).
 		Task(filament.MapScreen("customer-invitations", "customers").Label("Invite a customer").Opens(filament.MapCreate).Cell(0, 0).
 			LeadsTo("partner-customers")).
 		Task(filament.MapScreen("partner-customers", "customers").Label("My customers").Cell(1, 0).
@@ -122,7 +124,9 @@ func DistributorMap() *filament.WorkflowMap {
 		// there with SalesKitOptions.Demos
 		Task(filament.MapScreen(DemosSlug, "resellers").Label("Demo shops").Icon("play").LeadsTo("my-resellers")).
 		Task(filament.MapScreen("partner-price-lists", "resellers").Label("Price lists").LeadsTo("my-resellers")).
-		Task(filament.MapScreen("my-resellers", "resellers").Label("My resellers").LeadsTo(ResellerOnboardingSlug, "reseller-statements", "partner-commissions")).
+		Task(filament.MapScreen("my-resellers", "resellers").Label("My resellers").LeadsTo(ResellerOnboardingSlug, ResellerResultsSlug, "reseller-statements", "partner-commissions")).
+		Task(filament.MapScreen(ResellerNewsSlug, "resellers").Label("Send news and material").Icon("megaphone").LeadsTo("my-resellers")).
+		Task(filament.MapScreen(ResellerResultsSlug, "resellers").Label("Results and targets").Icon("chart-bar")).
 		Task(filament.MapScreen(ResellerOnboardingSlug, "resellers").Label("Onboarding").Icon("clipboard-document-check")).
 		Task(filament.MapScreen("reseller-statements", "resellers").Label("Reseller statements").Icon("receipt")).
 		Task(filament.MapScreen("reseller-brands", "resellers").Label("Reseller brands").Icon("color-swatch")).
