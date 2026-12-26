@@ -15,6 +15,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
+	"github.com/golaravel/gofilament/pkg/payroll"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/golaravel/gofilament/pkg/widgets"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
@@ -51,6 +52,13 @@ type AgentOptions struct {
 	// at FilesURL. The account and, when Business is nil, the business come
 	// from the partner. nil: no such screens.
 	Studio *brandstudio.Config
+	// Salaries adds the salaries of the partner's own employees
+	// (gofilament's pkg/payroll). Payroll, Key and FilesURL are required, and
+	// the app serves AgentResources.Salaries at FilesURL. The owner is the
+	// partner's org (TenantID). With a Team, only the partner's owner sees
+	// them, and members the owner gave them to; every member has My payslips.
+	// nil: no such screens.
+	Salaries *payroll.Config
 	// AI is what AI apps need to read and change the brand screens
 	// ("partner-brand", "reseller-brands") through the panel's connector:
 	// what the provider (ResellerTools, DistributorTools) gets.
@@ -86,6 +94,8 @@ type AgentResources struct {
 	// Team is there with AgentOptions.Team.
 	Team   *filament.BaseResource[*TeamRow]
 	Studio StudioResources
+	// Salaries is there with AgentOptions.Salaries, and serves the payslips.
+	Salaries *payroll.Screens
 }
 
 // Agent adds an agent's screens to the partner org's panel (a tenant panel
@@ -114,6 +124,7 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 	r.Themes = addThemes(p, m, o, partners.Agent)
 	r.Team = addTeam(p, o, group, partners.Agent)
 	r.Studio = addStudio(p, m, o)
+	r.Salaries = addSalaries(p, m, o)
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Waiting, r.Progress)
 	if m.Enabled(partners.Agent) {

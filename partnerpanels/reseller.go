@@ -12,6 +12,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
+	"github.com/golaravel/gofilament/pkg/payroll"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/golaravel/gofilament/pkg/widgets"
 	"github.com/hmmdlthf/golaravel/pkg/invoice"
@@ -49,8 +50,10 @@ type ResellerResources struct {
 	Team *filament.BaseResource[*TeamRow]
 	// Themes are there with AgentOptions.Themes, Studio with
 	// AgentOptions.Studio.
-	Themes   ThemeResources
-	Studio   StudioResources
+	Themes ThemeResources
+	Studio StudioResources
+	// Salaries is there with AgentOptions.Salaries, and serves the payslips.
+	Salaries *payroll.Screens
 	Stats    *widgets.StatsOverviewWidget
 	Progress *widgets.ProgressWidget
 }
@@ -97,6 +100,7 @@ func Reseller(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) Rese
 	r.Themes = addThemes(p, m, o, partners.Reseller)
 	r.Team = addTeam(p, o, group, partners.Reseller)
 	r.Studio = addStudio(p, m, o)
+	r.Salaries = addSalaries(p, m, o)
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Waiting, r.Progress)
 	partnerMenu(p, o, ResellerMenu()...)
