@@ -9,6 +9,7 @@ import (
 
 	"github.com/golaravel/gofilament-affiliates/billing"
 	"github.com/golaravel/gofilament-affiliates/partners"
+	"github.com/golaravel/gofilament/pkg/campaigns"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
@@ -65,6 +66,8 @@ type ResellerResources struct {
 	Demos *filament.BaseResource[*DemoRow]
 	// Questions is there with AgentOptions.Questions.
 	Questions *support.Inbox
+	// Marketing is there with AgentOptions.Marketing.
+	Marketing *campaigns.Screens
 	// Training is there with AgentOptions.Training.
 	Training *training.Screens
 	Stats    *widgets.StatsOverviewWidget
@@ -128,6 +131,7 @@ func Reseller(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) Rese
 	r.Training = addTraining(p, m, o, partners.Reseller)
 	r.Leads = addLeads(p, m, o, partners.Reseller)
 	r.SalesKit = addSalesKit(p, m, o)
+	r.Marketing = addMarketing(p, m, o)
 	r.Demos = addDemos(p, o)
 	p.Widgets(r.Target, r.Progress)
 	partnerMenu(p, o, ResellerMenu()...)

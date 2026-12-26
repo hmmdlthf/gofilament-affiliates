@@ -12,6 +12,7 @@ import (
 	"github.com/golaravel/gofilament-affiliates/billing"
 	"github.com/golaravel/gofilament-affiliates/partners"
 	"github.com/golaravel/gofilament/pkg/brandstudio"
+	"github.com/golaravel/gofilament/pkg/campaigns"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
@@ -75,6 +76,12 @@ type AgentOptions struct {
 	// Questions lets resellers answer their customers' help chat first
 	// (NewQuestions). nil: the platform answers everyone.
 	Questions *Questions
+	// Marketing gives partners a page of their own and campaigns with a link
+	// each (NewMarketing). It needs Leads. nil: no such screens.
+	Marketing *Marketing
+	// LeadMessages lets partners write one message to many leads. The app
+	// sends the emails with SendLeadMessages. nil: no such screen.
+	LeadMessages *LeadMessageOptions
 	// Training adds short lessons about the product and how to sell it, for
 	// everyone in the partner's team. The first who finishes them completes
 	// the partner's training step. nil: no such screen.
@@ -124,6 +131,8 @@ type AgentResources struct {
 	SalesKit *saleskit.Screens
 	// Demos is there with SalesKitOptions.Demos.
 	Demos *filament.BaseResource[*DemoRow]
+	// Marketing is there with AgentOptions.Marketing.
+	Marketing *campaigns.Screens
 	// Training is there with AgentOptions.Training.
 	Training *training.Screens
 }
@@ -162,6 +171,7 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 	r.Training = addTraining(p, m, o, partners.Agent)
 	r.Leads = addLeads(p, m, o, partners.Agent)
 	r.SalesKit = addSalesKit(p, m, o)
+	r.Marketing = addMarketing(p, m, o)
 	r.Demos = addDemos(p, o)
 	p.Widgets(r.Progress)
 	if m.Enabled(partners.Agent) {

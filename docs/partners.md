@@ -253,7 +253,7 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 
 | Area | Screens |
 |---|---|
-| `leads` (with `Leads`) | leads: only the ones they are in charge of |
+| `leads` (with `Leads`) | leads and messages to them: only the ones they are in charge of |
 | `questions` (resellers, with `Questions`) | what customers ask in the help chat; who may change it answers |
 | `sales-kit` (with `SalesKit`) | the sales kit; who may change it writes the partner's own messages |
 | `customers` | customers or resellers, onboarding, invitations, transfers, referral links |
@@ -264,7 +264,7 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 | `salaries` (with `Salaries`) | salaries, payslips, advances, contributions and tax |
 | `papers` (with `Studio`) | business papers and the details on them |
 | `seals` (with `Studio`) | seals and stamps |
-| `marketing` (with `Studio.Items`) | leaflets, posters, posts and banners |
+| `marketing` (with `Marketing` or `Studio.Items`) | the page and campaigns, leaflets, posters, posts and banners |
 
 - Each area is *Not shown*, *Can see* or *Can see and change*. The panel applies it to screens with gofilament's
   `Panel.ScreenAccess`, and so do the dashboard's widgets, `AgentTools`, `ResellerTools`, `DistributorTools` and
@@ -819,6 +819,50 @@ opts.SalesKit = &partnerpanels.SalesKitOptions{
 - `{link}` is an agent's referral link or a reseller's own site, `{name}` the partner. Without a link, the line it is in is left out: a reseller's customer is never sent to the platform.
 - Everything is made when it is used, so a new price or brand reaches it at once. For a public page such as a presentation, `SellingOptions.Seller(ctx, m, org)` gives the seller again; `partners.ErrNotFound` means they no longer sell, so show nothing.
 - A partner who is suspended or terminated has no kit.
+
+### Campaigns and the partner's page
+
+`AgentOptions.Marketing` gives each partner a page of its own where businesses leave their details, and campaigns: a link to that page for each post, ad or leaflet (gofilament's `pkg/campaigns`). It needs `Leads`.
+
+```go
+marketing, err := partnerpanels.NewMarketing(m, partnerpanels.MarketingOptions{
+	Campaigns: campaigns.New(store), Leads: l, // golaravel's pkg/campaigns and pkg/leads
+	Address:   func(ctx context.Context, p *partners.Partner) (string, error) { return "https://" + hostOf(p) + "/start", nil },
+	Selling:   selling, // the same as the leaflets': what a page can be about
+})
+opts.Marketing = marketing
+
+// GET /start and /start/{code} on the partner's host
+v, err := marketing.Visit(ctx, org, code) // partners.ErrNotFound: 404
+if !visits.IsBot(r.UserAgent()) && r.FormValue("look") == "" {
+	err = marketing.Opened(ctx, v)
+}
+// what the visitor wrote
+lead, isNew, err := marketing.Wrote(ctx, v, leads.Lead{Name: name, Phone: phone}, message)
+```
+
+- golaravel's `pkg/landing` draws the page and checks its form.
+- The page is off until the partner switches it on or makes its first campaign, and gone while the partner is suspended.
+- A lead knows its campaign. A customer counts when the lead is won. An agent's campaign also has a referral code of its own (`Visit.Start`), so a customer who signs up without leaving details counts too, once.
+- A subject with `Resellers` is for companies that may become resellers: who writes there goes to the distributor's *Future resellers*.
+
+### Messages to many leads
+
+`AgentOptions.LeadMessages` lets a partner write one message to many leads. The texts to start from are the messages of the sales kit.
+
+```go
+opts.LeadMessages = &partnerpanels.LeadMessageOptions{HandURL: signedAddress}
+// every few minutes
+err = partnerpanels.SendLeadMessages(ctx, m, l, *opts.LeadMessages, func(ctx context.Context, p *partners.Partner, msg *leads.Mailing, to *leads.Lead) error {
+	return mail(to.Email, msg.Subject, msg.TextFor(to), replyTo(p), sayNoAddress(p, to))
+})
+```
+
+- Emails wait ten minutes, so a mistake can be stopped, and at most `PerDay` go out in a day for one partner.
+- Give every email a way to say no, and call `leads.Leads.StopMail` when it is used. That lead gets no more of them.
+- WhatsApp is never sent by the app: `HandURL` marks the message as sent and goes on to WhatsApp, where the partner sends it.
+- A limited employee writes only to the leads they are in charge of.
+- Distributors write to future resellers. A shop is written to by the reseller who gets it.
 
 #### Training
 

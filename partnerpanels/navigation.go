@@ -1,7 +1,9 @@
 package partnerpanels
 
 import (
+	"github.com/golaravel/gofilament/pkg/brandstudio"
 	"github.com/golaravel/gofilament/pkg/filament"
+	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
 	"github.com/golaravel/gofilament/pkg/support"
 )
@@ -25,6 +27,7 @@ func AgentMenu() []*filament.NavigationGroupDef {
 		filament.NavGroup("Customers", LeadsSlug, SalesKitSlug, DemosSlug, "referral-codes", "your-prices", "referred-customers", CustomerOnboardingSlug).Icon("users"),
 		filament.NavGroup("Earnings", "partner-commissions", "partner-payouts", "partner-statement",
 			"partner-payout-account").Icon("banknotes"),
+		marketingMenu(),
 		teamMenu(),
 		filament.NavGroup("My program", "partner-program", "partner-agreements", TrainingSlug, "panel-themes").Icon("identification"),
 		studioMenu(),
@@ -38,6 +41,7 @@ func ResellerMenu() []*filament.NavigationGroupDef {
 		filament.NavGroup("Prices & invoices", "your-prices", "customer-prices", "customer-invoices", "my-prices").Icon("tag"),
 		filament.NavGroup("Earnings & bills", "partner-commissions", "partner-payouts", "partner-statement",
 			"partner-money", "partner-statements", "partner-payment", "partner-payout-account").Icon("banknotes"),
+		marketingMenu(),
 		teamMenu(),
 		filament.NavGroup("My program", "partner-program", "partner-agreements", TrainingSlug, "partner-brand",
 			"panel-themes", "customer-themes", "seasonal-looks").Icon("identification"),
@@ -51,6 +55,7 @@ func DistributorMenu() []*filament.NavigationGroupDef {
 		filament.NavGroup("Resellers", ResellerLeadsSlug, LeadsSlug, SalesKitSlug, DemosSlug, "my-resellers", ResellerOnboardingSlug, ResellerResultsSlug, ResellerNewsSlug, "reseller-brands", "partner-price-lists", "reseller-statements").Icon("office-building"),
 		filament.NavGroup("Earnings & bills", "partner-commissions", "partner-payouts", "partner-statements",
 			"partner-payment", "partner-payout-account").Icon("banknotes"),
+		marketingMenu(),
 		teamMenu(),
 		filament.NavGroup("My program", "partner-program", "partner-agreements", TrainingSlug, "partner-brand",
 			"panel-themes", "customer-themes", "seasonal-looks").Icon("identification"),
@@ -65,6 +70,10 @@ func teamMenu() *filament.NavigationGroupDef {
 }
 
 // studioMenu holds the screens of AgentOptions.Studio.
+func marketingMenu() *filament.NavigationGroupDef {
+	return filament.NavGroup("Marketing", CampaignsSlug, MyPageSlug, leads.MessagesSlug, brandstudio.SlugMarketing).Icon("megaphone")
+}
+
 func studioMenu() *filament.NavigationGroupDef {
-	return filament.NavGroup("Brand studio", "marketing", "business-papers", "seals", "business-details").Icon("sparkles")
+	return filament.NavGroup("Brand studio", "business-papers", "seals", "business-details").Icon("sparkles")
 }
