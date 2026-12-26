@@ -18,6 +18,7 @@ import (
 type ThemeOptions struct {
 	Themes *panelthemes.Themes
 	// CanManage decides who may change a theme (nil: everyone in the panel).
+	// For an employee the owner limited in My team, the owner's choice counts.
 	CanManage func(ctx *filament.Context) bool
 	// Write makes a theme with AI (nil: no AI button), CanWrite who sees it.
 	Write    func(ctx *filament.Context, account string, b paneltheme.Brief) (paneltheme.Idea, error)
@@ -59,7 +60,14 @@ func addThemes(p *filament.Panel, m *partners.Manager, o AgentOptions, kind part
 		}
 		return pt
 	}
-	cfg := panelthemes.Config{Themes: t.Themes, CanManage: t.CanManage, Write: t.Write, CanWrite: t.CanWrite, Inherited: t.Inherited,
+	// an owner's choice about an employee counts instead of the app's rule
+	canManage := func(ctx *filament.Context) bool {
+		if o.Team.Limited(ctx) {
+			return o.Team.Level(ctx, AreaProgram).Changes()
+		}
+		return t.CanManage == nil || t.CanManage(ctx)
+	}
+	cfg := panelthemes.Config{Themes: t.Themes, CanManage: canManage, Write: t.Write, CanWrite: t.CanWrite, Inherited: t.Inherited,
 		Changed: t.Changed, Group: cmp.Or(o.NavigationGroup, "My program"),
 		Account: func(ctx *filament.Context) string {
 			if pt := mine(ctx); pt != nil {
@@ -107,7 +115,7 @@ func addThemes(p *filament.Panel, m *partners.Manager, o AgentOptions, kind part
 		above = m.AccountsAbove
 	}
 	if r.Seasons, err = panelthemes.SeasonScreen(panelthemes.SeasonConfig{Seasons: t.Seasons, Owner: cfg.Account, Accounts: accounts,
-		Above: above, Now: t.Now, CanManage: t.CanManage, Group: cfg.Group}); err != nil {
+		Above: above, Now: t.Now, CanManage: canManage, Group: cfg.Group}); err != nil {
 		panic(err) // everything required is set above
 	}
 	p.Resource(r.Seasons)
