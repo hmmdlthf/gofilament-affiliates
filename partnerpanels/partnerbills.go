@@ -14,6 +14,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/saleskit"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/golaravel/gofilament/pkg/widgets"
 	"github.com/hmmdlthf/golaravel/pkg/invoice"
@@ -530,6 +531,8 @@ type DistributorResources struct {
 	Salaries *payroll.Screens
 	// Leads is there with AgentOptions.Leads.
 	Leads *LeadScreens
+	// SalesKit is there with AgentOptions.SalesKit.
+	SalesKit *saleskit.Screens
 	// Onboarding is where each reseller is, and Waiting the dashboard's
 	// list of the ones that need the distributor now.
 	Onboarding *filament.BaseResource[*OnboardingRow]
@@ -591,6 +594,7 @@ func Distributor(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) D
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Waiting)
 	r.Leads = addLeads(p, m, o, partners.Distributor)
+	r.SalesKit = addSalesKit(p, m, o)
 	p.Widgets(r.Progress)
 	partnerMenu(p, o, DistributorMenu()...)
 	partnerWorkflow(p, o, DistributorMap())

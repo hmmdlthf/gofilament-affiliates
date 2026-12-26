@@ -75,19 +75,10 @@ type SellingOptions struct {
 // suspended or terminated has none, so its designs say so.
 func SellingItems(m *partners.Manager, o SellingOptions) brandstudio.Items {
 	seller := func(ctx context.Context, account string) (Seller, error) {
-		p, err := m.PartnerByTenant(ctx, account)
-		if errors.Is(err, partners.ErrNotFound) || err == nil && !p.Status.Live() {
-			return Seller{}, brandstudio.ErrNoItem
+		s, err := o.Seller(ctx, m, account)
+		if errors.Is(err, partners.ErrNotFound) {
+			err = brandstudio.ErrNoItem
 		}
-		if err != nil {
-			return Seller{}, err
-		}
-		s := Seller{Partner: p}
-		_, s.Brand = m.BrandForPartnerTenant(ctx, account)
-		if s.Offers, err = m.PlanOffers(ctx, p); err != nil {
-			return Seller{}, err
-		}
-		s.Link, err = o.link(ctx, m, p)
 		return s, err
 	}
 	find := func(ctx context.Context, account, id string) (Subject, Seller, error) {
@@ -141,6 +132,30 @@ func SellingItems(m *partners.Manager, o SellingOptions) brandstudio.Items {
 			return v.Name
 		},
 	}
+}
+
+// Seller is the partner whose org account is, as it sells today.
+// partners.ErrNotFound when it is no partner, or no longer one: what it
+// sells with should say so, or be gone.
+func (o SellingOptions) Seller(ctx context.Context, m *partners.Manager, account string) (Seller, error) {
+	p, err := m.PartnerByTenant(ctx, account)
+	if err != nil {
+		return Seller{}, err
+	}
+	return o.sellerOf(ctx, m, p)
+}
+
+func (o SellingOptions) sellerOf(ctx context.Context, m *partners.Manager, p *partners.Partner) (s Seller, err error) {
+	if !p.Status.Live() {
+		return s, partners.ErrNotFound
+	}
+	s.Partner = p
+	_, s.Brand = m.BrandForPartnerTenant(ctx, p.TenantID)
+	if s.Offers, err = m.PlanOffers(ctx, p); err != nil {
+		return Seller{}, err
+	}
+	s.Link, err = o.link(ctx, m, p)
+	return s, err
 }
 
 // link is where a partner's leaflet leads. A reseller's never goes to the

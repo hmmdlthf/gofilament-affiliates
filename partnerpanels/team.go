@@ -37,6 +37,7 @@ const (
 	AreaSeals     = "seals"     // with AgentOptions.Studio
 	AreaSalaries  = "salaries"  // with AgentOptions.Salaries
 	AreaLeads     = "leads"     // with AgentOptions.Leads
+	AreaSalesKit  = "sales-kit" // with AgentOptions.SalesKit
 	AreaMarketing = "marketing" // with AgentOptions.Studio.Items
 )
 
@@ -137,6 +138,11 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 	if o.Leads != nil {
 		all = slices.Insert(all, 0, TeamArea{Key: AreaLeads, Label: "Leads", Help: "Who may become a customer. They see the leads they are in charge of, not the others.",
 			Slugs: []string{ResellerLeadsSlug, LeadsSlug}})
+	}
+	if o.SalesKit != nil {
+		i := slices.IndexFunc(all, func(a TeamArea) bool { return a.Key == AreaCustomers })
+		all = slices.Insert(all, i, TeamArea{Key: AreaSalesKit, Label: "Sales kit", Help: "Messages, presentations and prices to sell with. Who may change it writes your own messages.",
+			Slugs: []string{SalesKitSlug}})
 	}
 	if o.Salaries != nil {
 		all = append(all, TeamArea{Key: AreaSalaries, Label: "Salaries", Help: "What everyone in your team earns, and paying them.",
@@ -303,6 +309,7 @@ var teamToolAreas = map[string]string{
 	"referrals_list": AreaCustomers, "onboarding_list": AreaCustomers, "resellers_list": AreaCustomers, "resellers_get": AreaCustomers, "resellers_invite": AreaCustomers,
 	"resellers_invitations_list": AreaCustomers, "resellers_invitations_withdraw": AreaCustomers,
 	"leads_list": AreaLeads, "leads_add": AreaLeads, "leads_note": AreaLeads,
+	"sales_kit_list": AreaSalesKit, "sales_kit_save": AreaSalesKit,
 	"commissions_list": AreaEarnings, "commissions_summary": AreaEarnings, "payouts_list": AreaEarnings, "statements_list": AreaEarnings,
 }
 
