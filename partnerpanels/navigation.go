@@ -3,6 +3,7 @@ package partnerpanels
 import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/support"
 )
 
 // partnerMenu arranges a partner panel's side menu, unless the app has its
@@ -25,7 +26,7 @@ func AgentMenu() []*filament.NavigationGroupDef {
 		filament.NavGroup("Earnings", "partner-commissions", "partner-payouts", "partner-statement",
 			"partner-payout-account").Icon("banknotes"),
 		teamMenu(),
-		filament.NavGroup("My program", "partner-program", "partner-agreements", "panel-themes").Icon("identification"),
+		filament.NavGroup("My program", "partner-program", "partner-agreements", TrainingSlug, "panel-themes").Icon("identification"),
 		studioMenu(),
 	}
 }
@@ -33,12 +34,12 @@ func AgentMenu() []*filament.NavigationGroupDef {
 // ResellerMenu is the side menu of the reseller panel: every screen by its slug.
 func ResellerMenu() []*filament.NavigationGroupDef {
 	return []*filament.NavigationGroupDef{
-		filament.NavGroup("Customers", LeadsSlug, SalesKitSlug, DemosSlug, DistributorNewsSlug, "partner-customers", CustomerOnboardingSlug, "customer-invitations", "partner-transfers", "partner-access").Icon("users"),
+		filament.NavGroup("Customers", LeadsSlug, SalesKitSlug, DemosSlug, DistributorNewsSlug, "partner-customers", support.InboxSlug, CustomerOnboardingSlug, "customer-invitations", "partner-transfers", "partner-access").Icon("users"),
 		filament.NavGroup("Prices & invoices", "your-prices", "customer-prices", "customer-invoices", "my-prices").Icon("tag"),
 		filament.NavGroup("Earnings & bills", "partner-commissions", "partner-payouts", "partner-statement",
 			"partner-money", "partner-statements", "partner-payment", "partner-payout-account").Icon("banknotes"),
 		teamMenu(),
-		filament.NavGroup("My program", "partner-program", "partner-agreements", "partner-brand",
+		filament.NavGroup("My program", "partner-program", "partner-agreements", TrainingSlug, "partner-brand",
 			"panel-themes", "customer-themes", "seasonal-looks").Icon("identification"),
 		studioMenu(),
 	}
@@ -51,7 +52,7 @@ func DistributorMenu() []*filament.NavigationGroupDef {
 		filament.NavGroup("Earnings & bills", "partner-commissions", "partner-payouts", "partner-statements",
 			"partner-payment", "partner-payout-account").Icon("banknotes"),
 		teamMenu(),
-		filament.NavGroup("My program", "partner-program", "partner-agreements", "partner-brand",
+		filament.NavGroup("My program", "partner-program", "partner-agreements", TrainingSlug, "partner-brand",
 			"panel-themes", "customer-themes", "seasonal-looks").Icon("identification"),
 		studioMenu(),
 	}

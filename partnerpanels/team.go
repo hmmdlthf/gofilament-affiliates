@@ -13,6 +13,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/support"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/hmmdlthf/golaravel/pkg/mcp"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
@@ -38,6 +39,7 @@ const (
 	AreaSalaries  = "salaries"  // with AgentOptions.Salaries
 	AreaLeads     = "leads"     // with AgentOptions.Leads
 	AreaSalesKit  = "sales-kit" // with AgentOptions.SalesKit
+	AreaQuestions = "questions" // with AgentOptions.Questions
 	AreaMarketing = "marketing" // with AgentOptions.Studio.Items
 )
 
@@ -147,6 +149,11 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 		i := slices.IndexFunc(all, func(a TeamArea) bool { return a.Key == AreaCustomers })
 		all = slices.Insert(all, i, TeamArea{Key: AreaSalesKit, Label: "Sales kit", Help: "Messages, presentations and prices to sell with. Who may change it writes your own messages and makes demo shops.",
 			Slugs: []string{SalesKitSlug, DemosSlug}})
+	}
+	if o.Questions != nil {
+		i := slices.IndexFunc(all, func(a TeamArea) bool { return a.Key == AreaCustomers })
+		all = slices.Insert(all, i+1, TeamArea{Key: AreaQuestions, Label: "Customer questions", Help: "Read what customers ask in the help chat, and answer them.",
+			Kinds: []partners.Kind{partners.Reseller}, Slugs: []string{support.InboxSlug}})
 	}
 	if o.Salaries != nil {
 		all = append(all, TeamArea{Key: AreaSalaries, Label: "Salaries", Help: "What everyone in your team earns, and paying them.",
@@ -266,8 +273,8 @@ func (t *Team) screenLevel(areas []TeamArea) func(ctx *filament.Context, slug st
 		if !t.Limited(ctx) && (!private[slug] || t.access(ctx).owner) {
 			return filament.ScreenFull
 		}
-		if slug == payroll.SlugMine && !t.access(ctx).failed {
-			return filament.ScreenFull // their own payslips, whatever else they may use
+		if (slug == payroll.SlugMine || slug == TrainingSlug) && !t.access(ctx).failed {
+			return filament.ScreenFull // their own payslips and lessons, whatever else they may use
 		}
 		area, ok := bySlug[slug]
 		if !ok {
@@ -301,7 +308,7 @@ func addTeam(p *filament.Panel, o AgentOptions, group string, kind partners.Kind
 		return nil
 	}
 	areas := o.Team.areas(kind, o)
-	res := o.Team.screen(areas, group)
+	res := o.Team.screen(areas, group, o)
 	p.Resource(res)
 	p.ScreenAccess(o.Team.screenLevel(areas))
 	return res
@@ -366,9 +373,11 @@ type TeamRow struct {
 	Phone  string `json:"phone"`
 	Access string `json:"access"`
 	State  string `json:"state"`
-	owner  bool
-	active bool
-	levels map[string]partners.AreaLevel
+	// Training is how far they are with AgentOptions.Training.
+	Training string `json:"training,omitempty"`
+	owner    bool
+	active   bool
+	levels   map[string]partners.AreaLevel
 }
 
 // MarshalJSON adds the level of each area, which the form fills in.
@@ -495,9 +504,25 @@ func (t *Team) names(ctx context.Context) []string {
 	return out
 }
 
-func (t *Team) screen(areas []TeamArea, group string) *filament.BaseResource[*TeamRow] {
-	find := func(ctx *filament.Context, id string) (*partners.Partner, *TeamRow, error) {
+func (t *Team) screen(areas []TeamArea, group string, o AgentOptions) *filament.BaseResource[*TeamRow] {
+	all := func(ctx *filament.Context) (*partners.Partner, []*TeamRow, error) {
 		p, rows, err := t.rows(ctx, areas)
+		if err != nil {
+			return nil, nil, err
+		}
+		trained, err := o.trained(ctx.GoContext(), p)
+		if err != nil {
+			return nil, nil, err
+		}
+		if trained != nil {
+			for _, r := range rows {
+				r.Training = trained(r.ID)
+			}
+		}
+		return p, rows, nil
+	}
+	find := func(ctx *filament.Context, id string) (*partners.Partner, *TeamRow, error) {
+		p, rows, err := all(ctx)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -556,13 +581,17 @@ func (t *Team) screen(areas []TeamArea, group string) *filament.BaseResource[*Te
 		}
 	}
 	res.Table(func(tb *tables.Table[*TeamRow]) *tables.Table[*TeamRow] {
-		return tb.Columns(
+		columns := []tables.ColumnRenderer[*TeamRow]{
 			tables.TextColumn[*TeamRow]("name").Label("Name").Weight("bold"),
 			tables.TextColumn[*TeamRow]("title").Label("Job"),
 			tables.TextColumn[*TeamRow]("email").Label("Email"),
 			tables.TextColumn[*TeamRow]("access").Label("May use"),
 			tables.BadgeColumn[*TeamRow]("state").Label("Status").Colors(map[string]string{teamActive: "success", teamStopped: "gray"}),
-		).Actions(
+		}
+		if o.Training != nil {
+			columns = append(columns, tables.TextColumn[*TeamRow]("training").Label("Training"))
+		}
+		return tb.Columns(columns...).Actions(
 			tables.ViewAction[*TeamRow](),
 			tables.EditAction[*TeamRow]().Label("Change").Visible(func(r *TeamRow) bool { return !r.owner }),
 			tables.Action[*TeamRow]("send_link").Label("Email a password link").Icon("heroicon-envelope").
@@ -628,17 +657,21 @@ func (t *Team) screen(areas []TeamArea, group string) *filament.BaseResource[*Te
 	res.Infolist(func(i *infolists.Infolist) *infolists.Infolist {
 		state := infolists.BadgeEntry("state").Colors(map[string]string{teamActive: "success", teamStopped: "gray"})
 		state.Label("Status")
-		return i.Schema(infolists.Section("Team member").Columns(3).Schema(
+		entries := []infolists.Entry{
 			infolists.TextEntry("name").Label("Name").Weight("bold"),
 			infolists.TextEntry("title").Label("Job"),
 			state,
 			infolists.TextEntry("email").Label("Email").Copyable(),
 			infolists.TextEntry("phone").Label("Phone").Copyable(),
 			infolists.TextEntry("access").Label("May use"),
-		))
+		}
+		if o.Training != nil {
+			entries = append(entries, infolists.TextEntry("training").Label("Training"))
+		}
+		return i.Schema(infolists.Section("Team member").Columns(3).Schema(entries...))
 	})
 	res.OnList(func(ctx *filament.Context, search, _, _ string, page, perPage int, _ map[string]string) ([]*TeamRow, int, error) {
-		_, rows, err := t.rows(ctx, areas)
+		_, rows, err := all(ctx)
 		if err != nil {
 			return nil, 0, err
 		}

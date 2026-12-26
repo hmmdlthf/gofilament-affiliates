@@ -3,6 +3,7 @@ package partnerpanels
 import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/support"
 )
 
 // WorkflowMapID is the id of the partner panels' workflow map
@@ -40,6 +41,8 @@ func addProgram(m *filament.WorkflowMap, block *filament.WorkflowMapBlock, brand
 	m.Task(filament.MapScreen(TeamSlug, "program").Label("My team").Icon("user-group").Cell(0, 1).LeadsTo(payroll.SlugPayslips))
 	// there with AgentOptions.Salaries
 	m.Task(filament.MapScreen(payroll.SlugPayslips, "program").Label("Pay salaries").Icon("banknotes").Cell(0, 2))
+	// there with AgentOptions.Training
+	m.Task(filament.MapScreen(TrainingSlug, "program").Label("Training").Icon("academic-cap").Cell(1, 2))
 	if brand {
 		agreements.LeadsTo("partner-brand")
 		m.Task(filament.MapScreen("partner-brand", "program").Label("My brand").Icon("color-swatch").Cell(1, 1))
@@ -95,6 +98,8 @@ func ResellerMap() *filament.WorkflowMap {
 		Task(filament.MapScreen("partner-transfers", "customers").Label("Take over a customer").Cell(2, 0).
 			LeadsTo("partner-customers")).
 		Task(filament.MapScreen("partner-access", "customers").Label("Customer access").Cell(3, 0)).
+		// there with AgentOptions.Questions
+		Task(filament.MapScreen(support.InboxSlug, "customers").Label("Customer questions").Icon("chat-bubble-left-right").Cell(1, 2)).
 		// the reseller sells at its own prices, the platform bills
 		Task(filament.MapScreen("your-prices", "prices").Label("My selling prices").Cell(1, 0).LeadsTo("customer-prices")).
 		Task(filament.MapScreen("customer-prices", "prices").Label("Customer prices").Cell(0, 0)).

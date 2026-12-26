@@ -19,6 +19,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/payroll"
 	"github.com/golaravel/gofilament/pkg/saleskit"
 	"github.com/golaravel/gofilament/pkg/tables"
+	"github.com/golaravel/gofilament/pkg/training"
 	"github.com/golaravel/gofilament/pkg/widgets"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
 )
@@ -71,6 +72,13 @@ type AgentOptions struct {
 	// SalesKit adds messages, presentations and price sheets to sell with,
 	// with the partner's own link and prices in them. nil: no such screen.
 	SalesKit *SalesKitOptions
+	// Questions lets resellers answer their customers' help chat first
+	// (NewQuestions). nil: the platform answers everyone.
+	Questions *Questions
+	// Training adds short lessons about the product and how to sell it, for
+	// everyone in the partner's team. The first who finishes them completes
+	// the partner's training step. nil: no such screen.
+	Training *TrainingOptions
 	// AI is what AI apps need to read and change the brand screens
 	// ("partner-brand", "reseller-brands") through the panel's connector:
 	// what the provider (ResellerTools, DistributorTools) gets.
@@ -116,6 +124,8 @@ type AgentResources struct {
 	SalesKit *saleskit.Screens
 	// Demos is there with SalesKitOptions.Demos.
 	Demos *filament.BaseResource[*DemoRow]
+	// Training is there with AgentOptions.Training.
+	Training *training.Screens
 }
 
 // Agent adds an agent's screens to the partner org's panel (a tenant panel
@@ -149,6 +159,7 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 	r.Salaries = addSalaries(p, m, o)
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Waiting)
+	r.Training = addTraining(p, m, o, partners.Agent)
 	r.Leads = addLeads(p, m, o, partners.Agent)
 	r.SalesKit = addSalesKit(p, m, o)
 	r.Demos = addDemos(p, o)
