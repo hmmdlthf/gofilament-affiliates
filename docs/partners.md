@@ -439,6 +439,18 @@ Agents and platform-billed resellers are paid in one of two ways.
 
 ---
 
+### An earnings calculator
+
+`Manager.Earnings(ctx, kind)` has the numbers a public page needs to show what a new partner earns, one entry per tier
+with the lowest first. Each plan's monthly price comes with:
+
+- `Monthly` and `Setup`: the share of an agent, or of a reseller whose customers the platform bills;
+- `Cost`: what a reseller that bills its customers itself, or a distributor, pays the platform;
+- `Wholesale`: what the platform keeps when it bills at a reseller's own price, for prices on `Settings.WholesaleListID`.
+
+They come from the program, tiers and price lists as they are now, so cache the result for a few minutes. Publishing them
+shows everyone your margins.
+
 ## 7. Resellers (`platform_bills`)
 
 The platform bills the customer at list price. The reseller manages the customer and earns its tier's discount as margin. Microsoft CSP and similar programs work the same way.
