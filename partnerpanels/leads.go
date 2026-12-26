@@ -14,6 +14,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/leads"
+	"github.com/golaravel/gofilament/pkg/saleskit"
 	talks "github.com/hmmdlthf/golaravel/pkg/leads"
 	"github.com/hmmdlthf/golaravel/pkg/mcp"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
@@ -48,6 +49,81 @@ func (s *LeadScreens) all() []*leads.Screens {
 		return []*leads.Screens{s.Resellers, s.Leads}
 	}
 	return []*leads.Screens{s.Leads}
+}
+
+// LeadMessageOptions are what messages to many leads need.
+type LeadMessageOptions struct {
+	// Ready are messages to start from. nil: the ones of the sales kit.
+	Ready func(ctx context.Context, p *partners.Partner) ([]leads.Text, error)
+	// HandURL is leads.MessagesConfig.HandURL.
+	HandURL func(ctx context.Context, org, message, lead string) string
+	// PerDay is how many emails one partner sends in a day (default 100).
+	PerDay int
+}
+
+func (o *LeadMessageOptions) perDay() int { return cmp.Or(o.PerDay, 100) }
+
+// leadMessages configures the screen of messages to many leads.
+func leadMessages(m *partners.Manager, o AgentOptions) *leads.MessagesConfig {
+	lm := o.LeadMessages
+	if lm == nil {
+		return nil
+	}
+	c := &leads.MessagesConfig{HandURL: lm.HandURL, Help: "Write only to people you have spoken with, or who wrote to you. At most " + strconv.Itoa(lm.perDay()) + " emails go out in a day, the rest the day after."}
+	switch kit := salesKitScreen(m, o); {
+	case lm.Ready != nil:
+		c.Ready = func(ctx *filament.Context) ([]leads.Text, error) {
+			p, err := o.PartnerOf(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return lm.Ready(ctx.GoContext(), p)
+		}
+	case kit != nil:
+		c.Ready = func(ctx *filament.Context) ([]leads.Text, error) {
+			list, err := kit.List(ctx)
+			var out []leads.Text
+			for _, r := range list {
+				if r.Kind == saleskit.KindMessage {
+					out = append(out, leads.Text{Title: r.Title, Text: r.Share})
+				}
+			}
+			return out, err
+		}
+	}
+	return c
+}
+
+// SendLeadMessages sends the partners' emails to their leads that are due
+// (AgentOptions.LeadMessages). Call it every few minutes. send gets the
+// message and the lead it goes to; give each email a way to say no, which
+// calls talks.Leads.StopMail.
+func SendLeadMessages(ctx context.Context, m *partners.Manager, l *talks.Leads, o LeadMessageOptions, send func(ctx context.Context, p *partners.Partner, msg *talks.Mailing, to *talks.Lead) error) error {
+	var failed error
+	err := eachPartner(ctx, m, func(p *partners.Partner) {
+		_, err := l.Deliver(ctx, p.TenantID, o.perDay(), func(ctx context.Context, msg *talks.Mailing, to *talks.Lead) error { return send(ctx, p, msg, to) })
+		failed = errors.Join(failed, err)
+	})
+	return errors.Join(err, failed)
+}
+
+// eachPartner runs fn for the partners who work now, the oldest first.
+func eachPartner(ctx context.Context, m *partners.Manager, fn func(p *partners.Partner)) error {
+	const size = 200
+	for page := 1; ; page++ {
+		list, _, err := m.Partners(ctx, partners.PartnerQuery{Statuses: []partners.Status{partners.Onboarding, partners.Active}, Page: page, PerPage: size, Oldest: true})
+		if err != nil {
+			return err
+		}
+		for _, p := range list {
+			if p.TenantID != "" {
+				fn(p)
+			}
+		}
+		if len(list) < size {
+			return nil
+		}
+	}
 }
 
 // leadScreens configures a partner's leads (nil without AgentOptions.Leads).
@@ -113,6 +189,7 @@ func leadScreens(m *partners.Manager, o AgentOptions, kind partners.Kind) *LeadS
 		r := cfg
 		r.Slug, r.Kind, r.Name, r.Plural, r.Icon = ResellerLeadsSlug, LeadKindReseller, "Future reseller", "Future resellers", "heroicon-building-office"
 		r.Receivers, r.OnPass = nil, nil
+		r.Messages = leadMessages(m, o) // shops are written to by the reseller who gets them
 		cfg.Name, cfg.Plural = "Shop lead", "Shop leads"
 		cfg.Currency = nil // the reseller who gets the lead sells
 		cfg.Receivers = func(ctx *filament.Context) ([]leads.User, error) {
@@ -131,6 +208,7 @@ func leadScreens(m *partners.Manager, o AgentOptions, kind partners.Kind) *LeadS
 		}
 		return &LeadScreens{Leads: made(cfg), Resellers: made(r)}
 	}
+	cfg.Messages = leadMessages(m, o)
 	return &LeadScreens{Leads: made(cfg)}
 }
 
@@ -253,29 +331,15 @@ func RemindLeads(ctx context.Context, m *partners.Manager, l *talks.Leads, send 
 	if err != nil || set.Reminders.Off {
 		return err
 	}
-	const size = 200
 	var failed error
-	for page := 1; ; page++ {
-		list, _, err := m.Partners(ctx, partners.PartnerQuery{Statuses: []partners.Status{partners.Onboarding, partners.Active}, Page: page, PerPage: size, Oldest: true})
-		if err != nil {
-			return err
+	err = eachPartner(ctx, m, func(p *partners.Partner) {
+		due, err := l.Remind(ctx, p.TenantID)
+		failed = errors.Join(failed, err) // one partner's trouble must not stop the others'
+		if len(due) > 0 {
+			send(p, due)
 		}
-		for _, p := range list {
-			if p.TenantID == "" {
-				continue
-			}
-			due, err := l.Remind(ctx, p.TenantID)
-			if err != nil { // one partner's trouble must not stop the others'
-				failed = errors.Join(failed, err)
-			}
-			if len(due) > 0 {
-				send(p, due)
-			}
-		}
-		if len(list) < size {
-			return failed
-		}
-	}
+	})
+	return errors.Join(err, failed)
 }
 
 // leadTools are the partner's leads for AI apps.
@@ -353,7 +417,7 @@ func leadTools(m *partners.Manager, o AgentOptions, to ToolOptions, group string
 		}
 		return mcp.Result{}, err
 	}
-	return []mcp.Tool{
+	tools := []mcp.Tool{
 		{
 			Name: "leads_list", Title: "List your leads", Group: group, Ability: to.ability(LeadsSlug + ".viewAny"), Allow: allow, Annotations: readOnlyTool,
 			Description: "Businesses that may become customers: who they are, the stage of the talks, the next follow-up and the last notes; " +
@@ -465,4 +529,54 @@ func leadTools(m *partners.Manager, o AgentOptions, to ToolOptions, group string
 			},
 		},
 	}
+	if o.LeadMessages == nil {
+		return tools
+	}
+	list := s.Leads
+	if s.Resellers != nil {
+		list = s.Resellers // the only ones a distributor writes to
+	}
+	return append(tools, mcp.Tool{
+		Name: "leads_message", Title: "Write one message to many leads", Group: group, Ability: to.change(LeadsSlug + ".update"), Allow: allow, Annotations: changeTool,
+		Description: "Writes one message to many leads. It emails those with an email address, 10 minutes later, so that the user can still stop it on the screen Messages to leads. " +
+			"For those with only a phone number it prepares WhatsApp messages that the user sends one by one there. " +
+			"Show the user the text and who gets it before you call this.",
+		Input: mcp.Object(map[string]mcp.Schema{
+			"subject":  mcp.String("Subject of the email"),
+			"text":     mcp.String("The message. {customer} becomes the name of who gets it"),
+			"stages":   mcp.String("Who gets it: stages, with commas between them, of " + strings.Join(stageKeys, ", ")),
+			"business": mcp.String("Only this kind of business, as leads_list gives it"),
+		}, "subject", "text", "stages"),
+		Summary: func(a mcp.Args) string {
+			return "Send \"" + a.String("subject") + "\" to the leads in: " + a.String("stages")
+		},
+		Handle: func(ctx context.Context, _ *mcp.Caller, a mcp.Args) (mcp.Result, error) {
+			if p, err := partnerFor(ctx, o); err != nil || p.Kind != kind {
+				return mcp.Error(errNoPartner.Error()), nil
+			}
+			var stages []string
+			for st := range strings.SplitSeq(a.String("stages"), ",") {
+				if st = strings.TrimSpace(st); st == "" {
+					continue
+				}
+				if stageNames[st] == "" {
+					return mcp.Error("stages are some of " + strings.Join(stageKeys, ", ")), nil
+				}
+				stages = append(stages, st)
+			}
+			msg, err := list.Message(toolCtx(ctx), a.String("subject"), a.String("text"), stages, a.String("business"))
+			if err != nil {
+				return refused(err)
+			}
+			mail, hand := 0, 0
+			for _, x := range msg.To {
+				if x.State == talks.ToHand {
+					hand++
+				} else {
+					mail++
+				}
+			}
+			return mcp.JSON(map[string]any{"id": msg.ID, "emails": mail, "whatsapp_to_send_by_hand": hand}), nil
+		},
+	})
 }

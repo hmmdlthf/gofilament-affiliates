@@ -5,6 +5,15 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Marketing** for agents, resellers and distributors (`AgentOptions.Marketing`, `NewMarketing`, gofilament's
+  `pkg/campaigns`): a page of the partner's own where businesses leave their details, and a link to it for every post, ad
+  or leaflet, with what each one brings: visits, leads and customers. The app serves the page: `Marketing.Visit` says what
+  is on it, `Marketing.Wrote` makes the lead. In *My team* the area *Leaflets and banners* is now called *Marketing* and
+  covers these screens too, and the side menu and the workflow map have a *Marketing* group. AI apps get `campaigns_list`
+  and `campaigns_add`. See [docs/partners.md](docs/partners.md#campaigns-and-the-partners-page).
+- **One message to many leads** (`AgentOptions.LeadMessages`, `SendLeadMessages`): emails go out by themselves, a hundred a
+  day; for leads with only a phone number each WhatsApp message is ready to send. Distributors write to future resellers.
+  AI apps get `leads_message`. See [docs/partners.md](docs/partners.md#messages-to-many-leads).
 - **What a new partner earns** (`Manager.Earnings`): per tier and public plan, an agent's commission, a reseller's margin,
   and what a reseller or distributor pays, by the same rules as real invoices and statements. It is for an earnings
   calculator on a public page. `Manager.DefaultProgram` is the program agents join, with its defaults filled in. See

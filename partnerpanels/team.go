@@ -12,6 +12,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
+	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
 	"github.com/golaravel/gofilament/pkg/support"
 	"github.com/golaravel/gofilament/pkg/tables"
@@ -40,7 +41,7 @@ const (
 	AreaLeads     = "leads"     // with AgentOptions.Leads
 	AreaSalesKit  = "sales-kit" // with AgentOptions.SalesKit
 	AreaQuestions = "questions" // with AgentOptions.Questions
-	AreaMarketing = "marketing" // with AgentOptions.Studio.Items
+	AreaMarketing = "marketing" // with AgentOptions.Marketing or Studio.Items
 )
 
 // TeamUser is a user of the partner's workspace, as the app knows them.
@@ -139,7 +140,7 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 	}
 	if o.Leads != nil {
 		all = slices.Insert(all, 0, TeamArea{Key: AreaLeads, Label: "Leads", Help: "Who may become a customer. They see the leads they are in charge of, not the others.",
-			Slugs: []string{ResellerLeadsSlug, LeadsSlug}})
+			Slugs: []string{ResellerLeadsSlug, LeadsSlug, leads.MessagesSlug}})
 	}
 	if o.SalesKit != nil {
 		i := slices.IndexFunc(all, func(a TeamArea) bool { return a.Key == AreaCustomers })
@@ -158,9 +159,9 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 	all = append(all,
 		TeamArea{Key: AreaProgram, Label: "My program", Help: "Your details, agreements, brand, themes and seasonal looks.",
 			Slugs: []string{"partner-program", "partner-agreements", "partner-brand", "panel-themes", "customer-themes", "seasonal-looks"}})
-	if o.Studio != nil && o.Studio.Items.Find != nil {
-		all = append(all, TeamArea{Key: AreaMarketing, Label: "Leaflets and banners", Help: "What you sell with: leaflets, posters, posts and banners.",
-			Slugs: []string{brandstudio.SlugMarketing}})
+	if o.Marketing != nil || o.Studio != nil && o.Studio.Items.Find != nil {
+		all = append(all, TeamArea{Key: AreaMarketing, Label: "Marketing", Help: "Your page and campaigns, leaflets, posters, posts and banners.",
+			Slugs: []string{CampaignsSlug, MyPageSlug, brandstudio.SlugMarketing}})
 	}
 	if o.Studio != nil {
 		all = append(all,
@@ -320,7 +321,8 @@ var teamToolAreas = map[string]string{
 	"referrals_list": AreaCustomers, "onboarding_list": AreaCustomers, "resellers_list": AreaCustomers, "resellers_get": AreaCustomers, "resellers_invite": AreaCustomers,
 	"resellers_invitations_list": AreaCustomers, "resellers_invitations_withdraw": AreaCustomers,
 	"resellers_results": AreaCustomers, "resellers_set_target": AreaCustomers, "reseller_news_list": AreaCustomers, "reseller_news_send": AreaCustomers,
-	"leads_list": AreaLeads, "leads_add": AreaLeads, "leads_note": AreaLeads,
+	"leads_list": AreaLeads, "leads_add": AreaLeads, "leads_note": AreaLeads, "leads_message": AreaLeads,
+	"campaigns_list": AreaMarketing, "campaigns_add": AreaMarketing,
 	"sales_kit_list": AreaSalesKit, "sales_kit_save": AreaSalesKit,
 	"demo_shops_list": AreaSalesKit, "demo_shops_make": AreaSalesKit,
 	"commissions_list": AreaEarnings, "commissions_summary": AreaEarnings, "payouts_list": AreaEarnings, "statements_list": AreaEarnings,

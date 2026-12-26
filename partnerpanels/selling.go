@@ -54,6 +54,9 @@ type Subject struct {
 	Terms string
 	// Description tells an AI what to picture.
 	Description string
+	// Resellers says that it is for companies that may become resellers, not
+	// for customers.
+	Resellers bool
 	// Photo is read when a design is drawn.
 	Photo func(ctx context.Context) []byte
 }
