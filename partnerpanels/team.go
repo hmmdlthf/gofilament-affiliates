@@ -36,6 +36,7 @@ const (
 	AreaPapers    = "papers"   // with AgentOptions.Studio
 	AreaSeals     = "seals"    // with AgentOptions.Studio
 	AreaSalaries  = "salaries" // with AgentOptions.Salaries
+	AreaLeads     = "leads"    // with AgentOptions.Leads
 )
 
 // TeamUser is a user of the partner's workspace, as the app knows them.
@@ -131,6 +132,10 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 		{Key: AreaEarnings, Label: "Earnings", Help: "What you earn, payouts, bills and how you are paid.",
 			Slugs: []string{"partner-commissions", "partner-payouts", "partner-statement", "partner-statements", "partner-money",
 				"partner-payment", "partner-payout-account"}},
+	}
+	if o.Leads != nil {
+		all = slices.Insert(all, 0, TeamArea{Key: AreaLeads, Label: "Leads", Help: "Who may become a customer. They see the leads they are in charge of, not the others.",
+			Slugs: []string{ResellerLeadsSlug, LeadsSlug}})
 	}
 	if o.Salaries != nil {
 		all = append(all, TeamArea{Key: AreaSalaries, Label: "Salaries", Help: "What everyone in your team earns, and paying them.",
@@ -292,6 +297,7 @@ var teamToolAreas = map[string]string{
 	"customers_keep_plan": AreaCustomers, "customers_request_access": AreaCustomers, "customers_end_access": partners.AreaShops,
 	"referrals_list": AreaCustomers, "onboarding_list": AreaCustomers, "resellers_list": AreaCustomers, "resellers_get": AreaCustomers, "resellers_invite": AreaCustomers,
 	"resellers_invitations_list": AreaCustomers, "resellers_invitations_withdraw": AreaCustomers,
+	"leads_list": AreaLeads, "leads_add": AreaLeads, "leads_note": AreaLeads,
 	"commissions_list": AreaEarnings, "commissions_summary": AreaEarnings, "payouts_list": AreaEarnings, "statements_list": AreaEarnings,
 }
 

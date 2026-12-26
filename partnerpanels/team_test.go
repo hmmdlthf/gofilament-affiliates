@@ -16,6 +16,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/brandstudio"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
+	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/panelthemes"
 	"github.com/golaravel/gofilament/pkg/payroll"
 	"github.com/hmmdlthf/golaravel/pkg/auth"
@@ -24,6 +25,7 @@ import (
 	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
 	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 	"github.com/hmmdlthf/golaravel/pkg/invoice"
+	talks "github.com/hmmdlthf/golaravel/pkg/leads"
 	"github.com/hmmdlthf/golaravel/pkg/ledger"
 	"github.com/hmmdlthf/golaravel/pkg/mcp"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
@@ -57,6 +59,7 @@ type teamApp struct {
 	panel *filament.Panel
 	users []partnerpanels.TeamUser
 	sent  []string
+	leads *talks.Leads
 }
 
 func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
@@ -125,12 +128,16 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if a.leads, err = talks.New(talks.Options{Store: &talks.MemoryStore{}}); err != nil {
+		t.Fatal(err)
+	}
 	// the app's own rule for the studio lets nobody but the owner in
 	owner := func(c *filament.Context) bool { return c.User() != nil && c.User().GetAuthIdentifier() == "1" }
 	only := brandstudio.Access{CanView: owner, CanManage: owner}
 	a.opts = partnerpanels.AgentOptions{Team: a.team, PartnerOf: partnerOf, Studio: &brandstudio.Config{
 		Store: noDesigns{}, Key: []byte("k"), FilesURL: "/files", Seals: only, Papers: only, BusinessDetails: only,
 		SaveBusiness: func(*filament.Context, string, brandkit.Business) error { return nil }},
+		Leads:    &leads.Config{Leads: a.leads},
 		Salaries: &payroll.Config{Payroll: pr, Key: []byte("k"), FilesURL: "/payslips"},
 		Themes:   &partnerpanels.ThemeOptions{Themes: panelthemes.New(nil), Seasons: &panelthemes.Seasons{}}}
 	a.panel = filament.NewPanel("partner").Path("/p").TokenValidator(func(_ *filament.Context, token string) (auth.Authenticatable, error) {
@@ -186,7 +193,7 @@ func TestTeamScreen(t *testing.T) {
 	}
 
 	// a new employee, who gets a link to choose a password
-	sam := map[string]any{"name": "Sam", "email": "sam@partner.test", "title": "Sales", "area_customers": "change", "area_shops": "none", "area_papers": "see", "area_salaries": "none", "area_seals": "none",
+	sam := map[string]any{"name": "Sam", "email": "sam@partner.test", "title": "Sales", "area_customers": "change", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_salaries": "none", "area_seals": "none",
 		"area_prices": "none", "area_earnings": "see", "area_program": "none", "area_books": "none"}
 	if code, out := a.do("1", "POST", team, sam); code >= 300 {
 		t.Fatal(code, out)
@@ -214,7 +221,7 @@ func TestTeamScreen(t *testing.T) {
 	}
 
 	// refused input reaches the field, and nothing is saved
-	if code, out := a.do("1", "POST", team, map[string]any{"name": "Two", "email": "ed@partner.test", "area_customers": "none", "area_shops": "none", "area_papers": "see", "area_salaries": "none", "area_seals": "none",
+	if code, out := a.do("1", "POST", team, map[string]any{"name": "Two", "email": "ed@partner.test", "area_customers": "none", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_salaries": "none", "area_seals": "none",
 		"area_prices": "none", "area_earnings": "none", "area_program": "none", "area_books": "none"}); code != 422 || !strings.Contains(out, "already used") {
 		t.Fatal(code, out)
 	}
@@ -251,7 +258,7 @@ func TestTeamAreasCoverScreens(t *testing.T) {
 		if _, err := a.m.SaveMember(context.Background(), a.p.ID, "2", "1", func(x *partners.Member) error {
 			x.Limited = true
 			for _, k := range []string{partnerpanels.AreaCustomers, partnerpanels.AreaPrices, partnerpanels.AreaEarnings, partnerpanels.AreaProgram,
-				partnerpanels.AreaPapers, partnerpanels.AreaSeals, partnerpanels.AreaSalaries, partners.AreaShops, "books"} {
+				partnerpanels.AreaPapers, partnerpanels.AreaSeals, partnerpanels.AreaSalaries, partnerpanels.AreaLeads, partners.AreaShops, "books"} {
 				x.Areas[k] = partners.AreaChange
 			}
 			return nil
@@ -377,7 +384,7 @@ func TestTeamTools(t *testing.T) {
 		decide := func(l partners.AreaLevel) {
 			if _, err := a.m.SaveMember(context.Background(), a.p.ID, "2", "1", func(x *partners.Member) error {
 				x.Limited = true
-				for _, k := range []string{partnerpanels.AreaCustomers, partnerpanels.AreaEarnings, partners.AreaShops} {
+				for _, k := range []string{partnerpanels.AreaCustomers, partnerpanels.AreaEarnings, partnerpanels.AreaLeads, partners.AreaShops} {
 					x.Areas[k] = l
 				}
 				return nil

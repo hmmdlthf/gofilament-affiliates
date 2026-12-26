@@ -1,0 +1,468 @@
+package partnerpanels
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/golaravel/gofilament-affiliates/billing"
+	"github.com/golaravel/gofilament-affiliates/partners"
+	"github.com/golaravel/gofilament/pkg/filament"
+	"github.com/golaravel/gofilament/pkg/forms"
+	"github.com/golaravel/gofilament/pkg/leads"
+	talks "github.com/hmmdlthf/golaravel/pkg/leads"
+	"github.com/hmmdlthf/golaravel/pkg/mcp"
+	"github.com/hmmdlthf/golaravel/pkg/payment"
+)
+
+// Leads: who may become a customer of a partner, or a reseller of a
+// distributor. The owner of a lead is the partner's org (TenantID).
+
+const (
+	// LeadsSlug is the slug of a partner's leads: businesses that may
+	// become customers.
+	LeadsSlug = leads.Slug
+	// ResellerLeadsSlug is a distributor's other list: companies that may
+	// become its resellers.
+	ResellerLeadsSlug = "reseller-leads"
+	// LeadKindReseller is the kind (leads.Lead.Kind) of those.
+	LeadKindReseller = "reseller"
+)
+
+// LeadScreens are the leads of a partner panel (AgentOptions.Leads).
+type LeadScreens struct {
+	Leads *leads.Screens
+	// Resellers is there for distributors.
+	Resellers *leads.Screens
+}
+
+func (s *LeadScreens) all() []*leads.Screens {
+	switch {
+	case s == nil:
+		return nil
+	case s.Resellers != nil:
+		return []*leads.Screens{s.Resellers, s.Leads}
+	}
+	return []*leads.Screens{s.Leads}
+}
+
+// leadScreens configures a partner's leads (nil without AgentOptions.Leads).
+func leadScreens(m *partners.Manager, o AgentOptions, kind partners.Kind) *LeadScreens {
+	if o.Leads == nil {
+		return nil
+	}
+	cfg := *o.Leads
+	cfg.Slug, cfg.Kind = LeadsSlug, ""
+	cfg.Group = cmp.Or(cfg.Group, o.NavigationGroup, "Customers")
+	cfg.Owner = func(ctx *filament.Context) string {
+		pt, err := o.PartnerOf(ctx)
+		if err != nil {
+			return ""
+		}
+		return pt.TenantID
+	}
+	if cfg.Currency == nil {
+		cfg.Currency = func(*filament.Context) string { return payment.Pick(o.Currency, "USD") }
+	}
+	if cfg.Message == nil {
+		cfg.Message = leadMessage
+	}
+	if t := o.Team; t != nil {
+		cfg.CanSee = func(ctx *filament.Context) bool { return t.Level(ctx, AreaLeads).Sees() }
+		cfg.CanEdit = func(ctx *filament.Context) bool { return t.Level(ctx, AreaLeads).Changes() }
+		// a member the owner limited works with their own leads
+		cfg.SeesAll = func(ctx *filament.Context) bool { return !t.Limited(ctx) }
+		if cfg.Users == nil {
+			cfg.Users = t.leadUsers
+		}
+		if cfg.UserName == nil {
+			cfg.UserName = func(ctx *filament.Context) string {
+				id := ctx.User().GetAuthIdentifier()
+				users, _ := t.leadUsers(ctx)
+				for _, u := range users {
+					if u.ID == id {
+						return u.Name
+					}
+				}
+				return actor(ctx.GoContext())
+			}
+		}
+	}
+	made := func(c leads.Config) *leads.Screens {
+		s, err := leads.New(c)
+		if err != nil {
+			panic(err) // the app left out something New needs
+		}
+		return s
+	}
+	switch kind {
+	case partners.Reseller:
+		cfg.Offers = func(ctx *filament.Context) ([]leads.Offer, error) {
+			pt, err := o.PartnerOf(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return resellerOffers(ctx.GoContext(), m, pt)
+		}
+	case partners.Distributor:
+		cfg.Group = cmp.Or(o.Leads.Group, o.NavigationGroup, "Resellers")
+		r := cfg
+		r.Slug, r.Kind, r.Name, r.Plural, r.Icon = ResellerLeadsSlug, LeadKindReseller, "Future reseller", "Future resellers", "heroicon-building-office"
+		r.Receivers, r.OnPass = nil, nil
+		cfg.Name, cfg.Plural = "Shop lead", "Shop leads"
+		cfg.Currency = nil // the reseller who gets the lead sells
+		cfg.Receivers = func(ctx *filament.Context) ([]leads.User, error) {
+			pt, err := o.PartnerOf(ctx)
+			if err != nil {
+				return nil, err
+			}
+			list, err := m.Resellers(ctx.GoContext(), pt.ID)
+			var out []leads.User
+			for _, x := range list {
+				if x.TenantID != "" && (x.Status == partners.Active || x.Status == partners.Onboarding) {
+					out = append(out, leads.User{ID: x.TenantID, Name: x.Name})
+				}
+			}
+			return out, err
+		}
+		return &LeadScreens{Leads: made(cfg), Resellers: made(r)}
+	}
+	return &LeadScreens{Leads: made(cfg)}
+}
+
+// addLeads adds a partner's leads to its panel, with who to get back to on
+// the dashboard.
+func addLeads(p *filament.Panel, m *partners.Manager, o AgentOptions, kind partners.Kind) *LeadScreens {
+	s := leadScreens(m, o, kind)
+	for _, x := range s.all() {
+		x.Screens(p)
+		p.Widgets(x.Widget())
+	}
+	return s
+}
+
+func (t *Team) leadUsers(ctx *filament.Context) ([]leads.User, error) {
+	users, err := t.o.Users(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []leads.User
+	for _, u := range users {
+		if u.Active {
+			out = append(out, leads.User{ID: u.ID, Name: cmp.Or(u.Name, u.Email)})
+		}
+	}
+	return out, nil
+}
+
+// leadMessage is what a WhatsApp message to a lead starts with.
+func leadMessage(_ context.Context, l *talks.Lead) string {
+	msg := "Hello " + cmp.Or(l.Contact, l.Name) + ", "
+	if l.Offer != "" {
+		msg += "here is our offer: " + l.Offer + "."
+	}
+	return msg
+}
+
+// resellerOffers are the plans on sale at the reseller's own prices. A plan
+// the reseller has no price for yet isn't there.
+func resellerOffers(ctx context.Context, m *partners.Manager, p *partners.Partner) ([]leads.Offer, error) {
+	b := m.Billing()
+	plans, err := b.Plans(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []leads.Offer
+	for _, pl := range plans {
+		if pl.Archived {
+			continue
+		}
+		prices, err := b.Prices(ctx, pl.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, pr := range prices {
+			if pr.Archived || p.Mode() != partners.PlatformBills && pr.Collection == billing.CollectGateway {
+				continue
+			}
+			yours := *pr
+			switch p.Mode() {
+			case partners.PartnerBills:
+				if _, _, err := m.Cost(ctx, p, pr, m.Now()); err != nil {
+					continue // not sold to this reseller
+				}
+				if n, ok := p.Prices[pr.ID]; ok {
+					yours.Amount = n
+				}
+			case partners.PartnerPrice:
+				h := p.SellPrices[pr.ID]
+				i := len(h) - 1
+				if i < 0 {
+					continue
+				}
+				yours.Amount, yours.SetupFee = h[i].Amount, h[i].SetupFee
+			}
+			out = append(out, leads.Offer{ID: pr.ID, Label: pl.Name + ", " + yours.LabelWithSetup(), Amount: yours.Amount, Currency: yours.Currency})
+		}
+	}
+	return out, nil
+}
+
+// WinLead closes the lead behind a partner event, so nobody has to: call it
+// for partners.EventAttributed (a customer signed up with the partner), and
+// for "partners.partner.onboarding" and "partners.partner.active" (a reseller
+// joined a distributor). It finds the lead by email address or phone number,
+// and returns nil when there is none.
+func WinLead(ctx context.Context, m *partners.Manager, l *talks.Leads, e partners.Event) (*talks.Lead, error) {
+	p := e.Partner
+	if p == nil {
+		return nil, nil
+	}
+	if a := e.Attribution; a != nil {
+		if p.TenantID == "" || m.Billing() == nil {
+			return nil, nil
+		}
+		c, err := m.Billing().CustomerByTenant(ctx, a.TenantID)
+		if err != nil {
+			if errors.Is(err, billing.ErrNotFound) {
+				return nil, nil
+			}
+			return nil, err
+		}
+		return l.Won(ctx, p.TenantID, a.TenantID, "", c.Email)
+	}
+	if p.ParentID == "" {
+		return nil, nil
+	}
+	d, err := m.Partner(ctx, p.ParentID)
+	if err != nil || d.TenantID == "" {
+		return nil, err
+	}
+	return l.Won(ctx, d.TenantID, p.ID, p.Phone, p.Email)
+}
+
+// RemindLeads gives send, once a partner, the leads whose follow-up day has
+// come, for a message to who looks after each (talks.Lead.UserID). Every day
+// chosen is given once: call it as often as you like, such as with RunDue.
+func RemindLeads(ctx context.Context, m *partners.Manager, l *talks.Leads, send func(p *partners.Partner, due []*talks.Lead)) error {
+	set, err := m.Settings(ctx)
+	if err != nil || set.Reminders.Off {
+		return err
+	}
+	const size = 200
+	var failed error
+	for page := 1; ; page++ {
+		list, _, err := m.Partners(ctx, partners.PartnerQuery{Statuses: []partners.Status{partners.Onboarding, partners.Active}, Page: page, PerPage: size, Oldest: true})
+		if err != nil {
+			return err
+		}
+		for _, p := range list {
+			if p.TenantID == "" {
+				continue
+			}
+			due, err := l.Remind(ctx, p.TenantID)
+			if err != nil { // one partner's trouble must not stop the others'
+				failed = errors.Join(failed, err)
+			}
+			if len(due) > 0 {
+				send(p, due)
+			}
+		}
+		if len(list) < size {
+			return failed
+		}
+	}
+}
+
+// leadTools are the partner's leads for AI apps.
+func leadTools(m *partners.Manager, o AgentOptions, to ToolOptions, group string, kind partners.Kind, allow func(context.Context, *mcp.Caller) bool) []mcp.Tool {
+	s := leadScreens(m, o, kind)
+	if s == nil {
+		return nil
+	}
+	const which = "Which list: customers (shops, the default) or resellers (companies that may become your resellers)"
+	props := func(p map[string]mcp.Schema) map[string]mcp.Schema {
+		if kind == partners.Distributor {
+			p["list"] = mcp.String(which)
+		}
+		return p
+	}
+	// open is the list a call is about, for the signed-in partner.
+	open := func(ctx context.Context, a mcp.Args) (*filament.Context, *leads.Screens, *mcp.Result) {
+		p, err := partnerFor(ctx, o)
+		if err != nil || p.Kind != kind {
+			r := mcp.Error(errNoPartner.Error())
+			return nil, nil, &r
+		}
+		switch a.String("list") {
+		case "", "customers":
+			return toolCtx(ctx), s.Leads, nil
+		case "resellers":
+			if s.Resellers != nil {
+				return toolCtx(ctx), s.Resellers, nil
+			}
+		}
+		r := mcp.Error("list is customers or resellers")
+		return nil, nil, &r
+	}
+	stageKeys, stageNames := []string{}, map[string]string{}
+	for _, x := range o.Leads.Leads.Stages() {
+		stageKeys, stageNames[x.Key] = append(stageKeys, x.Key), x.Label
+	}
+	item := func(l *talks.Lead) map[string]any {
+		it := map[string]any{"id": l.ID, "name": l.Name, "contact": l.Contact, "phone": l.Phone, "email": l.Email, "place": l.Place, "business": l.Business,
+			"source": l.Source, "stage": l.Stage, "stage_name": stageNames[l.Stage], "follow_up": l.NextAt, "follow_up_for": l.Next, "why_now": o.Leads.Leads.Due(l),
+			"added": l.CreatedAt.Format("2006-01-02")}
+		if l.Value > 0 {
+			it["worth"], it["currency"] = money(l.Value, l.Currency), l.Currency
+		}
+		if l.Offer != "" {
+			it["offered"] = l.Offer
+		}
+		if l.Reason != "" {
+			it["lost_because"] = l.Reason
+		}
+		it["passed_on"] = l.PassedTo != ""
+		if len(l.Log) > 0 {
+			var log []map[string]any
+			for _, e := range l.Log[:min(len(l.Log), 5)] {
+				log = append(log, map[string]any{"day": e.At.Format("2006-01-02"), "what": e.What, "text": e.Text, "by": e.By})
+			}
+			it["last_notes"] = log
+		}
+		return it
+	}
+	refused := func(err error) (mcp.Result, error) {
+		var f *talks.FieldError
+		var v *forms.ValidationError
+		switch {
+		case errors.As(err, &f):
+			return mcp.Error("Nothing was changed: " + f.Message + "."), nil
+		case errors.As(err, &v):
+			for _, msg := range v.Errors {
+				return mcp.Error("Nothing was changed: " + msg), nil
+			}
+		case errors.Is(err, filament.ErrRecordNotFound), errors.Is(err, talks.ErrNotFound):
+			return mcp.Error("There is no such lead.", "call leads_list for the ids"), nil
+		case errors.Is(err, filament.ErrForbidden):
+			return mcp.Error("You may not change leads."), nil
+		}
+		return mcp.Result{}, err
+	}
+	return []mcp.Tool{
+		{
+			Name: "leads_list", Title: "List your leads", Group: group, Ability: to.ability(LeadsSlug + ".viewAny"), Allow: allow, Annotations: readOnlyTool,
+			Description: "Businesses that may become customers: who they are, the stage of the talks, the next follow-up and the last notes; " +
+				"why_now says why someone should get back to them today. Open ones come first, the soonest follow-up at the top. " +
+				"Returns {items, next_cursor, total}. Changes nothing.",
+			Input: pagingProps(props(map[string]mcp.Schema{
+				"due":    mcp.Boolean("Only the ones to get back to now"),
+				"stage":  mcp.String("Only this stage: " + strings.Join(stageKeys, ", ")),
+				"search": mcp.String("Words in the name, contact, phone, email, place or kind of business"),
+			})),
+			Handle: func(ctx context.Context, _ *mcp.Caller, a mcp.Args) (mcp.Result, error) {
+				page, limit, bad := toolPage(a)
+				if bad != nil {
+					return *bad, nil
+				}
+				fc, x, bad := open(ctx, a)
+				if bad != nil {
+					return *bad, nil
+				}
+				list, err := x.List(fc)
+				if err != nil {
+					return mcp.Result{}, err
+				}
+				q, stage, due := strings.ToLower(strings.TrimSpace(a.String("search"))), a.String("stage"), a.Bool("due")
+				list = slices.DeleteFunc(list, func(l *talks.Lead) bool {
+					return stage != "" && l.Stage != stage || due && o.Leads.Leads.Due(l) == "" ||
+						!strings.Contains(strings.ToLower(strings.Join([]string{l.Name, l.Contact, l.Phone, l.Email, l.Place, l.Business}, " ")), q)
+				})
+				var items []map[string]any
+				for _, l := range pageOf(list, page, limit) {
+					items = append(items, item(l))
+				}
+				return listResult(items, page, limit, len(list)), nil
+			},
+		},
+		{
+			Name: "leads_add", Title: "Add a lead", Group: group, Ability: to.change(LeadsSlug + ".create"), Allow: allow, Annotations: changeTool,
+			Description: "Writes down a business that may become a customer. It sends nothing to them. Refused when the phone number or email address is on the list already.",
+			Input: mcp.Object(props(map[string]mcp.Schema{
+				"name":          mcp.String("The business or person"),
+				"contact":       mcp.String("Who to ask for"),
+				"phone":         mcp.String("Phone number, as the user gave it"),
+				"email":         mcp.String("Email address, as the user gave it"),
+				"place":         mcp.String("Town or address"),
+				"business":      mcp.String("Kind of business, e.g. Grocery"),
+				"source":        mcp.String("How they were found, e.g. Visit, Facebook"),
+				"worth":         mcp.String("What it is worth when they say yes, e.g. 5000.00, in the partner's currency"),
+				"follow_up":     mcp.String("Day to get back to them, YYYY-MM-DD"),
+				"follow_up_for": mcp.String("What for, e.g. Show the demo"),
+			}), "name"),
+			Summary: func(a mcp.Args) string { return "Add the lead " + a.String("name") },
+			Handle: func(ctx context.Context, _ *mcp.Caller, a mcp.Args) (mcp.Result, error) {
+				fc, x, bad := open(ctx, a)
+				if bad != nil {
+					return *bad, nil
+				}
+				l := talks.Lead{Name: a.String("name"), Contact: a.String("contact"), Phone: a.String("phone"), Email: a.String("email"), Place: a.String("place"),
+					Business: a.String("business"), Source: a.String("source"), NextAt: a.String("follow_up"), Next: a.String("follow_up_for")}
+				if w := strings.ReplaceAll(strings.TrimSpace(a.String("worth")), ",", ""); w != "" {
+					l.Currency = payment.Pick(o.Currency, "USD")
+					n, err := strconv.ParseFloat(w, 64)
+					if err != nil || math.IsNaN(n) || n < 0 || n > 1e12 {
+						return mcp.Error("worth is an amount, e.g. 5000.00"), nil
+					}
+					l.Value = int64(math.Round(n * math.Pow10(payment.Exponent(l.Currency))))
+				}
+				added, err := x.Add(fc, l)
+				if err != nil {
+					return refused(err)
+				}
+				return mcp.JSON(item(added)), nil
+			},
+		},
+		{
+			Name: "leads_note", Title: "Write down a talk with a lead", Group: group, Ability: to.change(LeadsSlug + ".update"), Allow: allow, Annotations: changeTool,
+			Description: "Writes down what was said, plans the next follow-up, or moves a lead to another stage (won: they became a customer; lost: they said no). " +
+				"It sends nothing to them.",
+			Input: mcp.Object(props(map[string]mcp.Schema{
+				"id":        mcp.String("id from leads_list"),
+				"what":      mcp.String("Call, Visit, Message or Note"),
+				"text":      mcp.String("What was said"),
+				"follow_up": mcp.String("Day to get back to them, YYYY-MM-DD"),
+				"stage":     mcp.String("New stage: " + strings.Join(stageKeys, ", ")),
+				"reason":    mcp.String("Why they said no, with the stage lost"),
+			}), "id"),
+			Summary: func(a mcp.Args) string {
+				if st := a.String("stage"); st != "" {
+					return "Move a lead to " + cmp.Or(stageNames[st], st)
+				}
+				return "Write down a talk with a lead"
+			},
+			Handle: func(ctx context.Context, _ *mcp.Caller, a mcp.Args) (mcp.Result, error) {
+				fc, x, bad := open(ctx, a)
+				if bad != nil {
+					return *bad, nil
+				}
+				st := a.String("stage")
+				if st != "" && stageNames[st] == "" {
+					return mcp.Error("stage is one of " + strings.Join(stageKeys, ", ")), nil
+				}
+				if st == "" && a.String("text") == "" && a.String("what") == "" && a.String("follow_up") == "" {
+					return mcp.Error("Nothing to write down: give text, follow_up or stage."), nil
+				}
+				l, err := x.Note(fc, a.String("id"), a.String("what"), a.String("text"), a.String("follow_up"), st, a.String("reason"))
+				if err != nil {
+					return refused(err)
+				}
+				return mcp.JSON(item(l)), nil
+			},
+		},
+	}
+}

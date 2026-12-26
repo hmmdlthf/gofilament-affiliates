@@ -5,6 +5,11 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Leads** for agents, resellers and distributors (`AgentOptions.Leads`, gofilament's `pkg/leads`): who may become a
+  customer, from the first talk to won or lost, with follow-ups. Resellers make offers at their own prices. Distributors
+  also have a list of future resellers, and pass shops on to their resellers. `WinLead` closes a lead when the customer
+  signs up, `RemindLeads` says who to get back to. AI apps get `leads_list`, `leads_add` and `leads_note`. See
+  [docs/partners.md](docs/partners.md#leads).
 - **Salaries** for agents', resellers' and distributors' own employees (`AgentOptions.Salaries`, gofilament's
   `pkg/payroll`): salaries, payslips with a PDF, advances, and what is owed to funds and the tax office, in the
   partner's own books. Only the owner sees them, and members the owner gave them to; employees see their own payslips.

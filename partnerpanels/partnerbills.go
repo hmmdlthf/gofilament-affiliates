@@ -528,6 +528,8 @@ type DistributorResources struct {
 	Studio StudioResources
 	// Salaries is there with AgentOptions.Salaries, and serves the payslips.
 	Salaries *payroll.Screens
+	// Leads is there with AgentOptions.Leads.
+	Leads *LeadScreens
 	// Onboarding is where each reseller is, and Waiting the dashboard's
 	// list of the ones that need the distributor now.
 	Onboarding *filament.BaseResource[*OnboardingRow]
@@ -587,7 +589,9 @@ func Distributor(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) D
 	r.Studio = addStudio(p, m, o)
 	r.Salaries = addSalaries(p, m, o)
 	gs, gp := gettingStarted(m, o)
-	p.Widgets(gs, gp, r.Stats, r.Waiting, r.Progress)
+	p.Widgets(gs, gp, r.Stats, r.Waiting)
+	r.Leads = addLeads(p, m, o, partners.Distributor)
+	p.Widgets(r.Progress)
 	partnerMenu(p, o, DistributorMenu()...)
 	partnerWorkflow(p, o, DistributorMap())
 	return r
