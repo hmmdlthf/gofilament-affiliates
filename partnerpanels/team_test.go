@@ -15,6 +15,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/brandstudio"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
+	"github.com/golaravel/gofilament/pkg/panelthemes"
 	"github.com/hmmdlthf/golaravel/pkg/auth"
 	"github.com/hmmdlthf/golaravel/pkg/brandkit"
 	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
@@ -119,7 +120,8 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	only := brandstudio.Access{CanView: owner, CanManage: owner}
 	a.opts = partnerpanels.AgentOptions{Team: a.team, PartnerOf: partnerOf, Studio: &brandstudio.Config{
 		Store: noDesigns{}, Key: []byte("k"), FilesURL: "/files", Seals: only, Papers: only, BusinessDetails: only,
-		SaveBusiness: func(*filament.Context, string, brandkit.Business) error { return nil }}}
+		SaveBusiness: func(*filament.Context, string, brandkit.Business) error { return nil }},
+		Themes: &partnerpanels.ThemeOptions{Themes: panelthemes.New(nil), Seasons: &panelthemes.Seasons{}}}
 	a.panel = filament.NewPanel("partner").Path("/p").TokenValidator(func(_ *filament.Context, token string) (auth.Authenticatable, error) {
 		if u := user(token); u == nil || !u.Active {
 			return nil, errors.New("unauthenticated")

@@ -126,8 +126,8 @@ func (t *Team) areas(kind partners.Kind, studio bool) []TeamArea {
 		{Key: AreaEarnings, Label: "Earnings", Help: "What you earn, payouts, bills and how you are paid.",
 			Slugs: []string{"partner-commissions", "partner-payouts", "partner-statement", "partner-statements", "partner-money",
 				"partner-payment", "partner-payout-account"}},
-		{Key: AreaProgram, Label: "My program", Help: "Your details, agreements, brand and themes.",
-			Slugs: []string{"partner-program", "partner-agreements", "partner-brand", "panel-themes", "customer-themes"}},
+		{Key: AreaProgram, Label: "My program", Help: "Your details, agreements, brand, themes and seasonal looks.",
+			Slugs: []string{"partner-program", "partner-agreements", "partner-brand", "panel-themes", "customer-themes", "seasonal-looks"}},
 	}
 	if studio {
 		all = append(all,

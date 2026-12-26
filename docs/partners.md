@@ -670,6 +670,7 @@ partnerpanels.WhiteLabel(appPanel, m, partnerpanels.WhiteLabelOptions{Themes: th
 ```
 
 - A customer's panel uses its own choice, else its reseller's, else the distributor's. A reseller's panel uses its own, else its distributor's.
+- `ThemeOptions.Seasons` adds *Seasonal looks*: a reseller decorates its customers' panels, a distributor its resellers' and their customers', one by one and for some days. The nearest one's look wins. The app decides who sees it with `Seasons.WornBy` on each panel (see gofilament's documentation).
 - Themes need no white-label tier: they change colours, not the platform's name. A suspended or terminated partner's choices, and those of one whose brand is blocked, reach nobody.
 - An app with its own `Panel.BrandUsing` asks `themes.Resolve(ctx, tenant, m.AccountsAbove(ctx, tenant)...)`.
 
