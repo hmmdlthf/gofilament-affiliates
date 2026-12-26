@@ -29,6 +29,8 @@ const (
 	kindJourney     = "journey"
 	kindOwnSteps    = "own_steps"
 	kindMember      = "member"
+	kindTarget      = "reseller_target"
+	kindNews        = "news"
 )
 
 // record is a type kept as a Doc.
