@@ -155,6 +155,9 @@ type Partner struct {
 	Reminded map[string]time.Time `json:"reminded,omitempty"`
 	// PayoutAccountID is the golaravel payout account (pkg/payment).
 	PayoutAccountID string `json:"payout_account_id,omitempty"`
+	// AnswersFirst: the reseller answers its customers' help chat before the
+	// platform does.
+	AnswersFirst bool `json:"answers_first,omitempty"`
 	// BillingMode is how a reseller's customers are billed (default
 	// PlatformBills).
 	BillingMode BillingMode `json:"billing_mode,omitempty"`
