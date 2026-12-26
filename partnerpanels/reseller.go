@@ -14,7 +14,9 @@ import (
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/payroll"
 	"github.com/golaravel/gofilament/pkg/saleskit"
+	"github.com/golaravel/gofilament/pkg/support"
 	"github.com/golaravel/gofilament/pkg/tables"
+	"github.com/golaravel/gofilament/pkg/training"
 	"github.com/golaravel/gofilament/pkg/widgets"
 	"github.com/hmmdlthf/golaravel/pkg/invoice"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
@@ -60,7 +62,11 @@ type ResellerResources struct {
 	// SalesKit is there with AgentOptions.SalesKit.
 	SalesKit *saleskit.Screens
 	// Demos is there with SalesKitOptions.Demos.
-	Demos    *filament.BaseResource[*DemoRow]
+	Demos *filament.BaseResource[*DemoRow]
+	// Questions is there with AgentOptions.Questions.
+	Questions *support.Inbox
+	// Training is there with AgentOptions.Training.
+	Training *training.Screens
 	Stats    *widgets.StatsOverviewWidget
 	Progress *widgets.ProgressWidget
 	// News is what its distributor sent, Unread the dashboard's list of what
@@ -118,6 +124,8 @@ func Reseller(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) Rese
 	r.Salaries = addSalaries(p, m, o)
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Unread, r.Waiting)
+	r.Questions = addQuestions(p, m, o, group)
+	r.Training = addTraining(p, m, o, partners.Reseller)
 	r.Leads = addLeads(p, m, o, partners.Reseller)
 	r.SalesKit = addSalesKit(p, m, o)
 	r.Demos = addDemos(p, o)

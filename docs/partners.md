@@ -169,11 +169,11 @@ After approval the partner works through a checklist. *Program settings → Onbo
 | `agreement` | every current agreement is accepted (automatic) |
 | `profile` | name (the company's, or an agent's own), email, country and address are filled in (plus the tax ID for resellers and distributors) (automatic) |
 | `payout_account` | the linked golaravel payout account is `active`. For manual bank details, staff mark the step done. |
-| `billing`, `gateway`, `training` | staff mark them done |
+| `billing`, `gateway`, `training` | staff mark them done; with `AgentOptions.Training`, finishing the lessons does `training` too |
 | `first_customer` | the partner has a customer (automatic) |
 
 While onboarding, the partner panel's dashboard opens on **Getting started**: each step with its state and a link to
-the screen it is done on (training links to *Program settings → Training link*), and a bar of the required steps done.
+the screen it is done on (training links to *Program settings → Training link*, or to the lessons without one), and a bar of the required steps done.
 It disappears once the partner is active.
 
 When every required step is done, the partner becomes `active`. Only active partners take new referrals. Payouts need the payout account step.
@@ -254,6 +254,7 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 | Area | Screens |
 |---|---|
 | `leads` (with `Leads`) | leads: only the ones they are in charge of |
+| `questions` (resellers, with `Questions`) | what customers ask in the help chat; who may change it answers |
 | `sales-kit` (with `SalesKit`) | the sales kit; who may change it writes the partner's own messages |
 | `customers` | customers or resellers, onboarding, invitations, transfers, referral links |
 | `shops` (resellers) | opening customers' own panels: yes or no |
@@ -794,6 +795,44 @@ opts.SalesKit = &partnerpanels.SalesKitOptions{
 - `{link}` is an agent's referral link or a reseller's own site, `{name}` the partner. Without a link, the line it is in is left out: a reseller's customer is never sent to the platform.
 - Everything is made when it is used, so a new price or brand reaches it at once. For a public page such as a presentation, `SellingOptions.Seller(ctx, m, org)` gives the seller again; `partners.ErrNotFound` means they no longer sell, so show nothing.
 - A partner who is suspended or terminated has no kit.
+
+#### Training
+
+`AgentOptions.Training` adds short lessons about your product and how to sell it (gofilament's `pkg/training`), with questions at the end of each.
+
+```go
+opts.Training = &partnerpanels.TrainingOptions{
+	Training: training.New(store),                                        // golaravel's pkg/training
+	Lessons:  func(kind partners.Kind) []training.Lesson { return ... }, // none: no screen for that kind
+	Values:   func(ctx context.Context, p *partners.Partner) map[string]string { return map[string]string{"app": "Acme"} },
+}
+```
+
+- Everyone in the partner's team has the screen, also employees who may see nothing else. *My team* shows how far each one is.
+- `{name}` and your `Values` are filled in where lessons say so, except in questions.
+- The first person who finishes every lesson that isn't `Optional` completes the partner's `training` step, which counts as `certified` for tiers. A lesson you add later doesn't undo it.
+- A distributor sees on *Results and targets* when a reseller finished.
+
+#### Customer questions
+
+`AgentOptions.Questions` lets resellers answer their customers' help chat before you do (gofilament's `support.Inbox`). It is off for each reseller until its owner turns it on, with **Who answers first?** on the screen.
+
+```go
+questions, err := partnerpanels.NewQuestions(m, partnerpanels.QuestionOptions{
+	Service: chat, Panels: []string{"app"},        // golaravel's pkg/support, and the panels customers ask from
+	PassTo:  "platform", PassName: "Acme",         // who gets what a reseller passes on
+	Customer: workspaceName, OnNew: emailReseller, // names, and how a reseller hears of a new question
+})
+opts.Questions = questions
+// once every panel is registered
+questions.Attach(filament.SupportParent)
+go questions.Run(ctx)
+```
+
+- Only conversations the assistant handed to a person, asked after it was turned on, by a customer of an active reseller. The customer reads "Kandy Computers will answer here."
+- **Pass to Acme** moves one to you, with a note only you see. One that waited a day (`Wait`) moves by itself, and so do those of a reseller who turned it off, isn't active any more, or lost the customer.
+- `Skip` keeps questions away from the reseller, such as those its own people asked while they worked in a customer's workspace.
+- In *My team* it is an area of its own. Turning it on or off needs *My program*.
 
 #### Demo shops
 

@@ -9,6 +9,14 @@ All notable changes to **gofilament-affiliates** are documented here. The format
   and what a reseller or distributor pays, by the same rules as real invoices and statements. It is for an earnings
   calculator on a public page. `Manager.DefaultProgram` is the program agents join, with its defaults filled in. See
   [docs/partners.md](docs/partners.md#an-earnings-calculator).
+- **Customer questions** for resellers (`AgentOptions.Questions`, `NewQuestions`, gofilament's `support.Inbox`): a reseller
+  who turns it on answers its customers' help chat first, and passes on what it can't solve. What waits a day, and what a
+  reseller who left, stopped or was suspended still has, goes to the platform by itself (`Questions.Run`). In *My team* it
+  has an area of its own. No migration. See [docs/partners.md](docs/partners.md#customer-questions).
+- **Training** for agents, resellers and distributors and their employees (`AgentOptions.Training`, gofilament's
+  `pkg/training`): the app's short lessons with questions, how far each employee is on *My team*, and the lessons left on
+  the dashboard. The first who finishes completes the partner's `training` step, unless staff did. Distributors see it on
+  their resellers. See [docs/partners.md](docs/partners.md#training).
 - **Reseller management** for distributors. *Results and targets* shows how each reseller does, the best first: new and
   lost customers, what it bought, a monthly target, six months back, who has gone quiet and what it owes. *News and
   material* sends news, sales material and lessons, and shows who opened them; resellers get *From your distributor*.

@@ -39,6 +39,7 @@ type ResultRow struct {
 	Target      string `json:"target"`
 	TargetState string `json:"target_state"`
 	Why         string `json:"why"`
+	Training    string `json:"training"`
 	LastNew     string `json:"last_new"`
 	Credit      string `json:"credit"`
 	// TargetCustomers and TargetSales fill in the form.
@@ -108,6 +109,11 @@ func resultRow(r *partners.ResellerResult, now time.Time) *ResultRow {
 	mo := r.Month()
 	out := &ResultRow{ID: r.Reseller.ID, Name: r.Reseller.Name, New: mo.New, Lost: mo.Lost, Customers: r.WithPlan, Sales: moneyList(mo.Sales),
 		Target: targetText(mo), TargetState: state(mo), LastNew: day(r.LastNewAt)}
+	if out.Training = day(r.Reseller.Steps[partners.StepTraining]); out.Training == "" {
+		out.Training = "Not finished"
+	} else {
+		out.Training = "Finished on " + out.Training
+	}
 	if mo.Target.Customers > 0 {
 		out.TargetCustomers = strconv.Itoa(mo.Target.Customers)
 	}
@@ -284,6 +290,7 @@ func resultScreens(m *partners.Manager, o AgentOptions, group string) (*filament
 				infolists.TextEntry("last_new").Label("Last new customer"),
 				infolists.TextEntry("credit").Label("Owes you"),
 				infolists.TextEntry("why").Label("Why it needs you"),
+				infolists.TextEntry("training").Label("Training"),
 			),
 			infolists.Section("Month by month").Schema(
 				infolists.RepeatableEntry("months").Columns(3).Schema(
