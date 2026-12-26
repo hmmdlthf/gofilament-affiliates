@@ -248,11 +248,11 @@ func resultScreens(m *partners.Manager, o AgentOptions, group string) (*filament
 			tables.TextColumn[*ResultRow]("name").Label("Reseller").Weight("bold"),
 			tables.BadgeColumn[*ResultRow]("target_state").Label("Target").Colors(targetColors),
 			tables.TextColumn[*ResultRow]("target").Label("So far"),
-			tables.TextColumn[*ResultRow]("new").Label("New customers"),
-			tables.TextColumn[*ResultRow]("lost").Label("Lost customers"),
-			tables.TextColumn[*ResultRow]("customers").Label("On a plan now"),
+			tables.TextColumn[*ResultRow]("new").Label("New"),
+			tables.TextColumn[*ResultRow]("lost").Label("Lost"),
 			tables.TextColumn[*ResultRow]("sales").Label("Bought from you"),
 			tables.TextColumn[*ResultRow]("why").Label("Why it needs you"),
+			tables.TextColumn[*ResultRow]("customers").Label("Customers on a plan now").Toggleable().ToggledHiddenByDefault(),
 			tables.TextColumn[*ResultRow]("credit").Label("Owes you").Toggleable().ToggledHiddenByDefault(),
 			tables.TextColumn[*ResultRow]("last_new").Label("Last new customer").Toggleable().ToggledHiddenByDefault(),
 		).Actions(tables.ViewAction[*ResultRow](), tables.EditAction[*ResultRow]().Label("Set target"))
@@ -376,7 +376,7 @@ func resultScreens(m *partners.Manager, o AgentOptions, group string) (*filament
 	stats.VisibleWhen(o.sees(AreaCustomers, has))
 
 	w := widgets.NewTableWidget("Resellers who need you").
-		Description("They have gone quiet, or are near their credit limit.").
+		Description("They have gone quiet, are near their credit limit, or a bill is late.").
 		Columns(widgets.TableWidgetColumn{Name: "name", Label: "Reseller"}, widgets.TableWidgetColumn{Name: "why", Label: "Why now"}).
 		Rows(func(ctx *filament.Context) []map[string]any {
 			list, _ := rows(ctx, time.Time{})

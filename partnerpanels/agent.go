@@ -278,6 +278,11 @@ func commonScreens(m *partners.Manager, o AgentOptions, group string) *common {
 			}
 		}
 		_, live, _ := m.Attributions(c, partners.AttributionQuery{PartnerID: pt.ID, Live: true, PerPage: 1})
+		who := *widgets.NewStat("Customers", strconv.Itoa(live)).Description("Customers you look after")
+		if pt.Kind == partners.Distributor { // its customers are its resellers'
+			list, _ := m.Resellers(c, pt.ID)
+			who = *widgets.NewStat("Resellers", strconv.Itoa(len(list))).Description("Who buy from you")
+		}
 		tier := "–"
 		if t, err := m.Tier(c, pt.TierID); err == nil {
 			tier = t.Name
@@ -285,7 +290,7 @@ func commonScreens(m *partners.Manager, o AgentOptions, group string) *common {
 		return []widgets.Stat{
 			*widgets.NewStat("Owed to you", moneyList(owed)).Description("Approved commissions, paid out next").Color("success"),
 			*widgets.NewStat("On hold", moneyList(held)).Description("Approved after the refund window"),
-			*widgets.NewStat("Customers", strconv.Itoa(live)).Description("Customers you look after"),
+			who,
 			*widgets.NewStat("Tier", tier).Description(strings.ReplaceAll(string(pt.Status), "_", " ")).Color("info"),
 		}
 	}).Span(3).Key("partner-stats")
