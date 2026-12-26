@@ -9,6 +9,14 @@ All notable changes to **gofilament-affiliates** are documented here. The format
   and what a reseller or distributor pays, by the same rules as real invoices and statements. It is for an earnings
   calculator on a public page. `Manager.DefaultProgram` is the program agents join, with its defaults filled in. See
   [docs/partners.md](docs/partners.md#an-earnings-calculator).
+- **Reseller management** for distributors. *Results and targets* shows how each reseller does, the best first: new and
+  lost customers, what it bought, a monthly target, six months back, who has gone quiet and what it owes. *News and
+  material* sends news, sales material and lessons, and shows who opened them; resellers get *From your distributor*.
+  Resellers see their target and credit on the dashboard. `RemindCredit` warns a partner, and its distributor, at 80%
+  of its credit limit and at the limit (`EventCreditWarning`); `EventNewsSent` is for the app's email.
+  `Options.PlansEnded` counts customers whose plan ended. AI apps get `resellers_results`, `resellers_set_target`,
+  `reseller_news_list`, `reseller_news_send` and `distributor_news_list`. No migration. See
+  [docs/partners.md](docs/partners.md#results-targets-and-news).
 - **Demo shops** for agents, resellers and distributors (`SalesKitOptions.Demos`): workspaces full of examples that the
   partner makes with one press, opens on a phone and sends to customers. AI apps get `demo_shops_list` and
   `demo_shops_make`. See [docs/partners.md](docs/partners.md#demo-shops).

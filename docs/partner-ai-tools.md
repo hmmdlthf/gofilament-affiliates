@@ -22,6 +22,7 @@ Pass the same `AgentOptions` the screens got.
 | `ResellerTools` | `customers_list`, `customers_get` | the reseller's customers: plan, status, next renewal, its access to their workspace |
 | | `commissions_list`, `payouts_list` | earnings and payouts (resellers the platform pays, as their screens) |
 | | `statements_list` | monthly statements (resellers a partner bills, as their Bills screen); `status`, paging |
+| | `distributor_news_list` | what its distributor sent; reading it here doesn't count as opened |
 | | `customers_create` | creates a customer's workspace and emails its owner; with `Options.NewCustomerAccess` the reseller can set it up at once |
 | | `customers_invite`, `customers_invitations_list`, `customers_invitations_withdraw` | asks an existing customer to make it their partner |
 | | `plans_list` | the prices it can order, with its cost and its own price where it sets one |
@@ -30,6 +31,9 @@ Pass the same `AgentOptions` the screens got.
 | `ResellerDelegate` | `clients_list`, `client_<tool>` | client workspaces with active access, and their panel's tools (gofilament `MCPDelegate`) |
 | `DistributorTools` | `resellers_list`, `resellers_get` | the distributor's resellers: tier, status, billing, customers |
 | | `resellers_invite`, `resellers_invitations_list`, `resellers_invitations_withdraw` | invitations to become its reseller |
+| | `resellers_results` | new and lost customers, sales, target and credit of each reseller in a month, and why one needs the distributor |
+| | `resellers_set_target` | a reseller's monthly target, from this month on |
+| | `reseller_news_list`, `reseller_news_send` | news, material and lessons sent to the resellers, with who opened them; sends one (email and panel) |
 | | `statements_list` | statements the distributor got, or with `issued` the ones it sent its resellers; `status`, paging |
 | `AgentTools` | `referrals_list` | referred customers, with only what the partner may see |
 | | `commissions_summary` | balances (owed, on hold, in transit), customers, tier, next tier's criteria |

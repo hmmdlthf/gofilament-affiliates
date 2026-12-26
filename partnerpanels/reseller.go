@@ -63,6 +63,11 @@ type ResellerResources struct {
 	Demos    *filament.BaseResource[*DemoRow]
 	Stats    *widgets.StatsOverviewWidget
 	Progress *widgets.ProgressWidget
+	// News is what its distributor sent, Unread the dashboard's list of what
+	// it hasn't opened, and Target its target and credit.
+	News   *filament.BaseResource[*NewsRow]
+	Unread *widgets.TableWidget
+	Target *widgets.ProgressWidget
 }
 
 // Reseller adds a platform-bills reseller's screens to the partner org's
@@ -104,16 +109,19 @@ func Reseller(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) Rese
 	r.Transfers, r.Access = myTransfers(m, o, group), myAccess(m, o, group)
 	r.Account, r.Brand = myPayoutAccount(m, o, group), myBrand(m, o, group)
 	p.Resource(r.Payment).Resource(r.Transfers).Resource(r.Access).Resource(r.Account).Resource(r.Brand)
+	r.News, r.Unread = gotNews(m, o, group)
+	r.Target = myTarget(m, o)
+	p.Resource(r.News)
 	r.Themes = addThemes(p, m, o, partners.Reseller)
 	r.Team = addTeam(p, o, group, partners.Reseller)
 	r.Studio = addStudio(p, m, o)
 	r.Salaries = addSalaries(p, m, o)
 	gs, gp := gettingStarted(m, o)
-	p.Widgets(gs, gp, r.Stats, r.Waiting)
+	p.Widgets(gs, gp, r.Stats, r.Unread, r.Waiting)
 	r.Leads = addLeads(p, m, o, partners.Reseller)
 	r.SalesKit = addSalesKit(p, m, o)
 	r.Demos = addDemos(p, o)
-	p.Widgets(r.Progress)
+	p.Widgets(r.Target, r.Progress)
 	partnerMenu(p, o, ResellerMenu()...)
 	partnerWorkflow(p, o, ResellerMap())
 	return r

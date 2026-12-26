@@ -539,6 +539,13 @@ type DistributorResources struct {
 	// list of the ones that need the distributor now.
 	Onboarding *filament.BaseResource[*OnboardingRow]
 	Waiting    *widgets.TableWidget
+	// Results is how each reseller does, with its target; Month and Attention
+	// are the dashboard's: the month's numbers, and who needs the distributor.
+	Results   *filament.BaseResource[*ResultRow]
+	Month     *widgets.StatsOverviewWidget
+	Attention *widgets.TableWidget
+	// News is what it sent its resellers.
+	News *filament.BaseResource[*NewsRow]
 	// Team is there with AgentOptions.Team.
 	Team *filament.BaseResource[*TeamRow]
 }
@@ -588,13 +595,15 @@ func Distributor(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) D
 	p.Resource(r.Brand).Resource(r.ResellerBrands).Resource(r.Program).Resource(r.Agreements).Resource(r.Resellers).Resource(r.PriceLists).Resource(r.Statements).
 		Resource(r.ResellerStatement).Resource(r.Payment).Resource(r.Earnings).Resource(r.Payouts).Resource(r.Account)
 	r.Onboarding, r.Waiting = onboardingScreen(m, o, group, partners.Distributor)
-	p.Resource(r.Onboarding)
+	r.Results, r.Month, r.Attention = resultScreens(m, o, group)
+	r.News = sentNews(m, o, group)
+	p.Resource(r.Onboarding).Resource(r.Results).Resource(r.News)
 	r.Themes = addThemes(p, m, o, partners.Distributor)
 	r.Team = addTeam(p, o, group, partners.Distributor)
 	r.Studio = addStudio(p, m, o)
 	r.Salaries = addSalaries(p, m, o)
 	gs, gp := gettingStarted(m, o)
-	p.Widgets(gs, gp, r.Stats, r.Waiting)
+	p.Widgets(gs, gp, r.Stats, r.Month, r.Attention, r.Waiting)
 	r.Leads = addLeads(p, m, o, partners.Distributor)
 	r.SalesKit = addSalesKit(p, m, o)
 	r.Demos = addDemos(p, o)

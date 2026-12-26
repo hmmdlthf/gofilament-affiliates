@@ -118,8 +118,8 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 	customers := TeamArea{Key: AreaCustomers, Label: "Customers", Help: "Customers, their plans, onboarding and invitations.",
 		Slugs: []string{"referral-codes", "referred-customers", "partner-customers", CustomerOnboardingSlug, "customer-invitations", "partner-transfers"}}
 	if kind == partners.Distributor {
-		customers.Label, customers.Help = "Resellers", "Resellers, their onboarding and their brands."
-		customers.Slugs = []string{"my-resellers", ResellerOnboardingSlug, "reseller-brands"}
+		customers.Label, customers.Help = "Resellers", "Resellers, their onboarding, results, targets and brands, and what you send them."
+		customers.Slugs = []string{"my-resellers", ResellerOnboardingSlug, ResellerResultsSlug, ResellerNewsSlug, "reseller-brands"}
 	}
 	prices := TeamArea{Key: AreaPrices, Label: "Prices and invoices", Help: "What customers pay, and their invoices.",
 		Kinds: []partners.Kind{partners.Reseller}, Slugs: []string{"your-prices", "customer-prices", "customer-invoices", "my-prices"}}
@@ -161,6 +161,10 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 				Slugs: []string{brandstudio.SlugPapers, brandstudio.SlugDetails}},
 			TeamArea{Key: AreaSeals, Label: "Seals and stamps", Help: "Your company seal. Who sees it can also download it.",
 				Slugs: []string{brandstudio.SlugSeals}})
+	}
+	if kind == partners.Reseller {
+		i := slices.IndexFunc(all, func(a TeamArea) bool { return a.Key == o.newsArea() })
+		all[i].Slugs = append(all[i].Slugs, DistributorNewsSlug)
 	}
 	all = append(all, t.o.Areas...)
 	return slices.DeleteFunc(all, func(a TeamArea) bool { return len(a.Kinds) > 0 && !slices.Contains(a.Kinds, kind) })
@@ -308,10 +312,19 @@ var teamToolAreas = map[string]string{
 	"customers_keep_plan": AreaCustomers, "customers_request_access": AreaCustomers, "customers_end_access": partners.AreaShops,
 	"referrals_list": AreaCustomers, "onboarding_list": AreaCustomers, "resellers_list": AreaCustomers, "resellers_get": AreaCustomers, "resellers_invite": AreaCustomers,
 	"resellers_invitations_list": AreaCustomers, "resellers_invitations_withdraw": AreaCustomers,
+	"resellers_results": AreaCustomers, "resellers_set_target": AreaCustomers, "reseller_news_list": AreaCustomers, "reseller_news_send": AreaCustomers,
 	"leads_list": AreaLeads, "leads_add": AreaLeads, "leads_note": AreaLeads,
 	"sales_kit_list": AreaSalesKit, "sales_kit_save": AreaSalesKit,
 	"demo_shops_list": AreaSalesKit, "demo_shops_make": AreaSalesKit,
 	"commissions_list": AreaEarnings, "commissions_summary": AreaEarnings, "payouts_list": AreaEarnings, "statements_list": AreaEarnings,
+}
+
+// toolArea is the area of a tool ("": nobody decided about it).
+func (o AgentOptions) toolArea(name string) string {
+	if name == "distributor_news_list" {
+		return o.newsArea()
+	}
+	return teamToolAreas[name]
 }
 
 // limitTools puts the members' limits on a set of AI tools.
@@ -321,7 +334,7 @@ func (o AgentOptions) limitTools(s mcp.Set) mcp.Provider {
 	}
 	for i := range s.Tools {
 		tool := &s.Tools[i]
-		own, area, change := tool.Allow, teamToolAreas[tool.Name], !tool.Annotations.ReadOnly
+		own, area, change := tool.Allow, o.toolArea(tool.Name), !tool.Annotations.ReadOnly
 		tool.Allow = func(ctx context.Context, c *mcp.Caller) bool {
 			fc := callerContext(ctx, c)
 			if fc == nil {
