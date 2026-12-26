@@ -521,8 +521,10 @@ type DistributorResources struct {
 	// and its progress to the next tier.
 	Stats    *widgets.StatsOverviewWidget
 	Progress *widgets.ProgressWidget
-	// Themes are there with AgentOptions.Themes.
+	// Themes are there with AgentOptions.Themes, Studio with
+	// AgentOptions.Studio.
 	Themes ThemeResources
+	Studio StudioResources
 	// Onboarding is where each reseller is, and Waiting the dashboard's
 	// list of the ones that need the distributor now.
 	Onboarding *filament.BaseResource[*OnboardingRow]
@@ -579,6 +581,7 @@ func Distributor(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) D
 	p.Resource(r.Onboarding)
 	r.Themes = addThemes(p, m, o, partners.Distributor)
 	r.Team = addTeam(p, o, group, partners.Distributor)
+	r.Studio = addStudio(p, m, o)
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Waiting, r.Progress)
 	partnerMenu(p, o, DistributorMenu()...)

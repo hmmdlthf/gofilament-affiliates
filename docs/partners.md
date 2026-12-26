@@ -258,12 +258,15 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 | `prices` (resellers, distributors) | prices, customer invoices, price lists, resellers' statements |
 | `earnings` | commissions, payouts, statements, bills, payment details |
 | `program` | details, agreements, brand, themes |
+| `papers` (with `Studio`) | business papers and the details on them |
+| `seals` (with `Studio`) | seals and stamps |
 
 - Each area is *Not shown*, *Can see* or *Can see and change*. The panel applies it to screens with gofilament's
   `Panel.ScreenAccess`, and so do the dashboard's widgets, `AgentTools`, `ResellerTools`, `DistributorTools` and
   delegated access: a session in a customer's panel ends when its owner takes `shops` away.
 - Users nobody decided about may use every screen but My team, as before. `Team.Limited` tells them apart, for an app
   whose own screens had a rule before.
+- In the brand studio the owner's choice replaces `brandstudio.Access` for limited members; it stays for everyone else.
 - A screen in no area is hidden from limited members. Give every screen you add to the panel an area.
 - People are never deleted: *Stop access* ends their sign-in, and what they did stays.
 - With a team, *In charge* on the onboarding screen is a list of its people.
@@ -669,6 +672,20 @@ partnerpanels.WhiteLabel(appPanel, m, partnerpanels.WhiteLabelOptions{Themes: th
 - A customer's panel uses its own choice, else its reseller's, else the distributor's. A reseller's panel uses its own, else its distributor's.
 - Themes need no white-label tier: they change colours, not the platform's name. A suspended or terminated partner's choices, and those of one whose brand is blocked, reach nobody.
 - An app with its own `Panel.BrandUsing` asks `themes.Resolve(ctx, tenant, m.AccountsAbove(ctx, tenant)...)`.
+
+### Brand studio
+
+Partners can make seals, business cards, letterheads, envelopes and email signatures for their own business (gofilament's `pkg/brandstudio`).
+
+```go
+opts := partnerpanels.AgentOptions{Studio: &brandstudio.Config{Store: designs, Key: []byte(secret), FilesURL: "/brand-files",
+    Business: businessOf, SaveBusiness: saveBusiness, Seals: brandstudio.Access{CanView: isOwner, CanManage: isOwner}}}
+r := partnerpanels.Reseller(resellerPanel, m, opts) // also Distributor and Agent
+mux.Handle("GET /brand-files", r.Studio.Files)      // the downloads
+```
+
+- Without `Business`, the details come from the partner's record (`StudioBusiness`), without its logo file.
+- One handler can serve several panels and the app's own customers, when they share `Store`, `Key`, `FilesURL` and `Business`.
 
 ## 12. Screens
 

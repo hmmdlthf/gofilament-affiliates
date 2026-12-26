@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/golaravel/gofilament-affiliates/partners"
+	"github.com/golaravel/gofilament/pkg/brandstudio"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
@@ -31,6 +32,8 @@ const (
 	AreaPrices    = "prices"
 	AreaEarnings  = "earnings"
 	AreaProgram   = "program"
+	AreaPapers    = "papers" // with AgentOptions.Studio
+	AreaSeals     = "seals"  // with AgentOptions.Studio
 )
 
 // TeamUser is a user of the partner's workspace, as the app knows them.
@@ -101,8 +104,9 @@ func NewTeam(m *partners.Manager, o TeamOptions) (*Team, error) {
 	return &Team{m: m, o: o}, nil
 }
 
-// teamAreas are the areas of a kind of partner, in the menu's order.
-func (t *Team) areas(kind partners.Kind) []TeamArea {
+// areas are the areas of a kind of partner, in the menu's order. studio adds
+// the brand studio's.
+func (t *Team) areas(kind partners.Kind, studio bool) []TeamArea {
 	customers := TeamArea{Key: AreaCustomers, Label: "Customers", Help: "Customers, their plans, onboarding and invitations.",
 		Slugs: []string{"referral-codes", "referred-customers", "partner-customers", CustomerOnboardingSlug, "customer-invitations", "partner-transfers"}}
 	if kind == partners.Distributor {
@@ -115,7 +119,7 @@ func (t *Team) areas(kind partners.Kind) []TeamArea {
 		prices.Label, prices.Help = "Prices and reseller bills", "What resellers pay, and their monthly bills."
 		prices.Kinds, prices.Slugs = []partners.Kind{partners.Distributor}, []string{"partner-price-lists", "reseller-statements"}
 	}
-	all := append([]TeamArea{customers,
+	all := []TeamArea{customers,
 		{Key: partners.AreaShops, Label: "Customers' own panels", Help: "Open the panel of a customer who gave you access, and work there.",
 			Kinds: []partners.Kind{partners.Reseller}, Slugs: []string{"partner-access"}, YesNo: true},
 		prices,
@@ -124,7 +128,15 @@ func (t *Team) areas(kind partners.Kind) []TeamArea {
 				"partner-payment", "partner-payout-account"}},
 		{Key: AreaProgram, Label: "My program", Help: "Your details, agreements, brand and themes.",
 			Slugs: []string{"partner-program", "partner-agreements", "partner-brand", "panel-themes", "customer-themes"}},
-	}, t.o.Areas...)
+	}
+	if studio {
+		all = append(all,
+			TeamArea{Key: AreaPapers, Label: "Business papers", Help: "Business cards, letterheads, email signatures and the details on them.",
+				Slugs: []string{brandstudio.SlugPapers, brandstudio.SlugDetails}},
+			TeamArea{Key: AreaSeals, Label: "Seals and stamps", Help: "Your company seal. Who sees it can also download it.",
+				Slugs: []string{brandstudio.SlugSeals}})
+	}
+	all = append(all, t.o.Areas...)
 	return slices.DeleteFunc(all, func(a TeamArea) bool { return len(a.Kinds) > 0 && !slices.Contains(a.Kinds, kind) })
 }
 
@@ -238,7 +250,7 @@ func addTeam(p *filament.Panel, o AgentOptions, group string, kind partners.Kind
 	if o.Team == nil {
 		return nil
 	}
-	areas := o.Team.areas(kind)
+	areas := o.Team.areas(kind, o.Studio != nil)
 	res := o.Team.screen(areas, group)
 	p.Resource(res)
 	p.ScreenAccess(o.Team.screenLevel(areas))

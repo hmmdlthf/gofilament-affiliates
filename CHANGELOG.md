@@ -7,8 +7,11 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ### Added
 - **My team** for agents, resellers and distributors (`AgentOptions.Team`, `NewTeam`): the owner adds employees, each
   with their own sign-in, and chooses area by area whether they see it, change it or don't have it. It holds for
-  screens, dashboard, AI apps and customers' own panels. Needs gofilament's `Panel.ScreenAccess`. See
+  screens, dashboard, AI apps, the brand studio (papers and seals apart) and customers' own panels. Needs gofilament's `Panel.ScreenAccess`. See
   [docs/partners.md](docs/partners.md#3b-my-team).
+- **Brand studio for partners.** `AgentOptions.Studio` adds *Seals & stamps*, *Business papers* and *Business details* to
+  the agent, reseller and distributor panels (gofilament's `pkg/brandstudio`): company and secretary seals, business
+  cards, letterheads, envelopes and email signatures for the partner's own business.
 - **Customer onboarding** for agents and resellers, and **Reseller onboarding** for distributors: the step each one is
   at, who is stuck, and what to do next, as a list and a board. The app says which steps its customers have done
   (`Options.CustomerSteps`, `Options.CustomerProgress`); partners add their own steps, a follow-up date, a note and who

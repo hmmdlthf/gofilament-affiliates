@@ -12,9 +12,11 @@ import (
 	"github.com/golaravel/gofilament-affiliates/billing"
 	"github.com/golaravel/gofilament-affiliates/partnerpanels"
 	"github.com/golaravel/gofilament-affiliates/partners"
+	"github.com/golaravel/gofilament/pkg/brandstudio"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/hmmdlthf/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/brandkit"
 	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
 	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 	"github.com/hmmdlthf/golaravel/pkg/invoice"
@@ -35,6 +37,9 @@ func (noBilling) BeforeRenewal(func(context.Context, *billing.Subscription)) {}
 func (noBilling) UsePricer(billing.PriceFunc)                                {}
 func (noBilling) Plans(context.Context) ([]*billing.Plan, error)             { return nil, nil }
 func (noBilling) Prices(context.Context, string) ([]*billing.Price, error)   { return nil, nil }
+
+// noDesigns is an empty brand studio.
+type noDesigns struct{ brandstudio.Store }
 
 // teamApp is a partner panel whose user is the bearer token: "1" owns it.
 type teamApp struct {
@@ -72,7 +77,13 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	if a.p, err = a.m.Apply(ctx, partners.Application{Kind: kind, Name: "Rita", Email: "rita@partner.test", Country: "gb"}); err != nil {
 		t.Fatal(err)
 	}
-	partnerOf := func(*filament.Context) (*partners.Partner, error) { return a.m.Partner(ctx, a.p.ID) }
+	partnerOf := func(*filament.Context) (*partners.Partner, error) {
+		pt, err := a.m.Partner(ctx, a.p.ID)
+		if pt != nil {
+			pt.TenantID = "org" // the brand studio's account
+		}
+		return pt, err
+	}
 	user := func(id string) *partnerpanels.TeamUser {
 		for i := range a.users {
 			if a.users[i].ID == id {
@@ -103,7 +114,12 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.opts = partnerpanels.AgentOptions{Team: a.team, PartnerOf: partnerOf}
+	// the app's own rule for the studio lets nobody but the owner in
+	owner := func(c *filament.Context) bool { return c.User() != nil && c.User().GetAuthIdentifier() == "1" }
+	only := brandstudio.Access{CanView: owner, CanManage: owner}
+	a.opts = partnerpanels.AgentOptions{Team: a.team, PartnerOf: partnerOf, Studio: &brandstudio.Config{
+		Store: noDesigns{}, Key: []byte("k"), FilesURL: "/files", Seals: only, Papers: only, BusinessDetails: only,
+		SaveBusiness: func(*filament.Context, string, brandkit.Business) error { return nil }}}
 	a.panel = filament.NewPanel("partner").Path("/p").TokenValidator(func(_ *filament.Context, token string) (auth.Authenticatable, error) {
 		if u := user(token); u == nil || !u.Active {
 			return nil, errors.New("unauthenticated")
@@ -157,7 +173,7 @@ func TestTeamScreen(t *testing.T) {
 	}
 
 	// a new employee, who gets a link to choose a password
-	sam := map[string]any{"name": "Sam", "email": "sam@partner.test", "title": "Sales", "area_customers": "change", "area_shops": "none",
+	sam := map[string]any{"name": "Sam", "email": "sam@partner.test", "title": "Sales", "area_customers": "change", "area_shops": "none", "area_papers": "see", "area_seals": "none",
 		"area_prices": "none", "area_earnings": "see", "area_program": "none", "area_books": "none"}
 	if code, out := a.do("1", "POST", team, sam); code >= 300 {
 		t.Fatal(code, out)
@@ -185,7 +201,7 @@ func TestTeamScreen(t *testing.T) {
 	}
 
 	// refused input reaches the field, and nothing is saved
-	if code, out := a.do("1", "POST", team, map[string]any{"name": "Two", "email": "ed@partner.test", "area_customers": "none", "area_shops": "none",
+	if code, out := a.do("1", "POST", team, map[string]any{"name": "Two", "email": "ed@partner.test", "area_customers": "none", "area_shops": "none", "area_papers": "see", "area_seals": "none",
 		"area_prices": "none", "area_earnings": "none", "area_program": "none", "area_books": "none"}); code != 422 || !strings.Contains(out, "already used") {
 		t.Fatal(code, out)
 	}
@@ -222,7 +238,7 @@ func TestTeamAreasCoverScreens(t *testing.T) {
 		if _, err := a.m.SaveMember(context.Background(), a.p.ID, "2", "1", func(x *partners.Member) error {
 			x.Limited = true
 			for _, k := range []string{partnerpanels.AreaCustomers, partnerpanels.AreaPrices, partnerpanels.AreaEarnings, partnerpanels.AreaProgram,
-				partners.AreaShops, "books"} {
+				partnerpanels.AreaPapers, partnerpanels.AreaSeals, partners.AreaShops, "books"} {
 				x.Areas[k] = partners.AreaChange
 			}
 			return nil
@@ -241,6 +257,50 @@ func TestTeamAreasCoverScreens(t *testing.T) {
 			t.Errorf("%s: only %d screens", kind, n)
 		}
 	}
+}
+
+// The owner's choice counts in the brand studio, not the app's own rule.
+func TestTeamStudio(t *testing.T) {
+	a := newTeamApp(t, partners.Reseller)
+	may := func(user, slug string) (see, change bool) {
+		see = a.panel.AccessTo(filamentContext(t, user), slug) != filament.ScreenHidden
+		for _, r := range a.panel.GetResources() {
+			if v, ok := r.(interface {
+				CanViewAnyRecords(*filament.Context) bool
+			}); ok && r.Slug() == slug {
+				see = see && v.CanViewAnyRecords(filamentContext(t, user))
+			}
+		}
+		code, out := a.do(user, "POST", "resources/"+slug, map[string]any{}) // 422: they may, but nothing is filled in
+		if code != 403 && code != 422 {
+			t.Fatalf("%s as %s: %d %s", slug, user, code, out)
+		}
+		return see, code == 422
+	}
+	check := func(user, slug string, wantSee, wantChange bool) {
+		t.Helper()
+		if see, change := may(user, slug); see != wantSee || change != wantChange {
+			t.Errorf("user %s on %s: sees %v, changes %v; want %v, %v", user, slug, see, change, wantSee, wantChange)
+		}
+	}
+	decide := func(papers, seals partners.AreaLevel) {
+		t.Helper()
+		if _, err := a.m.SaveMember(context.Background(), a.p.ID, "2", "1", func(x *partners.Member) error {
+			x.Limited = true
+			x.Areas[partnerpanels.AreaPapers], x.Areas[partnerpanels.AreaSeals] = papers, seals
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check("1", brandstudio.SlugSeals, true, true)
+	check("2", brandstudio.SlugPapers, false, false) // nobody decided: the app's rule
+	decide(partners.AreaChange, partners.AreaNone)
+	check("2", brandstudio.SlugPapers, true, true)
+	check("2", brandstudio.SlugSeals, false, false)
+	decide(partners.AreaNone, partners.AreaSee)
+	check("2", brandstudio.SlugPapers, false, false)
+	check("2", brandstudio.SlugSeals, true, false)
 }
 
 func TestTeamTools(t *testing.T) {
