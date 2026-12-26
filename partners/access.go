@@ -313,6 +313,9 @@ func (m *Manager) VerifyDelegation(ctx context.Context, token string) (*Delegati
 	if a, err := m.AttributionFor(ctx, g.TenantID); err != nil || a.PartnerID != p.ID {
 		return nil, fmt.Errorf("%w: no longer the customer's partner", ErrStatus)
 	}
+	if !m.mayWorkInShops(ctx, p.ID, tb.ID) {
+		return nil, fmt.Errorf("%w: the partner no longer lets you open customers' panels", ErrStatus)
+	}
 	d := &Delegation{GrantID: g.ID, Delegate: tb.Delegate, PartnerID: p.ID, PartnerName: p.Name, TenantID: g.TenantID,
 		TenantName: g.TenantID, Role: g.Role, ExpiresAt: time.Unix(tb.Exp, 0)}
 	if m.billing != nil {
@@ -335,7 +338,7 @@ func (m *Manager) Delegations(ctx context.Context, partnerID string, u Delegate)
 	if err != nil {
 		return nil, err
 	}
-	if !p.Status.Live() {
+	if !p.Status.Live() || !m.mayWorkInShops(ctx, p.ID, u.ID) {
 		return nil, nil
 	}
 	grants, _, err := m.AccessGrants(ctx, AccessQuery{PartnerID: p.ID, Status: AccessActive})

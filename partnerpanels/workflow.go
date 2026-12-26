@@ -33,6 +33,8 @@ func addProgram(m *filament.WorkflowMap, block *filament.WorkflowMapBlock, brand
 	m.Task(filament.MapScreen("partner-program", "program").Label("My program").Cell(0, 0).LeadsTo("partner-agreements"))
 	agreements := filament.MapScreen("partner-agreements", "program").Label("Agreements").Cell(1, 0)
 	m.Task(agreements)
+	// there with AgentOptions.Team
+	m.Task(filament.MapScreen(TeamSlug, "program").Label("My team").Icon("user-group").Cell(0, 1))
 	if brand {
 		agreements.LeadsTo("partner-brand")
 		m.Task(filament.MapScreen("partner-brand", "program").Label("My brand").Icon("color-swatch").Cell(1, 1))

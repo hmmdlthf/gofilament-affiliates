@@ -233,6 +233,45 @@ as everywhere else. The customer is told so when it accepts a reseller.
 
 Nothing needs a migration: the partner's part is kept as documents in `partners.Store`.
 
+## 3b. My team
+
+A partner's own employees sign in to its panel with their own account, and the owner decides what each may use. The app
+keeps the users; this package keeps the decisions (`Manager.Member`, `Members`, `SaveMember`) and applies them.
+
+```go
+team, err := partnerpanels.NewTeam(m, partnerpanels.TeamOptions{
+	Users:     …, // the workspace's users
+	Add:       …, // makes one with no rights outside the partner panel; returns the id
+	Update:    …, // name and email
+	SetActive: …, // may they sign in; end their sessions
+	SendLink:  …, // emails a link to choose a password; nil: the owner types one
+	IsOwner:   …, // the only ones who see and change My team
+	Areas:     []partnerpanels.TeamArea{{Key: "books", Label: "Accounting", Slugs: []string{"books-journal"}}}, // the app's own screens
+})
+partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
+```
+
+| Area | Screens |
+|---|---|
+| `customers` | customers or resellers, onboarding, invitations, transfers, referral links |
+| `shops` (resellers) | opening customers' own panels: yes or no |
+| `prices` (resellers, distributors) | prices, customer invoices, price lists, resellers' statements |
+| `earnings` | commissions, payouts, statements, bills, payment details |
+| `program` | details, agreements, brand, themes |
+| `papers` (with `Studio`) | business papers and the details on them |
+| `seals` (with `Studio`) | seals and stamps |
+
+- Each area is *Not shown*, *Can see* or *Can see and change*. The panel applies it to screens with gofilament's
+  `Panel.ScreenAccess`, and so do the dashboard's widgets, `AgentTools`, `ResellerTools`, `DistributorTools` and
+  delegated access: a session in a customer's panel ends when its owner takes `shops` away.
+- Users nobody decided about may use every screen but My team, as before. `Team.Limited` tells them apart, for an app
+  whose own screens had a rule before.
+- In the brand studio the owner's choice replaces `brandstudio.Access` for limited members; it stays for everyone else.
+- A screen in no area is hidden from limited members. Give every screen you add to the panel an area.
+- People are never deleted: *Stop access* ends their sign-in, and what they did stays.
+- With a team, *In charge* on the onboarding screen is a list of its people.
+- Nothing needs a migration.
+
 ## 4. Agreements
 
 - **Versions.** Each kind has its documents (`key`: `partner` is the one needed for onboarding; add `dpa`, `brand` ... as you like). Publishing makes a new version, and versions are never edited.

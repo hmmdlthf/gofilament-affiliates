@@ -529,6 +529,8 @@ type DistributorResources struct {
 	// list of the ones that need the distributor now.
 	Onboarding *filament.BaseResource[*OnboardingRow]
 	Waiting    *widgets.TableWidget
+	// Team is there with AgentOptions.Team.
+	Team *filament.BaseResource[*TeamRow]
 }
 
 // Distributor adds a distributor's screens to its org's panel: its program
@@ -578,6 +580,7 @@ func Distributor(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) D
 	r.Onboarding, r.Waiting = onboardingScreen(m, o, group, partners.Distributor)
 	p.Resource(r.Onboarding)
 	r.Themes = addThemes(p, m, o, partners.Distributor)
+	r.Team = addTeam(p, o, group, partners.Distributor)
 	r.Studio = addStudio(p, m, o)
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Waiting, r.Progress)

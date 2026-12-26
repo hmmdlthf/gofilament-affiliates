@@ -44,6 +44,8 @@ func addStudio(p *filament.Panel, m *partners.Manager, o AgentOptions) StudioRes
 			return StudioBusiness(pt), nil
 		}
 	}
+	cfg.Seals, cfg.Papers = o.studioAccess(AreaSeals, cfg.Seals), o.studioAccess(AreaPapers, cfg.Papers)
+	cfg.BusinessDetails = o.studioAccess(AreaPapers, cfg.BusinessDetails)
 	s, err := brandstudio.New(cfg)
 	if err != nil {
 		panic(err) // the app left out something New needs
@@ -55,6 +57,23 @@ func addStudio(p *filament.Panel, m *partners.Manager, o AgentOptions) StudioRes
 		p.Resource(r.Details)
 	}
 	return r
+}
+
+// studioAccess is what the owner chose for a member (My team), and the app's
+// own rule for everyone else.
+func (o AgentOptions) studioAccess(area string, own brandstudio.Access) brandstudio.Access {
+	if o.Team == nil {
+		return own
+	}
+	rule := func(own func(*filament.Context) bool, may func(partners.AreaLevel) bool) func(*filament.Context) bool {
+		return func(ctx *filament.Context) bool {
+			if o.Team.Limited(ctx) {
+				return may(o.Team.Level(ctx, area))
+			}
+			return own == nil || own(ctx)
+		}
+	}
+	return brandstudio.Access{CanView: rule(own.CanView, partners.AreaLevel.Sees), CanManage: rule(own.CanManage, partners.AreaLevel.Changes)}
 }
 
 // StudioBusiness is what a partner's record says about its business. The
