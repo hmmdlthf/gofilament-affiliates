@@ -53,6 +53,8 @@ func AgentMap() *filament.WorkflowMap {
 		Block(filament.MapBlock("earnings", "Earnings").At(0, 1).Span(3, 1).Icon("banknotes")).
 		// there with AgentOptions.Leads
 		Task(filament.MapScreen(LeadsSlug, "customers").Label("Leads").Icon("phone").LeadsTo("referral-codes")).
+		// there with AgentOptions.SalesKit
+		Task(filament.MapScreen(SalesKitSlug, "customers").Label("Sales kit").Icon("presentation-chart-bar").LeadsTo("referral-codes")).
 		Task(filament.MapScreen("referral-codes", "customers").Label("Referral links").LeadsTo("referred-customers")).
 		Task(filament.MapScreen("referred-customers", "customers").Label("My customers").LeadsTo(CustomerOnboardingSlug)).
 		Task(filament.MapScreen(CustomerOnboardingSlug, "customers").Label("Onboarding").Icon("clipboard-document-check").
@@ -75,6 +77,8 @@ func ResellerMap() *filament.WorkflowMap {
 		Block(filament.MapBlock("earnings", "Earnings & bills").At(0, 2).Span(3, 1).Icon("banknotes")).
 		// there with AgentOptions.Leads
 		Task(filament.MapScreen(LeadsSlug, "customers").Label("Leads").Icon("phone").Cell(0, 1).LeadsTo("partner-customers")).
+		// there with AgentOptions.SalesKit
+		Task(filament.MapScreen(SalesKitSlug, "customers").Label("Sales kit").Icon("presentation-chart-bar").Cell(2, 1).LeadsTo("partner-customers")).
 		Task(filament.MapScreen("customer-invitations", "customers").Label("Invite a customer").Opens(filament.MapCreate).Cell(0, 0).
 			LeadsTo("partner-customers")).
 		Task(filament.MapScreen("partner-customers", "customers").Label("My customers").Cell(1, 0).
@@ -109,6 +113,8 @@ func DistributorMap() *filament.WorkflowMap {
 		// there with AgentOptions.Leads
 		Task(filament.MapScreen(ResellerLeadsSlug, "resellers").Label("Future resellers").Icon("building-office").LeadsTo("my-resellers")).
 		Task(filament.MapScreen(LeadsSlug, "resellers").Label("Shop leads").Icon("phone").LeadsTo("my-resellers")).
+		// there with AgentOptions.SalesKit
+		Task(filament.MapScreen(SalesKitSlug, "resellers").Label("Sales kit").Icon("presentation-chart-bar").LeadsTo("my-resellers")).
 		Task(filament.MapScreen("partner-price-lists", "resellers").Label("Price lists").LeadsTo("my-resellers")).
 		Task(filament.MapScreen("my-resellers", "resellers").Label("My resellers").LeadsTo(ResellerOnboardingSlug, "reseller-statements", "partner-commissions")).
 		Task(filament.MapScreen(ResellerOnboardingSlug, "resellers").Label("Onboarding").Icon("clipboard-document-check")).

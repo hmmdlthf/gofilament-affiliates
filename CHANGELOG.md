@@ -5,6 +5,11 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Sales kit** for agents, resellers and distributors (`AgentOptions.SalesKit`, gofilament's `pkg/saleskit`): the app's
+  messages, presentations and price sheets with the partner's own link, name and prices in them, and messages the partner
+  writes itself. In *My team* it has an area of its own. AI apps get `sales_kit_list` and `sales_kit_save`.
+  `SellingOptions.Seller` is the partner as it sells today, for public pages. See
+  [docs/partners.md](docs/partners.md#sales-kit).
 - **Leaflets and banners to sell with.** With `Studio.Items`, agents, resellers and distributors make leaflets, posters,
   online posts, banners and billboards for the platform, with their own name, contact details, link and prices.
   `SellingItems` builds the items from the app's subjects, `Manager.PlanOffers` is what a partner's new customers pay for

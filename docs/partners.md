@@ -254,6 +254,7 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 | Area | Screens |
 |---|---|
 | `leads` (with `Leads`) | leads: only the ones they are in charge of |
+| `sales-kit` (with `SalesKit`) | the sales kit; who may change it writes the partner's own messages |
 | `customers` | customers or resellers, onboarding, invitations, transfers, referral links |
 | `shops` (resellers) | opening customers' own panels: yes or no |
 | `prices` (resellers, distributors) | prices, customer invoices, price lists, resellers' statements |
@@ -733,6 +734,28 @@ err = partnerpanels.RemindLeads(ctx, m, l, func(p *partners.Partner, due []*lead
   on to their resellers. The reseller gets who it is, not the notes, and the distributor sees the stage it reaches.
 - `WinLead` finds the lead by email address, for resellers also by phone. A shop that signs up with another address is
   marked by hand.
+
+### Sales kit
+
+`AgentOptions.SalesKit` adds what partners sell with, next to the leaflets of the brand studio (gofilament's `pkg/saleskit`): messages to copy or send with WhatsApp, presentations, price sheets.
+
+```go
+selling := partnerpanels.SellingOptions{Website: siteOf} // the same as the leaflets'
+opts.SalesKit = &partnerpanels.SalesKitOptions{
+    Selling: selling, Kit: saleskit.New(store), // golaravel's pkg/saleskit: the partner's own messages
+    Ready: func(ctx context.Context, s partnerpanels.Seller) ([]screens.Item, error) {
+        return []screens.Item{
+            {ID: "hello", Kind: screens.KindMessage, Title: "First hello", Text: "Hello! I'm {name}. Prices start at {price}.\n{link}"},
+            {ID: "deck", Kind: "Presentation", Title: "For shops", Link: deckOf(s.Partner)},
+        }, nil
+    },
+    Values: func(ctx context.Context, s partnerpanels.Seller) map[string]string { return map[string]string{"price": lowest(s)} },
+}
+```
+
+- `{link}` is an agent's referral link or a reseller's own site, `{name}` the partner. Without a link, the line it is in is left out: a reseller's customer is never sent to the platform.
+- Everything is made when it is used, so a new price or brand reaches it at once. For a public page such as a presentation, `SellingOptions.Seller(ctx, m, org)` gives the seller again; `partners.ErrNotFound` means they no longer sell, so show nothing.
+- A partner who is suspended or terminated has no kit.
 
 ### Salaries
 

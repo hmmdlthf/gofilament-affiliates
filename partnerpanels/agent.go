@@ -17,6 +17,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/saleskit"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/golaravel/gofilament/pkg/widgets"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
@@ -67,6 +68,9 @@ type AgentOptions struct {
 	// future resellers too, and pass leads on to their resellers. Call
 	// WinLead and RemindLeads for the rest. nil: no such screens.
 	Leads *leads.Config
+	// SalesKit adds messages, presentations and price sheets to sell with,
+	// with the partner's own link and prices in them. nil: no such screen.
+	SalesKit *SalesKitOptions
 	// AI is what AI apps need to read and change the brand screens
 	// ("partner-brand", "reseller-brands") through the panel's connector:
 	// what the provider (ResellerTools, DistributorTools) gets.
@@ -106,6 +110,8 @@ type AgentResources struct {
 	Salaries *payroll.Screens
 	// Leads is there with AgentOptions.Leads.
 	Leads *LeadScreens
+	// SalesKit is there with AgentOptions.SalesKit.
+	SalesKit *saleskit.Screens
 }
 
 // Agent adds an agent's screens to the partner org's panel (a tenant panel
@@ -138,6 +144,7 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Waiting)
 	r.Leads = addLeads(p, m, o, partners.Agent)
+	r.SalesKit = addSalesKit(p, m, o)
 	p.Widgets(r.Progress)
 	if m.Enabled(partners.Agent) {
 		p.Widgets(r.Share)

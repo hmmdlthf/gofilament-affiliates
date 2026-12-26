@@ -13,6 +13,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/saleskit"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/golaravel/gofilament/pkg/widgets"
 	"github.com/hmmdlthf/golaravel/pkg/invoice"
@@ -55,7 +56,9 @@ type ResellerResources struct {
 	// Salaries is there with AgentOptions.Salaries, and serves the payslips.
 	Salaries *payroll.Screens
 	// Leads is there with AgentOptions.Leads.
-	Leads    *LeadScreens
+	Leads *LeadScreens
+	// SalesKit is there with AgentOptions.SalesKit.
+	SalesKit *saleskit.Screens
 	Stats    *widgets.StatsOverviewWidget
 	Progress *widgets.ProgressWidget
 }
@@ -106,6 +109,7 @@ func Reseller(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) Rese
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Waiting)
 	r.Leads = addLeads(p, m, o, partners.Reseller)
+	r.SalesKit = addSalesKit(p, m, o)
 	p.Widgets(r.Progress)
 	partnerMenu(p, o, ResellerMenu()...)
 	partnerWorkflow(p, o, ResellerMap())

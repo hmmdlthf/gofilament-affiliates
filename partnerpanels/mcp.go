@@ -350,7 +350,7 @@ func ResellerTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) mcp
 		}
 		return it
 	}
-	return o.limitTools(mcp.Set{Tools: slices.Concat(leadTools(m, o, to, group, partners.Reseller, reseller), customerManageTools(m, o, to, group), []mcp.Tool{
+	return o.limitTools(mcp.Set{Tools: slices.Concat(leadTools(m, o, to, group, partners.Reseller, reseller), salesKitTools(m, o, to, group, partners.Reseller, reseller), customerManageTools(m, o, to, group), []mcp.Tool{
 		{
 			Name: "customers_list", Title: "List your customers", Group: group, Ability: to.ability("partner-customers.viewAny"),
 			Description: "The customers you look after: plan, price, status, next renewal and the access you have to their workspace. " +
@@ -475,7 +475,7 @@ func DistributorTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) 
 		}
 		return d, nil
 	}
-	return o.limitTools(mcp.Set{Tools: slices.Concat(leadTools(m, o, to, group, partners.Distributor, distributor), resellerManageTools(m, o, to, group), []mcp.Tool{
+	return o.limitTools(mcp.Set{Tools: slices.Concat(leadTools(m, o, to, group, partners.Distributor, distributor), salesKitTools(m, o, to, group, partners.Distributor, distributor), resellerManageTools(m, o, to, group), []mcp.Tool{
 		onboardingTool(m, o, to, group, partners.Distributor, distributor),
 		statementsTool(m, o, to, group, true, distributor),
 		{
@@ -539,7 +539,7 @@ func AgentTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) mcp.Pr
 	o = o.withDefaults(m)
 	group := payment.Pick(to.Group, o.NavigationGroup, "Partner program")
 	agent := hasPartner(m, o, "")
-	return o.limitTools(mcp.Set{Tools: slices.Concat(leadTools(m, o, to, group, partners.Agent, hasPartner(m, o, partners.Agent)), []mcp.Tool{
+	return o.limitTools(mcp.Set{Tools: slices.Concat(leadTools(m, o, to, group, partners.Agent, hasPartner(m, o, partners.Agent)), salesKitTools(m, o, to, group, partners.Agent, hasPartner(m, o, partners.Agent)), []mcp.Tool{
 		onboardingTool(m, o, to, group, partners.Agent, hasPartner(m, o, partners.Agent)),
 		commissionsTool(m, o, to, group, agent),
 		payoutsTool(m, o, to, group, agent),

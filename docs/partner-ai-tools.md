@@ -36,6 +36,8 @@ Pass the same `AgentOptions` the screens got.
 | | `commissions_list`, `payouts_list` | the agent's commissions (`status`, `search`) and payouts, as its screens |
 | all three | `leads_list` | who may become a customer (a distributor's `list`: `customers` or `resellers`), the stage, the follow-up and the last notes |
 | all three | `leads_add`, `leads_note` | writes down a lead, a talk, a follow-up or a new stage; sends nothing |
+| all three | `sales_kit_list` | messages, presentations and price sheets with the partner's own link and prices |
+| all three | `sales_kit_save` | adds or changes one of the partner's own messages; sends nothing |
 | all three | `onboarding_list` | the step each customer (a distributor's: reseller) is at, who needs attention and why |
 
 Lists take `limit` (1–50, default 20) and `cursor` and return `{items, next_cursor, total}`. Money is a decimal
