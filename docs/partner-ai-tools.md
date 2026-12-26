@@ -38,6 +38,8 @@ Pass the same `AgentOptions` the screens got.
 | all three | `leads_add`, `leads_note` | writes down a lead, a talk, a follow-up or a new stage; sends nothing |
 | all three | `sales_kit_list` | messages, presentations and price sheets with the partner's own link and prices |
 | all three | `sales_kit_save` | adds or changes one of the partner's own messages; sends nothing |
+| all three | `demo_shops_list` | demo shops to show: which are ready, their address and sign-in |
+| all three | `demo_shops_make` | makes a demo shop, or makes it again; everything done in the old one goes |
 | all three | `onboarding_list` | the step each customer (a distributor's: reseller) is at, who needs attention and why |
 
 Lists take `limit` (1–50, default 20) and `cursor` and return `{items, next_cursor, total}`. Money is a decimal

@@ -63,6 +63,7 @@ type teamApp struct {
 	users []partnerpanels.TeamUser
 	sent  []string
 	leads *talks.Leads
+	demos partnerpanels.DemoOptions
 }
 
 func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
@@ -137,12 +138,14 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	// the app's own rule for the studio lets nobody but the owner in
 	owner := func(c *filament.Context) bool { return c.User() != nil && c.User().GetAuthIdentifier() == "1" }
 	only := brandstudio.Access{CanView: owner, CanManage: owner}
+	a.demos = partnerpanels.DemoOptions{Make: func(context.Context, string, string) error { return nil },
+		List: func(context.Context, string) ([]partnerpanels.Demo, error) { return nil, nil }}
 	a.opts = partnerpanels.AgentOptions{Team: a.team, PartnerOf: partnerOf, Studio: &brandstudio.Config{
 		Store: noDesigns{}, Key: []byte("k"), FilesURL: "/files", Seals: only, Papers: only, BusinessDetails: only, Marketing: only,
 		Items:        partnerpanels.SellingItems(a.m, partnerpanels.SellingOptions{}),
 		SaveBusiness: func(*filament.Context, string, brandkit.Business) error { return nil }},
 		Leads: &leads.Config{Leads: a.leads},
-		SalesKit: &partnerpanels.SalesKitOptions{Kit: texts.New(&records.MemoryStore{}),
+		SalesKit: &partnerpanels.SalesKitOptions{Demos: &a.demos, Kit: texts.New(&records.MemoryStore{}),
 			Ready: func(_ context.Context, s partnerpanels.Seller) ([]saleskit.Item, error) {
 				return []saleskit.Item{{ID: "hello", Kind: saleskit.KindMessage, Title: "First hello", Text: "{name} sells {app}.\n{link}"},
 					{ID: "deck", Kind: "Presentation", Title: "For shops", Link: "https://app.test/deck/" + s.Partner.ID}}, nil

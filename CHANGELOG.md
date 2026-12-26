@@ -5,6 +5,9 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Demo shops** for agents, resellers and distributors (`SalesKitOptions.Demos`): workspaces full of examples that the
+  partner makes with one press, opens on a phone and sends to customers. AI apps get `demo_shops_list` and
+  `demo_shops_make`. See [docs/partners.md](docs/partners.md#demo-shops).
 - **Sales kit** for agents, resellers and distributors (`AgentOptions.SalesKit`, gofilament's `pkg/saleskit`): the app's
   messages, presentations and price sheets with the partner's own link, name and prices in them, and messages the partner
   writes itself. In *My team* it has an area of its own. AI apps get `sales_kit_list` and `sales_kit_save`.
