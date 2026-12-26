@@ -287,7 +287,8 @@ func (x *Metrics) Value(c Criterion) int64 {
 
 // Metrics computes a partner's numbers: paid revenue of its customers from
 // commission records (test-mode payments excluded), customers from its
-// attributions.
+// attributions. A distributor has no customers of its own: its resellers'
+// customers count, and its revenue is what they paid at its price.
 func (m *Manager) Metrics(ctx context.Context, partnerID string) (*Metrics, error) {
 	p, err := m.Partner(ctx, partnerID)
 	if err != nil {
@@ -308,16 +309,29 @@ func (m *Manager) Metrics(ctx context.Context, partnerID string) (*Metrics, erro
 		}
 		x.MonthsInProgram = max(x.MonthsInProgram, 0)
 	}
-	attrs, _, err := find[Attribution](ctx, m.store, kindAttribution, Filter{K3: p.ID})
+	attrs, err := m.customersOf(ctx, p)
 	if err != nil {
 		return nil, err
 	}
 	yearAgo, quarterAgo := now.AddDate(-1, 0, 0), now.AddDate(0, -3, 0)
+	// a customer that moved between a distributor's resellers isn't new to it
+	first := map[string]*Attribution{}
+	for _, a := range attrs {
+		if f := first[a.TenantID]; f == nil || a.StartedAt.Before(f.StartedAt) {
+			first[a.TenantID] = a
+		}
+	}
 	newAttr := map[string]bool{}
 	for _, a := range attrs {
-		if a.StartedAt.After(quarterAgo) {
-			x.NewCustomers++
+		won := a
+		if p.Kind == Distributor {
+			won = first[a.TenantID]
+		}
+		if won.StartedAt.After(quarterAgo) {
 			newAttr[a.ID] = true
+			if won == a {
+				x.NewCustomers++
+			}
 		}
 		if a.Live() && m.billing != nil {
 			if s, err := m.billing.LiveSubscription(ctx, a.TenantID); err == nil && s != nil {
@@ -343,6 +357,27 @@ func (m *Manager) Metrics(ctx context.Context, partnerID string) (*Metrics, erro
 		}
 	}
 	return x, nil
+}
+
+// customersOf are the attributions that count for a partner: its own, or
+// those of all a distributor's resellers.
+func (m *Manager) customersOf(ctx context.Context, p *Partner) ([]*Attribution, error) {
+	of := []*Partner{p}
+	if p.Kind == Distributor {
+		var err error
+		if of, err = m.Resellers(ctx, p.ID); err != nil {
+			return nil, err
+		}
+	}
+	var out []*Attribution
+	for _, r := range of {
+		list, _, err := find[Attribution](ctx, m.store, kindAttribution, Filter{K3: r.ID})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, list...)
+	}
+	return out, nil
 }
 
 // Qualifies reports whether metrics meet a tier's criteria (a tier with

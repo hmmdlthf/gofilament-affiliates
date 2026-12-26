@@ -327,6 +327,10 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
   | `certified` | the training step is done |
   | `months_in_program` | whole months since activation |
 
+  A distributor has no customers of its own, so its resellers' customers count for it (a customer that moves between
+  them isn't new). Its revenue is what the platform collected for it from `partner_price` resellers; what `partner_bills`
+  resellers owe it isn't counted, so prefer customer counts for distributors.
+
 - **The review** runs monthly or quarterly from `RunDue`, or on demand (*Review tier*):
   - upgrades apply at once;
   - missing the current tier's criteria is a warning, and *downgrade after* misses in a row (default 2) downgrades;

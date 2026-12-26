@@ -122,6 +122,9 @@ All notable changes to **gofilament-affiliates** are documented here. The format
   are unchanged.
 
 ### Fixed
+- **Distributors move up by themselves.** Tier criteria counted only customers of the partner itself, and a distributor
+  has none, so every distributor stayed on the lowest tier and lost a better one after two reviews. Its resellers'
+  customers count now, in reviews and in *Next tier*.
 - Search works on MySQL. It failed there with an SQL error, in affiliates and partners.
 
 ## [v0.7.0] - 2026-12-23
