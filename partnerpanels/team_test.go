@@ -135,7 +135,8 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	owner := func(c *filament.Context) bool { return c.User() != nil && c.User().GetAuthIdentifier() == "1" }
 	only := brandstudio.Access{CanView: owner, CanManage: owner}
 	a.opts = partnerpanels.AgentOptions{Team: a.team, PartnerOf: partnerOf, Studio: &brandstudio.Config{
-		Store: noDesigns{}, Key: []byte("k"), FilesURL: "/files", Seals: only, Papers: only, BusinessDetails: only,
+		Store: noDesigns{}, Key: []byte("k"), FilesURL: "/files", Seals: only, Papers: only, BusinessDetails: only, Marketing: only,
+		Items:        partnerpanels.SellingItems(a.m, partnerpanels.SellingOptions{}),
 		SaveBusiness: func(*filament.Context, string, brandkit.Business) error { return nil }},
 		Leads:    &leads.Config{Leads: a.leads},
 		Salaries: &payroll.Config{Payroll: pr, Key: []byte("k"), FilesURL: "/payslips"},
@@ -193,7 +194,7 @@ func TestTeamScreen(t *testing.T) {
 	}
 
 	// a new employee, who gets a link to choose a password
-	sam := map[string]any{"name": "Sam", "email": "sam@partner.test", "title": "Sales", "area_customers": "change", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_salaries": "none", "area_seals": "none",
+	sam := map[string]any{"name": "Sam", "email": "sam@partner.test", "title": "Sales", "area_customers": "change", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_marketing": "none", "area_salaries": "none", "area_seals": "none",
 		"area_prices": "none", "area_earnings": "see", "area_program": "none", "area_books": "none"}
 	if code, out := a.do("1", "POST", team, sam); code >= 300 {
 		t.Fatal(code, out)
@@ -221,7 +222,7 @@ func TestTeamScreen(t *testing.T) {
 	}
 
 	// refused input reaches the field, and nothing is saved
-	if code, out := a.do("1", "POST", team, map[string]any{"name": "Two", "email": "ed@partner.test", "area_customers": "none", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_salaries": "none", "area_seals": "none",
+	if code, out := a.do("1", "POST", team, map[string]any{"name": "Two", "email": "ed@partner.test", "area_customers": "none", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_marketing": "none", "area_salaries": "none", "area_seals": "none",
 		"area_prices": "none", "area_earnings": "none", "area_program": "none", "area_books": "none"}); code != 422 || !strings.Contains(out, "already used") {
 		t.Fatal(code, out)
 	}
@@ -258,7 +259,7 @@ func TestTeamAreasCoverScreens(t *testing.T) {
 		if _, err := a.m.SaveMember(context.Background(), a.p.ID, "2", "1", func(x *partners.Member) error {
 			x.Limited = true
 			for _, k := range []string{partnerpanels.AreaCustomers, partnerpanels.AreaPrices, partnerpanels.AreaEarnings, partnerpanels.AreaProgram,
-				partnerpanels.AreaPapers, partnerpanels.AreaSeals, partnerpanels.AreaSalaries, partnerpanels.AreaLeads, partners.AreaShops, "books"} {
+				partnerpanels.AreaPapers, partnerpanels.AreaSeals, partnerpanels.AreaSalaries, partnerpanels.AreaLeads, partnerpanels.AreaMarketing, partners.AreaShops, "books"} {
 				x.Areas[k] = partners.AreaChange
 			}
 			return nil
@@ -318,6 +319,14 @@ func TestTeamStudio(t *testing.T) {
 	decide(partners.AreaChange, partners.AreaNone)
 	check("2", brandstudio.SlugPapers, true, true)
 	check("2", brandstudio.SlugSeals, false, false)
+	check("2", brandstudio.SlugMarketing, false, false)
+	if _, err := a.m.SaveMember(context.Background(), a.p.ID, "2", "1", func(x *partners.Member) error {
+		x.Areas[partnerpanels.AreaMarketing] = partners.AreaChange
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	check("2", brandstudio.SlugMarketing, true, true)
 	decide(partners.AreaNone, partners.AreaSee)
 	check("2", brandstudio.SlugPapers, false, false)
 	check("2", brandstudio.SlugSeals, true, false)

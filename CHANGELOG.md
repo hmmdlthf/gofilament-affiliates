@@ -5,6 +5,10 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Leaflets and banners to sell with.** With `Studio.Items`, agents, resellers and distributors make leaflets, posters,
+  online posts, banners and billboards for the platform, with their own name, contact details, link and prices.
+  `SellingItems` builds the items from the app's subjects, `Manager.PlanOffers` is what a partner's new customers pay for
+  each plan. In *My team* it has an area of its own. See [docs/partners.md](docs/partners.md#brand-studio).
 - **Leads** for agents, resellers and distributors (`AgentOptions.Leads`, gofilament's `pkg/leads`): who may become a
   customer, from the first talk to won or lost, with follow-ups. Resellers make offers at their own prices. Distributors
   also have a list of future resellers, and pass shops on to their resellers. `WinLead` closes a lead when the customer

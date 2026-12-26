@@ -33,10 +33,11 @@ const (
 	AreaPrices    = "prices"
 	AreaEarnings  = "earnings"
 	AreaProgram   = "program"
-	AreaPapers    = "papers"   // with AgentOptions.Studio
-	AreaSeals     = "seals"    // with AgentOptions.Studio
-	AreaSalaries  = "salaries" // with AgentOptions.Salaries
-	AreaLeads     = "leads"    // with AgentOptions.Leads
+	AreaPapers    = "papers"    // with AgentOptions.Studio
+	AreaSeals     = "seals"     // with AgentOptions.Studio
+	AreaSalaries  = "salaries"  // with AgentOptions.Salaries
+	AreaLeads     = "leads"     // with AgentOptions.Leads
+	AreaMarketing = "marketing" // with AgentOptions.Studio.Items
 )
 
 // TeamUser is a user of the partner's workspace, as the app knows them.
@@ -144,6 +145,10 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 	all = append(all,
 		TeamArea{Key: AreaProgram, Label: "My program", Help: "Your details, agreements, brand, themes and seasonal looks.",
 			Slugs: []string{"partner-program", "partner-agreements", "partner-brand", "panel-themes", "customer-themes", "seasonal-looks"}})
+	if o.Studio != nil && o.Studio.Items.Find != nil {
+		all = append(all, TeamArea{Key: AreaMarketing, Label: "Leaflets and banners", Help: "What you sell with: leaflets, posters, posts and banners.",
+			Slugs: []string{brandstudio.SlugMarketing}})
+	}
 	if o.Studio != nil {
 		all = append(all,
 			TeamArea{Key: AreaPapers, Label: "Business papers", Help: "Business cards, letterheads, email signatures and the details on them.",
