@@ -21,6 +21,7 @@ func AgentMenu() []*filament.NavigationGroupDef {
 		filament.NavGroup("Customers", "referral-codes", "referred-customers", CustomerOnboardingSlug).Icon("users"),
 		filament.NavGroup("Earnings", "partner-commissions", "partner-payouts", "partner-statement",
 			"partner-payout-account").Icon("banknotes"),
+		filament.NavGroup("My team", TeamSlug).Icon("user-group"),
 		filament.NavGroup("My program", "partner-program", "partner-agreements", "panel-themes").Icon("identification"),
 		studioMenu(),
 	}
@@ -33,6 +34,7 @@ func ResellerMenu() []*filament.NavigationGroupDef {
 		filament.NavGroup("Prices & invoices", "your-prices", "customer-prices", "customer-invoices", "my-prices").Icon("tag"),
 		filament.NavGroup("Earnings & bills", "partner-commissions", "partner-payouts", "partner-statement",
 			"partner-money", "partner-statements", "partner-payment", "partner-payout-account").Icon("banknotes"),
+		filament.NavGroup("My team", TeamSlug).Icon("user-group"),
 		filament.NavGroup("My program", "partner-program", "partner-agreements", "partner-brand",
 			"panel-themes", "customer-themes", "seasonal-looks").Icon("identification"),
 		studioMenu(),
@@ -45,6 +47,7 @@ func DistributorMenu() []*filament.NavigationGroupDef {
 		filament.NavGroup("Resellers", "my-resellers", ResellerOnboardingSlug, "reseller-brands", "partner-price-lists", "reseller-statements").Icon("office-building"),
 		filament.NavGroup("Earnings & bills", "partner-commissions", "partner-payouts", "partner-statements",
 			"partner-payment", "partner-payout-account").Icon("banknotes"),
+		filament.NavGroup("My team", TeamSlug).Icon("user-group"),
 		filament.NavGroup("My program", "partner-program", "partner-agreements", "partner-brand",
 			"panel-themes", "customer-themes", "seasonal-looks").Icon("identification"),
 		studioMenu(),

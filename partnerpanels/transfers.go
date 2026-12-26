@@ -333,7 +333,7 @@ func myAccess(m *partners.Manager, o AgentOptions, group string) *filament.BaseR
 		rows := make([]*AccessRow, len(list))
 		for i, g := range list {
 			rows[i] = accessRow(ctx.GoContext(), m, g)
-			if o.OpenCustomer != nil && g.Live(m.Now()) {
+			if o.OpenCustomer != nil && g.Live(m.Now()) && o.Team.Level(ctx, partners.AreaShops).Changes() {
 				if tok, err := m.DelegationToken(ctx.GoContext(), g.ID, delegateOf(ctx)); err == nil {
 					rows[i].OpenLink = o.OpenCustomer(tok)
 				}

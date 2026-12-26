@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -257,7 +258,7 @@ func onboardingScreen(m *partners.Manager, o AgentOptions, group string, kind pa
 					return out
 				}),
 			help(forms.DatePicker("next_at").Label("Follow up on"), "You get a reminder that day. Until then they don't count as stuck."),
-			forms.TextInput("owner").Label("In charge").HelperText("Who in your team."),
+			inCharge(o),
 			forms.Textarea("note").Label("Note"),
 		))
 	})
@@ -407,10 +408,10 @@ func onboardingScreen(m *partners.Manager, o AgentOptions, group string, kind pa
 			}
 			return out
 		})
-	w.Span(3).Key("partner-onboarding").VisibleWhen(func(ctx *filament.Context) bool {
+	w.Span(3).Key("partner-onboarding").VisibleWhen(o.sees(AreaCustomers, func(ctx *filament.Context) bool {
 		list, _ := rows(ctx)
 		return len(list) > 0 && list[0].State == stateAttention // they come first
-	})
+	}))
 	return res, w
 }
 
@@ -474,4 +475,33 @@ func onboardingTool(m *partners.Manager, o AgentOptions, to ToolOptions, group s
 			return listResult(pageOf(items, page, limit), page, limit, len(items)), nil
 		},
 	}
+}
+
+// inCharge is who looks after the customer: someone of the team, or any name
+// when the panel has no My team.
+func inCharge(o AgentOptions) forms.Component {
+	if o.Team == nil {
+		return forms.TextInput("owner").Label("In charge").HelperText("Who in your team.")
+	}
+	f := forms.Select("owner").OptionsUsing(func(ctx context.Context) []forms.Option {
+		names := o.Team.names(ctx)
+		// a name typed before, or of someone who left, stays
+		if fc := filament.FromContext(ctx); fc != nil {
+			if p, err := o.PartnerOf(fc); err == nil {
+				used, _ := o.Team.m.JourneyOwners(ctx, p.ID)
+				for _, n := range used {
+					if !slices.Contains(names, n) {
+						names = append(names, n)
+					}
+				}
+			}
+		}
+		out := make([]forms.Option, len(names))
+		for i, n := range names {
+			out[i] = forms.Option{Value: n, Label: n}
+		}
+		return out
+	}).Label("In charge")
+	f.HelperText("Who in your team.")
+	return f
 }

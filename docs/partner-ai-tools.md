@@ -55,6 +55,8 @@ resellers' brands): `list`, `get`, `form`, `update`, and `action` with `verify` 
   asks the person first, with what will happen.
 - Every one works on the signed-in partner's own records only: a customer it is the partner of now, its own
   invitations, a reseller whose distributor it is. A suspended partner can't use them.
+- With `AgentOptions.Team`, an employee whose access the owner limited has the tools of their areas only, and the ones
+  that change something only where they may change it. A tool in no area is refused.
 - `ToolOptions.EmailOff` lets an app without email refuse the tools that only work through one.
 
 ## Permissions

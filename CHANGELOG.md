@@ -8,6 +8,10 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 - **Seasonal looks.** With `ThemeOptions.Seasons`, resellers and distributors put a seasonal look (snow at Christmas,
   lanterns at Vesak) on top of one account's theme: a reseller on its customers, a distributor on its resellers and
   their customers. Agents don't get the screen.
+- **My team** for agents, resellers and distributors (`AgentOptions.Team`, `NewTeam`): the owner adds employees, each
+  with their own sign-in, and chooses area by area whether they see it, change it or don't have it. It holds for
+  screens, dashboard, AI apps, the brand studio (papers and seals apart) and customers' own panels. Needs gofilament's `Panel.ScreenAccess`. See
+  [docs/partners.md](docs/partners.md#3b-my-team).
 - **Brand studio for partners.** `AgentOptions.Studio` adds *Seals & stamps*, *Business papers* and *Business details* to
   the agent, reseller and distributor panels (gofilament's `pkg/brandstudio`): company and secretary seals, business
   cards, letterheads, envelopes and email signatures for the partner's own business.
