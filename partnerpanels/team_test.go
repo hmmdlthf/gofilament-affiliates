@@ -24,6 +24,7 @@ import (
 	"github.com/hmmdlthf/golaravel/pkg/auth"
 	"github.com/hmmdlthf/golaravel/pkg/books"
 	"github.com/hmmdlthf/golaravel/pkg/brandkit"
+	"github.com/hmmdlthf/golaravel/pkg/campaigns"
 	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
 	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 	"github.com/hmmdlthf/golaravel/pkg/invoice"
@@ -69,11 +70,13 @@ type teamApp struct {
 	chat  *support.Service
 	asks  *partnerpanels.Questions
 	told  []string
+	links *campaigns.Campaigns
+	later *time.Duration // how far the leads' clock is ahead
 }
 
 func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	t.Helper()
-	a := &teamApp{t: t, users: []partnerpanels.TeamUser{
+	a := &teamApp{t: t, later: new(time.Duration), users: []partnerpanels.TeamUser{
 		{ID: "1", Name: "Olive", Email: "olive@partner.test", Owner: true, Active: true},
 		{ID: "2", Name: "Ed", Email: "ed@partner.test", Active: true},
 	}}
@@ -137,7 +140,7 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.leads, err = talks.New(talks.Options{Store: &talks.MemoryStore{}}); err != nil {
+	if a.leads, err = talks.New(talks.Options{Store: &talks.MemoryStore{}, Now: func() time.Time { return time.Now().Add(*a.later) }}); err != nil {
 		t.Fatal(err)
 	}
 	// the app's own rule for the studio lets nobody but the owner in
@@ -155,11 +158,26 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.links = campaigns.New(&records.MemoryStore{})
+	marketing, err := partnerpanels.NewMarketing(a.m, partnerpanels.MarketingOptions{Campaigns: a.links, Leads: a.leads,
+		Address: func(_ context.Context, p *partners.Partner) (string, error) {
+			return "https://" + p.TenantID + ".app.test/start", nil
+		},
+		Selling: partnerpanels.SellingOptions{Subjects: func(_ context.Context, s partnerpanels.Seller) ([]partnerpanels.Subject, error) {
+			out := []partnerpanels.Subject{{ID: "app", Name: "Acme"}, {ID: "cafe", Name: "For cafés"}}
+			if s.Partner.Kind == partners.Distributor {
+				out = append([]partnerpanels.Subject{{ID: "join", Name: "Become a reseller", Resellers: true}}, out...)
+			}
+			return out, nil
+		}}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	a.opts = partnerpanels.AgentOptions{Team: a.team, Questions: a.asks, PartnerOf: partnerOf, Studio: &brandstudio.Config{
 		Store: noDesigns{}, Key: []byte("k"), FilesURL: "/files", Seals: only, Papers: only, BusinessDetails: only, Marketing: only,
 		Items:        partnerpanels.SellingItems(a.m, partnerpanels.SellingOptions{}),
 		SaveBusiness: func(*filament.Context, string, brandkit.Business) error { return nil }},
-		Leads: &leads.Config{Leads: a.leads},
+		Leads: &leads.Config{Leads: a.leads}, Marketing: marketing, LeadMessages: &partnerpanels.LeadMessageOptions{},
 		SalesKit: &partnerpanels.SalesKitOptions{Demos: &a.demos, Kit: texts.New(&records.MemoryStore{}),
 			Ready: func(_ context.Context, s partnerpanels.Seller) ([]saleskit.Item, error) {
 				return []saleskit.Item{{ID: "hello", Kind: saleskit.KindMessage, Title: "First hello", Text: "{name} sells {app}.\n{link}"},
@@ -426,7 +444,7 @@ func TestTeamTools(t *testing.T) {
 		decide := func(l partners.AreaLevel) {
 			if _, err := a.m.SaveMember(context.Background(), a.p.ID, "2", "1", func(x *partners.Member) error {
 				x.Limited = true
-				for _, k := range []string{partnerpanels.AreaCustomers, partnerpanels.AreaEarnings, partnerpanels.AreaLeads, partnerpanels.AreaSalesKit, partners.AreaShops} {
+				for _, k := range []string{partnerpanels.AreaCustomers, partnerpanels.AreaEarnings, partnerpanels.AreaLeads, partnerpanels.AreaSalesKit, partnerpanels.AreaMarketing, partners.AreaShops} {
 					x.Areas[k] = l
 				}
 				return nil

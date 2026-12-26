@@ -5,6 +5,15 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Marketing** for agents, resellers and distributors (`AgentOptions.Marketing`, `NewMarketing`, gofilament's
+  `pkg/campaigns`): a page of the partner's own where businesses leave their details, and a link to it for every post, ad
+  or leaflet, with what each one brings: visits, leads and customers. The app serves the page: `Marketing.Visit` says what
+  is on it, `Marketing.Wrote` makes the lead. In *My team* the area *Leaflets and banners* is now called *Marketing* and
+  covers these screens too, and the side menu and the workflow map have a *Marketing* group. AI apps get `campaigns_list`
+  and `campaigns_add`. See [docs/partners.md](docs/partners.md#campaigns-and-the-partners-page).
+- **One message to many leads** (`AgentOptions.LeadMessages`, `SendLeadMessages`): emails go out by themselves, a hundred a
+  day; for leads with only a phone number each WhatsApp message is ready to send. Distributors write to future resellers.
+  AI apps get `leads_message`. See [docs/partners.md](docs/partners.md#messages-to-many-leads).
 - **Customer questions** for resellers (`AgentOptions.Questions`, `NewQuestions`, gofilament's `support.Inbox`): a reseller
   who turns it on answers its customers' help chat first, and passes on what it can't solve. What waits a day, and what a
   reseller who left, stopped or was suspended still has, goes to the platform by itself (`Questions.Run`). In *My team* it
