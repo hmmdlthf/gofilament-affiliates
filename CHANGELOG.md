@@ -5,6 +5,10 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **What a new partner earns** (`Manager.Earnings`): per tier and public plan, an agent's commission, a reseller's margin,
+  and what a reseller or distributor pays, by the same rules as real invoices and statements. It is for an earnings
+  calculator on a public page. `Manager.DefaultProgram` is the program agents join, with its defaults filled in. See
+  [docs/partners.md](docs/partners.md#an-earnings-calculator).
 - **Demo shops** for agents, resellers and distributors (`SalesKitOptions.Demos`): workspaces full of examples that the
   partner makes with one press, opens on a phone and sends to customers. AI apps get `demo_shops_list` and
   `demo_shops_make`. See [docs/partners.md](docs/partners.md#demo-shops).
