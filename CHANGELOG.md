@@ -10,6 +10,10 @@ All notable changes to **gofilament-affiliates** are documented here. The format
   partner's own books. Only the owner sees them, and members the owner gave them to; employees see their own payslips.
   `TeamArea.Private` and `Team.Private` do the same for an app's own areas. See
   [docs/partners.md](docs/partners.md#salaries).
+- **Seasonal looks.** With `ThemeOptions.Seasons`, resellers and distributors put a seasonal look (snow at Christmas,
+  lanterns at Vesak) on top of one account's theme: a reseller on its customers, a distributor on its resellers and
+  their customers. Agents don't get the screen. In *My team* it belongs to My program, and an employee who may change
+  that area may use the theme screens and this one without the app's own right for them.
 - **My team** for agents, resellers and distributors (`AgentOptions.Team`, `NewTeam`): the owner adds employees, each
   with their own sign-in, and chooses area by area whether they see it, change it or don't have it. It holds for
   screens, dashboard, AI apps, the brand studio (papers and seals apart) and customers' own panels. Needs gofilament's `Panel.ScreenAccess`. See

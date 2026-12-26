@@ -137,8 +137,8 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 			Slugs: payroll.Slugs(), Private: true})
 	}
 	all = append(all,
-		TeamArea{Key: AreaProgram, Label: "My program", Help: "Your details, agreements, brand and themes.",
-			Slugs: []string{"partner-program", "partner-agreements", "partner-brand", "panel-themes", "customer-themes"}})
+		TeamArea{Key: AreaProgram, Label: "My program", Help: "Your details, agreements, brand, themes and seasonal looks.",
+			Slugs: []string{"partner-program", "partner-agreements", "partner-brand", "panel-themes", "customer-themes", "seasonal-looks"}})
 	if o.Studio != nil {
 		all = append(all,
 			TeamArea{Key: AreaPapers, Label: "Business papers", Help: "Business cards, letterheads, email signatures and the details on them.",
