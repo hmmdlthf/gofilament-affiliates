@@ -258,6 +258,7 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 | `prices` (resellers, distributors) | prices, customer invoices, price lists, resellers' statements |
 | `earnings` | commissions, payouts, statements, bills, payment details |
 | `program` | details, agreements, brand, themes |
+| `salaries` (with `Salaries`) | salaries, payslips, advances, contributions and tax |
 | `papers` (with `Studio`) | business papers and the details on them |
 | `seals` (with `Studio`) | seals and stamps |
 
@@ -266,6 +267,8 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
   delegated access: a session in a customer's panel ends when its owner takes `shops` away.
 - Users nobody decided about may use every screen but My team, as before. `Team.Limited` tells them apart, for an app
   whose own screens had a rule before.
+- `salaries` is private (`TeamArea.Private`): users nobody decided about don't have it either. Everyone on the payroll
+  has *My payslips*, with only their own, whatever else they may use.
 - In the brand studio the owner's choice replaces `brandstudio.Access` for limited members; it stays for everyone else.
 - A screen in no area is hidden from limited members. Give every screen you add to the panel an area.
 - People are never deleted: *Stop access* ends their sign-in, and what they did stays.
@@ -686,6 +689,22 @@ mux.Handle("GET /brand-files", r.Studio.Files)      // the downloads
 
 - Without `Business`, the details come from the partner's record (`StudioBusiness`), without its logo file.
 - One handler can serve several panels and the app's own customers, when they share `Store`, `Key`, `FilesURL` and `Business`.
+
+### Salaries
+
+`AgentOptions.Salaries` adds the salaries of a partner's own employees (gofilament's `pkg/payroll`) to its *My team* menu.
+
+```go
+opts := partnerpanels.AgentOptions{Team: team, Salaries: &payroll.Config{Payroll: pr, Books: books, Key: []byte(secret), FilesURL: "/payslips"}}
+r := partnerpanels.Reseller(resellerPanel, m, opts) // also Distributor and Agent
+mux.Handle("GET /payslips", r.Salaries)             // the payslips as PDFs
+```
+
+- The owner is the partner's org (`TenantID`). Add `payroll.Accounts()` to the chart of its books.
+- Only the partner's owner sees salaries, and members the owner gave the area `salaries`. AI apps don't have them.
+- Employees sign in as people of *My team*; someone who never signs in can be paid too.
+- Whoever may see the partner's accounting sees salary payments there, by name.
+- One handler can serve several panels, when they share `Payroll`, `Key`, `FilesURL` and `Business`.
 
 ## 12. Screens
 

@@ -5,6 +5,11 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Salaries** for agents', resellers' and distributors' own employees (`AgentOptions.Salaries`, gofilament's
+  `pkg/payroll`): salaries, payslips with a PDF, advances, and what is owed to funds and the tax office, in the
+  partner's own books. Only the owner sees them, and members the owner gave them to; employees see their own payslips.
+  `TeamArea.Private` and `Team.Private` do the same for an app's own areas. See
+  [docs/partners.md](docs/partners.md#salaries).
 - **My team** for agents, resellers and distributors (`AgentOptions.Team`, `NewTeam`): the owner adds employees, each
   with their own sign-in, and chooses area by area whether they see it, change it or don't have it. It holds for
   screens, dashboard, AI apps, the brand studio (papers and seals apart) and customers' own panels. Needs gofilament's `Panel.ScreenAccess`. See

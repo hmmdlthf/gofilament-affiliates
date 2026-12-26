@@ -1,6 +1,9 @@
 package partnerpanels
 
-import "github.com/golaravel/gofilament/pkg/filament"
+import (
+	"github.com/golaravel/gofilament/pkg/filament"
+	"github.com/golaravel/gofilament/pkg/payroll"
+)
 
 // partnerMenu arranges a partner panel's side menu, unless the app has its
 // own: a layout set before (Panel.NavigationLayout), or one group for every
@@ -21,7 +24,7 @@ func AgentMenu() []*filament.NavigationGroupDef {
 		filament.NavGroup("Customers", "referral-codes", "referred-customers", CustomerOnboardingSlug).Icon("users"),
 		filament.NavGroup("Earnings", "partner-commissions", "partner-payouts", "partner-statement",
 			"partner-payout-account").Icon("banknotes"),
-		filament.NavGroup("My team", TeamSlug).Icon("user-group"),
+		teamMenu(),
 		filament.NavGroup("My program", "partner-program", "partner-agreements", "panel-themes").Icon("identification"),
 		studioMenu(),
 	}
@@ -34,7 +37,7 @@ func ResellerMenu() []*filament.NavigationGroupDef {
 		filament.NavGroup("Prices & invoices", "your-prices", "customer-prices", "customer-invoices", "my-prices").Icon("tag"),
 		filament.NavGroup("Earnings & bills", "partner-commissions", "partner-payouts", "partner-statement",
 			"partner-money", "partner-statements", "partner-payment", "partner-payout-account").Icon("banknotes"),
-		filament.NavGroup("My team", TeamSlug).Icon("user-group"),
+		teamMenu(),
 		filament.NavGroup("My program", "partner-program", "partner-agreements", "partner-brand",
 			"panel-themes", "customer-themes").Icon("identification"),
 		studioMenu(),
@@ -47,11 +50,17 @@ func DistributorMenu() []*filament.NavigationGroupDef {
 		filament.NavGroup("Resellers", "my-resellers", ResellerOnboardingSlug, "reseller-brands", "partner-price-lists", "reseller-statements").Icon("office-building"),
 		filament.NavGroup("Earnings & bills", "partner-commissions", "partner-payouts", "partner-statements",
 			"partner-payment", "partner-payout-account").Icon("banknotes"),
-		filament.NavGroup("My team", TeamSlug).Icon("user-group"),
+		teamMenu(),
 		filament.NavGroup("My program", "partner-program", "partner-agreements", "partner-brand",
 			"panel-themes", "customer-themes").Icon("identification"),
 		studioMenu(),
 	}
+}
+
+// teamMenu holds the screens of AgentOptions.Team and Salaries.
+func teamMenu() *filament.NavigationGroupDef {
+	return filament.NavGroup("My team", TeamSlug, payroll.SlugPeople, payroll.SlugPayslips, payroll.SlugAdvances, payroll.SlugDues,
+		payroll.SlugMine).Icon("user-group")
 }
 
 // studioMenu holds the screens of AgentOptions.Studio.

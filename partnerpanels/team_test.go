@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/golaravel/gofilament-affiliates/billing"
 	"github.com/golaravel/gofilament-affiliates/partnerpanels"
@@ -15,7 +16,9 @@ import (
 	"github.com/golaravel/gofilament/pkg/brandstudio"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
+	"github.com/golaravel/gofilament/pkg/payroll"
 	"github.com/hmmdlthf/golaravel/pkg/auth"
+	"github.com/hmmdlthf/golaravel/pkg/books"
 	"github.com/hmmdlthf/golaravel/pkg/brandkit"
 	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
 	"github.com/hmmdlthf/golaravel/pkg/golaravel"
@@ -23,6 +26,7 @@ import (
 	"github.com/hmmdlthf/golaravel/pkg/ledger"
 	"github.com/hmmdlthf/golaravel/pkg/mcp"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
+	salaries "github.com/hmmdlthf/golaravel/pkg/payroll"
 )
 
 // noBilling has no customers, plans or subscriptions.
@@ -114,12 +118,19 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	if err != nil {
 		t.Fatal(err)
 	}
+	pr, err := salaries.New(salaries.Options{Store: &salaries.MemoryStore{}, Books: books.New(books.Options{Ledger: ledger.New(ledger.Options{Tenancy: true}),
+		Chart: func(string) []books.Account { return books.WithAccounts(books.DefaultChart(), salaries.Accounts()...) }}),
+		Rules: func(context.Context, string) salaries.Rules { return salaries.SriLanka() }})
+	if err != nil {
+		t.Fatal(err)
+	}
 	// the app's own rule for the studio lets nobody but the owner in
 	owner := func(c *filament.Context) bool { return c.User() != nil && c.User().GetAuthIdentifier() == "1" }
 	only := brandstudio.Access{CanView: owner, CanManage: owner}
 	a.opts = partnerpanels.AgentOptions{Team: a.team, PartnerOf: partnerOf, Studio: &brandstudio.Config{
 		Store: noDesigns{}, Key: []byte("k"), FilesURL: "/files", Seals: only, Papers: only, BusinessDetails: only,
-		SaveBusiness: func(*filament.Context, string, brandkit.Business) error { return nil }}}
+		SaveBusiness: func(*filament.Context, string, brandkit.Business) error { return nil }},
+		Salaries: &payroll.Config{Payroll: pr, Key: []byte("k"), FilesURL: "/payslips"}}
 	a.panel = filament.NewPanel("partner").Path("/p").TokenValidator(func(_ *filament.Context, token string) (auth.Authenticatable, error) {
 		if u := user(token); u == nil || !u.Active {
 			return nil, errors.New("unauthenticated")
@@ -168,12 +179,12 @@ func TestTeamScreen(t *testing.T) {
 	a.want(200, "2", "GET", "resources/partner-commissions", nil)
 	a.want(403, "2", "GET", team, nil)
 	a.want(403, "2", "PUT", team+"/2", map[string]any{"name": "Ed", "email": "ed@partner.test", "area_earnings": "change"})
-	if out := a.want(200, "1", "GET", team, nil); !strings.Contains(out, "Everything (owner)") || !strings.Contains(out, "Everything but this list") {
+	if out := a.want(200, "1", "GET", team, nil); !strings.Contains(out, "Everything (owner)") || !strings.Contains(out, "Everything but salaries and this list") {
 		t.Fatal(out)
 	}
 
 	// a new employee, who gets a link to choose a password
-	sam := map[string]any{"name": "Sam", "email": "sam@partner.test", "title": "Sales", "area_customers": "change", "area_shops": "none", "area_papers": "see", "area_seals": "none",
+	sam := map[string]any{"name": "Sam", "email": "sam@partner.test", "title": "Sales", "area_customers": "change", "area_shops": "none", "area_papers": "see", "area_salaries": "none", "area_seals": "none",
 		"area_prices": "none", "area_earnings": "see", "area_program": "none", "area_books": "none"}
 	if code, out := a.do("1", "POST", team, sam); code >= 300 {
 		t.Fatal(code, out)
@@ -201,7 +212,7 @@ func TestTeamScreen(t *testing.T) {
 	}
 
 	// refused input reaches the field, and nothing is saved
-	if code, out := a.do("1", "POST", team, map[string]any{"name": "Two", "email": "ed@partner.test", "area_customers": "none", "area_shops": "none", "area_papers": "see", "area_seals": "none",
+	if code, out := a.do("1", "POST", team, map[string]any{"name": "Two", "email": "ed@partner.test", "area_customers": "none", "area_shops": "none", "area_papers": "see", "area_salaries": "none", "area_seals": "none",
 		"area_prices": "none", "area_earnings": "none", "area_program": "none", "area_books": "none"}); code != 422 || !strings.Contains(out, "already used") {
 		t.Fatal(code, out)
 	}
@@ -238,7 +249,7 @@ func TestTeamAreasCoverScreens(t *testing.T) {
 		if _, err := a.m.SaveMember(context.Background(), a.p.ID, "2", "1", func(x *partners.Member) error {
 			x.Limited = true
 			for _, k := range []string{partnerpanels.AreaCustomers, partnerpanels.AreaPrices, partnerpanels.AreaEarnings, partnerpanels.AreaProgram,
-				partnerpanels.AreaPapers, partnerpanels.AreaSeals, partners.AreaShops, "books"} {
+				partnerpanels.AreaPapers, partnerpanels.AreaSeals, partnerpanels.AreaSalaries, partners.AreaShops, "books"} {
 				x.Areas[k] = partners.AreaChange
 			}
 			return nil
@@ -301,6 +312,41 @@ func TestTeamStudio(t *testing.T) {
 	decide(partners.AreaNone, partners.AreaSee)
 	check("2", brandstudio.SlugPapers, false, false)
 	check("2", brandstudio.SlugSeals, true, false)
+}
+
+// Salaries are the owner's, and the members' they were given to; everyone
+// on the payroll has their own payslips.
+func TestTeamSalaries(t *testing.T) {
+	a := newTeamApp(t, partners.Distributor)
+	const people, mine = "resources/" + payroll.SlugPeople, "resources/" + payroll.SlugMine
+	ed := map[string]any{"name": "Ed", "user_id": "2", "per": "month", "pay": 100000, "currency": "LKR", "contributions": true, "taxed": true}
+	a.want(403, "2", "GET", mine, nil) // not on the payroll
+	a.want(201, "1", "POST", people, ed)
+	a.want(200, "1", "POST", "resources/payslips/actions/make", map[string]any{"month": time.Now().Format("2006-01")})
+	check := func(see, change bool) {
+		t.Helper()
+		for _, slug := range payroll.Slugs() {
+			if code, out := a.do("2", "GET", "resources/"+slug, nil); (code == 200) != see {
+				t.Errorf("Ed on %s: %d %s", slug, code, out)
+			}
+		}
+		if code, out := a.do("2", "POST", people, map[string]any{}); (code == 422) != change || !change && code != 403 {
+			t.Errorf("Ed changes salaries: %d %s", code, out)
+		}
+		if out := a.want(200, "2", "GET", mine, nil); !strings.Contains(out, `"total":0`) { // drafts aren't shown
+			t.Error(out)
+		}
+	}
+	check(false, false) // nobody decided about Ed
+	for _, l := range []partners.AreaLevel{partners.AreaNone, partners.AreaSee, partners.AreaChange} {
+		if _, err := a.m.SaveMember(context.Background(), a.p.ID, "2", "1", func(x *partners.Member) error {
+			x.Limited, x.Areas[partnerpanels.AreaSalaries] = true, l
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		check(l.Sees(), l.Changes())
+	}
 }
 
 func TestTeamTools(t *testing.T) {

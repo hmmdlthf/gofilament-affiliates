@@ -13,6 +13,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
+	"github.com/golaravel/gofilament/pkg/payroll"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/golaravel/gofilament/pkg/widgets"
 	"github.com/hmmdlthf/golaravel/pkg/invoice"
@@ -525,6 +526,8 @@ type DistributorResources struct {
 	// AgentOptions.Studio.
 	Themes ThemeResources
 	Studio StudioResources
+	// Salaries is there with AgentOptions.Salaries, and serves the payslips.
+	Salaries *payroll.Screens
 	// Onboarding is where each reseller is, and Waiting the dashboard's
 	// list of the ones that need the distributor now.
 	Onboarding *filament.BaseResource[*OnboardingRow]
@@ -582,6 +585,7 @@ func Distributor(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) D
 	r.Themes = addThemes(p, m, o, partners.Distributor)
 	r.Team = addTeam(p, o, group, partners.Distributor)
 	r.Studio = addStudio(p, m, o)
+	r.Salaries = addSalaries(p, m, o)
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Waiting, r.Progress)
 	partnerMenu(p, o, DistributorMenu()...)
