@@ -20,6 +20,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/panelthemes"
 	"github.com/golaravel/gofilament/pkg/payroll"
 	"github.com/golaravel/gofilament/pkg/saleskit"
+	"github.com/golaravel/gofilament/pkg/support"
 	"github.com/hmmdlthf/golaravel/pkg/auth"
 	"github.com/hmmdlthf/golaravel/pkg/books"
 	"github.com/hmmdlthf/golaravel/pkg/brandkit"
@@ -33,6 +34,7 @@ import (
 	salaries "github.com/hmmdlthf/golaravel/pkg/payroll"
 	"github.com/hmmdlthf/golaravel/pkg/records"
 	texts "github.com/hmmdlthf/golaravel/pkg/saleskit"
+	lessons "github.com/hmmdlthf/golaravel/pkg/training"
 )
 
 // noBilling has no customers, plans or subscriptions.
@@ -64,6 +66,9 @@ type teamApp struct {
 	sent  []string
 	leads *talks.Leads
 	demos partnerpanels.DemoOptions
+	chat  *support.Service
+	asks  *partnerpanels.Questions
+	told  []string
 }
 
 func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
@@ -140,7 +145,17 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	only := brandstudio.Access{CanView: owner, CanManage: owner}
 	a.demos = partnerpanels.DemoOptions{Make: func(context.Context, string, string) error { return nil },
 		List: func(context.Context, string) ([]partnerpanels.Demo, error) { return nil, nil }}
-	a.opts = partnerpanels.AgentOptions{Team: a.team, PartnerOf: partnerOf, Studio: &brandstudio.Config{
+	a.chat = support.NewService(support.NewMemorySupportStore())
+	a.asks, err = partnerpanels.NewQuestions(a.m, partnerpanels.QuestionOptions{Service: a.chat, PassTo: "ops", PassName: "Acme", Panels: []string{"shop"},
+		Customer: func(_ context.Context, id string) string { return "Shop " + id },
+		Skip:     func(_ context.Context, t *support.Ticket) bool { return t.UserKey == "delegate" },
+		OnNew: func(_ context.Context, p *partners.Partner, t *support.Ticket) {
+			a.told = append(a.told, p.Name+" "+t.ID)
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.opts = partnerpanels.AgentOptions{Team: a.team, Questions: a.asks, PartnerOf: partnerOf, Studio: &brandstudio.Config{
 		Store: noDesigns{}, Key: []byte("k"), FilesURL: "/files", Seals: only, Papers: only, BusinessDetails: only, Marketing: only,
 		Items:        partnerpanels.SellingItems(a.m, partnerpanels.SellingOptions{}),
 		SaveBusiness: func(*filament.Context, string, brandkit.Business) error { return nil }},
@@ -152,6 +167,11 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 			},
 			Values:       func(context.Context, partnerpanels.Seller) map[string]string { return map[string]string{"app": "Acme"} },
 			Placeholders: []saleskit.Placeholder{{Name: "app", Means: "the name of the product"}}},
+		Training: &partnerpanels.TrainingOptions{Training: lessons.New(&records.MemoryStore{}), Lessons: func(k partners.Kind) []lessons.Lesson {
+			return []lessons.Lesson{{ID: "hello", Title: "Say hello for {name}", Parts: []lessons.Part{{Title: "First", Text: "Say {app}."}}},
+				{ID: string(k), Title: "For " + string(k), Parts: []lessons.Part{{Title: "First", Text: "Read."}},
+					Questions: []lessons.Question{{ID: "q", Ask: "Ready?", Options: []string{"No", "Yes"}, Right: 1, Why: "You are."}}}}
+		}, Values: func(context.Context, *partners.Partner) map[string]string { return map[string]string{"app": "Acme"} }},
 		Salaries: &payroll.Config{Payroll: pr, Key: []byte("k"), FilesURL: "/payslips"},
 		Themes:   &partnerpanels.ThemeOptions{Themes: panelthemes.New(nil), Seasons: &panelthemes.Seasons{}}}
 	a.panel = filament.NewPanel("partner").Path("/p").TokenValidator(func(_ *filament.Context, token string) (auth.Authenticatable, error) {
@@ -207,7 +227,7 @@ func TestTeamScreen(t *testing.T) {
 	}
 
 	// a new employee, who gets a link to choose a password
-	sam := map[string]any{"name": "Sam", "email": "sam@partner.test", "title": "Sales", "area_customers": "change", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_sales-kit": "none", "area_marketing": "none", "area_salaries": "none", "area_seals": "none",
+	sam := map[string]any{"name": "Sam", "email": "sam@partner.test", "title": "Sales", "area_customers": "change", "area_questions": "none", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_sales-kit": "none", "area_marketing": "none", "area_salaries": "none", "area_seals": "none",
 		"area_prices": "none", "area_earnings": "see", "area_program": "none", "area_books": "none"}
 	if code, out := a.do("1", "POST", team, sam); code >= 300 {
 		t.Fatal(code, out)
@@ -235,7 +255,7 @@ func TestTeamScreen(t *testing.T) {
 	}
 
 	// refused input reaches the field, and nothing is saved
-	if code, out := a.do("1", "POST", team, map[string]any{"name": "Two", "email": "ed@partner.test", "area_customers": "none", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_sales-kit": "none", "area_marketing": "none", "area_salaries": "none", "area_seals": "none",
+	if code, out := a.do("1", "POST", team, map[string]any{"name": "Two", "email": "ed@partner.test", "area_customers": "none", "area_questions": "none", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_sales-kit": "none", "area_marketing": "none", "area_salaries": "none", "area_seals": "none",
 		"area_prices": "none", "area_earnings": "none", "area_program": "none", "area_books": "none"}); code != 422 || !strings.Contains(out, "already used") {
 		t.Fatal(code, out)
 	}
@@ -272,7 +292,7 @@ func TestTeamAreasCoverScreens(t *testing.T) {
 		if _, err := a.m.SaveMember(context.Background(), a.p.ID, "2", "1", func(x *partners.Member) error {
 			x.Limited = true
 			for _, k := range []string{partnerpanels.AreaCustomers, partnerpanels.AreaPrices, partnerpanels.AreaEarnings, partnerpanels.AreaProgram,
-				partnerpanels.AreaPapers, partnerpanels.AreaSeals, partnerpanels.AreaSalaries, partnerpanels.AreaLeads, partnerpanels.AreaSalesKit, partnerpanels.AreaMarketing, partners.AreaShops, "books"} {
+				partnerpanels.AreaPapers, partnerpanels.AreaSeals, partnerpanels.AreaSalaries, partnerpanels.AreaLeads, partnerpanels.AreaSalesKit, partnerpanels.AreaMarketing, partnerpanels.AreaQuestions, partners.AreaShops, "books"} {
 				x.Areas[k] = partners.AreaChange
 			}
 			return nil

@@ -68,6 +68,8 @@ func gettingStarted(m *partners.Manager, o AgentOptions) (*widgets.QuickActionsW
 					it.Badge, it.Color, it.Icon, it.Description = "Done", "emerald", "heroicon-check-circle", ""
 				}
 				switch {
+				case s.Key == partners.StepTraining && training == "" && o.Training != nil:
+					it.URL = base + TrainingSlug
 				case s.Key == partners.StepTraining:
 					it.URL = training
 				case s.Key == partners.StepFirstCustomer:

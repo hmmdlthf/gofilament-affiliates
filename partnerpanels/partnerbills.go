@@ -16,6 +16,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/payroll"
 	"github.com/golaravel/gofilament/pkg/saleskit"
 	"github.com/golaravel/gofilament/pkg/tables"
+	"github.com/golaravel/gofilament/pkg/training"
 	"github.com/golaravel/gofilament/pkg/widgets"
 	"github.com/hmmdlthf/golaravel/pkg/invoice"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
@@ -535,6 +536,8 @@ type DistributorResources struct {
 	SalesKit *saleskit.Screens
 	// Demos is there with SalesKitOptions.Demos.
 	Demos *filament.BaseResource[*DemoRow]
+	// Training is there with AgentOptions.Training.
+	Training *training.Screens
 	// Onboarding is where each reseller is, and Waiting the dashboard's
 	// list of the ones that need the distributor now.
 	Onboarding *filament.BaseResource[*OnboardingRow]
@@ -604,6 +607,7 @@ func Distributor(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) D
 	r.Salaries = addSalaries(p, m, o)
 	gs, gp := gettingStarted(m, o)
 	p.Widgets(gs, gp, r.Stats, r.Month, r.Attention, r.Waiting)
+	r.Training = addTraining(p, m, o, partners.Distributor)
 	r.Leads = addLeads(p, m, o, partners.Distributor)
 	r.SalesKit = addSalesKit(p, m, o)
 	r.Demos = addDemos(p, o)
