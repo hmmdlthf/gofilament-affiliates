@@ -174,7 +174,7 @@ func myAgentPrices(m *partners.Manager, o AgentOptions, group string) *filament.
 		return f.Schema(forms.Section("Your price").
 			Description("What customers who come by your link or code pay, before tax. It can't be below our price. The higher it is, " +
 				"the more of it you earn; the list shows how much once you save. Customers you already have are told, and pay a new " +
-				"price from a later renewal.").
+				"price from a later renewal. Price a plan's yearly line too: customers can switch to it.").
 			Schema(forms.TextInput("price").Label("Price per period").Required()))
 	})
 	res.OnUpdate(func(ctx *filament.Context, id string, data map[string]any) error {
