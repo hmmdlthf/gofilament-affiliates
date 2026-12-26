@@ -757,6 +757,22 @@ opts.SalesKit = &partnerpanels.SalesKitOptions{
 - Everything is made when it is used, so a new price or brand reaches it at once. For a public page such as a presentation, `SellingOptions.Seller(ctx, m, org)` gives the seller again; `partners.ErrNotFound` means they no longer sell, so show nothing.
 - A partner who is suspended or terminated has no kit.
 
+#### Demo shops
+
+`SalesKitOptions.Demos` adds a screen with workspaces full of examples, one of each kind the app has, that the partner makes itself and shows to customers. It opens them, or sends the address, username and password with WhatsApp.
+
+```go
+opts.SalesKit.Demos = &partnerpanels.DemoOptions{
+    List: demos.List, // every kind for this partner: made or not, its address and sign-in
+    Make: demos.Make, // starts making one, in place of the one before; List says DemoMaking until it is there
+}
+```
+
+- `Make` returns at once and does its work in the background. The screen looks again every ten seconds.
+- Partners pass the sign-in on, so give it few rights: a manager of the demo, not its owner.
+- It belongs to the *Sales kit* area of *My team*: who may change that area makes demos. AI apps get `demo_shops_list` and `demo_shops_make`.
+- Keep demos out of your bills, commissions and statistics, and remove them after a while: the sales in them get old.
+
 ### Salaries
 
 `AgentOptions.Salaries` adds the salaries of a partner's own employees (gofilament's `pkg/payroll`) to its *My team* menu.

@@ -533,6 +533,8 @@ type DistributorResources struct {
 	Leads *LeadScreens
 	// SalesKit is there with AgentOptions.SalesKit.
 	SalesKit *saleskit.Screens
+	// Demos is there with SalesKitOptions.Demos.
+	Demos *filament.BaseResource[*DemoRow]
 	// Onboarding is where each reseller is, and Waiting the dashboard's
 	// list of the ones that need the distributor now.
 	Onboarding *filament.BaseResource[*OnboardingRow]
@@ -595,6 +597,7 @@ func Distributor(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) D
 	p.Widgets(gs, gp, r.Stats, r.Waiting)
 	r.Leads = addLeads(p, m, o, partners.Distributor)
 	r.SalesKit = addSalesKit(p, m, o)
+	r.Demos = addDemos(p, o)
 	p.Widgets(r.Progress)
 	partnerMenu(p, o, DistributorMenu()...)
 	partnerWorkflow(p, o, DistributorMap())

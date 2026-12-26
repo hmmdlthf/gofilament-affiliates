@@ -112,6 +112,8 @@ type AgentResources struct {
 	Leads *LeadScreens
 	// SalesKit is there with AgentOptions.SalesKit.
 	SalesKit *saleskit.Screens
+	// Demos is there with SalesKitOptions.Demos.
+	Demos *filament.BaseResource[*DemoRow]
 }
 
 // Agent adds an agent's screens to the partner org's panel (a tenant panel
@@ -145,6 +147,7 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 	p.Widgets(gs, gp, r.Stats, r.Waiting)
 	r.Leads = addLeads(p, m, o, partners.Agent)
 	r.SalesKit = addSalesKit(p, m, o)
+	r.Demos = addDemos(p, o)
 	p.Widgets(r.Progress)
 	if m.Enabled(partners.Agent) {
 		p.Widgets(r.Share)

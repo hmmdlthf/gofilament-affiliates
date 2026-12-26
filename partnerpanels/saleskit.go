@@ -36,6 +36,9 @@ type SalesKitOptions struct {
 	// Selling has the Website of resellers and distributors, for {link}: the
 	// same one as the leaflets'.
 	Selling SellingOptions
+	// Demos adds a screen with workspaces full of examples to show. It
+	// belongs to the same area of My team. nil: no such screen.
+	Demos *DemoOptions
 }
 
 const ctxSeller = "partnerpanels.seller"
@@ -162,6 +165,7 @@ func salesKitTools(m *partners.Manager, o AgentOptions, to ToolOptions, group st
 			return listResult(items, page, limit, len(list)), nil
 		},
 	}}
+	out = append(out, demoTools(o, to, group, mine, allow)...)
 	if o.SalesKit.Kit == nil {
 		return out
 	}
