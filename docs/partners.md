@@ -253,6 +253,7 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 
 | Area | Screens |
 |---|---|
+| `leads` (with `Leads`) | leads: only the ones they are in charge of |
 | `customers` | customers or resellers, onboarding, invitations, transfers, referral links |
 | `shops` (resellers) | opening customers' own panels: yes or no |
 | `prices` (resellers, distributors) | prices, customer invoices, price lists, resellers' statements |
@@ -706,6 +707,32 @@ opts.Studio.Items = partnerpanels.SellingItems(m, partnerpanels.SellingOptions{
   - The QR code is an agent's oldest active referral link, or a reseller's own site. Without one there is no code, and it never leads a reseller's customer to the platform.
   - When a price changes, the designs with the old one say so. A suspended partner's designs say they are no longer available.
 - One handler can serve several panels and the app's own customers, when they share `Store`, `Key`, `FilesURL` and `Business`.
+
+### Leads
+
+`AgentOptions.Leads` adds who may become a customer of the partner (gofilament's `pkg/leads`), first in its menu.
+
+```go
+l, err := leads.New(leads.Options{Store: store}) // golaravel's pkg/leads
+opts := partnerpanels.AgentOptions{Team: team, Leads: &screens.Config{Leads: l, CountryCode: "94", OnPass: tellReseller}}
+
+// a customer or reseller joined: their lead is won
+win := func(payload any) error { _, err := partnerpanels.WinLead(ctx, m, l, payload.(partners.Event)); return err }
+events.Listen(partners.EventAttributed, win)
+events.Listen("partners.partner.onboarding", win)
+
+// every hour or so: each follow-up is given once
+err = partnerpanels.RemindLeads(ctx, m, l, func(p *partners.Partner, due []*leads.Lead) { /* email Lead.UserID, or the partner */ })
+```
+
+- The owner is the partner's org (`TenantID`). The platform doesn't see a partner's leads in its panel.
+- With a team, a member the owner limited sees only the leads they are in charge of; the owner and members nobody limited
+  see all, and give leads to others.
+- **Resellers** choose an offer from the plans at their own prices. It is written down and becomes the WhatsApp message.
+- **Distributors** have two lists: `reseller-leads` (*Future resellers*) and `leads` (*Shop leads*), whose leads they pass
+  on to their resellers. The reseller gets who it is, not the notes, and the distributor sees the stage it reaches.
+- `WinLead` finds the lead by email address, for resellers also by phone. A shop that signs up with another address is
+  marked by hand.
 
 ### Salaries
 

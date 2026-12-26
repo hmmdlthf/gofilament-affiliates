@@ -54,6 +54,8 @@ type ResellerResources struct {
 	Studio StudioResources
 	// Salaries is there with AgentOptions.Salaries, and serves the payslips.
 	Salaries *payroll.Screens
+	// Leads is there with AgentOptions.Leads.
+	Leads    *LeadScreens
 	Stats    *widgets.StatsOverviewWidget
 	Progress *widgets.ProgressWidget
 }
@@ -102,7 +104,9 @@ func Reseller(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) Rese
 	r.Studio = addStudio(p, m, o)
 	r.Salaries = addSalaries(p, m, o)
 	gs, gp := gettingStarted(m, o)
-	p.Widgets(gs, gp, r.Stats, r.Waiting, r.Progress)
+	p.Widgets(gs, gp, r.Stats, r.Waiting)
+	r.Leads = addLeads(p, m, o, partners.Reseller)
+	p.Widgets(r.Progress)
 	partnerMenu(p, o, ResellerMenu()...)
 	partnerWorkflow(p, o, ResellerMap())
 	return r
