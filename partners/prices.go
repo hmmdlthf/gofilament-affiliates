@@ -34,7 +34,7 @@ func (m *Manager) ownList(ctx context.Context, p *Partner) (*PriceList, error) {
 // ensureWholesale gives a partner-price reseller its own wholesale price
 // list, copied from Settings.WholesaleListID, when it has none.
 func (m *Manager) ensureWholesale(ctx context.Context, p *Partner) error {
-	if p == nil || p.Mode() != PartnerPrice || m.billing == nil || p.ParentID != "" {
+	if p == nil || p.Kind != Reseller || p.Mode() != PartnerPrice || m.billing == nil || p.ParentID != "" {
 		return nil // a distributor's reseller buys on its distributor's price lists
 	}
 	if _, err := m.ownList(ctx, p); err == nil || !errors.Is(err, ErrNotFound) {
@@ -79,16 +79,17 @@ func (m *Manager) Wholesale(ctx context.Context, p *Partner, price *billing.Pric
 	return 0, fmt.Errorf("%w: this price isn't on your wholesale price list yet", ErrInvalid)
 }
 
-// SetSellPrice sets what a partner-price reseller's customers pay for a
-// price: amount per unit and period, and the setup fee, before tax. The
-// amount can't be below the wholesale amount. Existing customers on the
+// SetSellPrice sets what a partner-price reseller's or custom agent's
+// customers pay for a price: amount per unit and period, and the setup fee,
+// before tax. The amount can't be below the wholesale amount; an agent's
+// not below the platform's price, and its setup fee is the platform's. Existing customers on the
 // price are told (EventPriceChanged) when the change reaches them.
 func (m *Manager) SetSellPrice(ctx context.Context, partnerID, priceID string, amount, setupFee int64, by string) (*Partner, error) {
 	p, err := m.Partner(ctx, partnerID)
 	if err != nil {
 		return nil, err
 	}
-	if p.Kind != Reseller || p.Mode() != PartnerPrice {
+	if (p.Kind != Reseller || p.Mode() != PartnerPrice) && !p.OwnPrices() {
 		return nil, fmt.Errorf("%w: the partner doesn't set its own prices", ErrStatus)
 	}
 	price, err := m.billing.Price(ctx, priceID)
@@ -100,6 +101,9 @@ func (m *Manager) SetSellPrice(ctx context.Context, partnerID, priceID string, a
 	}
 	if amount < 0 || setupFee < 0 {
 		return nil, fmt.Errorf("%w: a price can't be negative", ErrInvalid)
+	}
+	if p.Kind == Agent {
+		return m.setAgentPrice(ctx, p, price, amount, by)
 	}
 	floor, err := m.Wholesale(ctx, p, price)
 	if err != nil {
@@ -133,8 +137,11 @@ func (m *Manager) addSellPrice(ctx context.Context, p *Partner, price *billing.P
 		if _, ok := p.Steps[StepPrices]; !ok {
 			p.Steps[StepPrices] = step.At
 		}
-		p.log(step.At, step.By, fmt.Sprintf("Price for %s: %s, setup fee %s", price.Label(),
-			payment.FormatMoney(step.Amount, price.Currency), payment.FormatMoney(step.SetupFee, price.Currency)))
+		text := "Price for " + price.Label() + ": " + payment.FormatMoney(step.Amount, price.Currency)
+		if p.Kind != Agent {
+			text += ", setup fee " + payment.FormatMoney(step.SetupFee, price.Currency)
+		}
+		p.log(step.At, step.By, text)
 		return nil
 	})
 	if err != nil || !changed {
@@ -169,11 +176,15 @@ func (m *Manager) noticeCustomers(ctx context.Context, before, after *Partner, p
 			continue
 		}
 		starts := s.CurrentPeriodEnd
-		for starts.Before(earliest) {
+		held := func() bool { _, ok := s.Offer.PriceAt(price.ID, starts); return ok }
+		for starts.Before(earliest) || held() {
 			starts = nextPeriod(starts, price)
 		}
 		from, _ := m.sellAt(ctx, before, s, price, starts, set)
 		to, _ := m.sellAt(ctx, after, s, price, starts, set)
+		if after.Kind == Agent { // never below the platform's price
+			from.Amount, to.Amount = max(from.Amount, price.Amount), max(to.Amount, price.Amount)
+		}
 		if from.Amount == to.Amount {
 			continue
 		}
@@ -217,6 +228,9 @@ func (m *Manager) sellAt(_ context.Context, p *Partner, s *billing.Subscription,
 		}
 	}
 	if pick < 0 {
+		if p.Kind == Agent { // it paid the platform's price until now
+			return SellPrice{Amount: price.Amount, SetupFee: price.SetupFee}, false
+		}
 		pick = 0 // priced before any step reached it: the first
 	}
 	return hist[pick], true
@@ -233,6 +247,9 @@ func (m *Manager) pricer(ctx context.Context, s *billing.Subscription, price *bi
 	p, err := m.Partner(ctx, a.PartnerID)
 	if err != nil || p.Status == Terminated {
 		return billing.PriceOverride{}, false
+	}
+	if p.Kind == Agent {
+		return m.customAgentPricer(ctx, p, a, s, price, at)
 	}
 	floor, err := m.Wholesale(ctx, p, price)
 	if err != nil {

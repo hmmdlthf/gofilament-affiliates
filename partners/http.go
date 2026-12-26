@@ -66,6 +66,9 @@ button{margin-top:20px;background:var(--accent);color:#fff;border:0;border-radiu
 <label for="name">Company, if you have one</label><input id="name" name="name" value="{{.V.name}}">
 {{else}}<label for="name">Company *</label><input id="name" name="name" required value="{{.V.name}}">
 <label for="contact">Your name</label><input id="contact" name="contact" value="{{.V.contact}}">{{end}}
+{{if .CustomOffered}}<label for="custom">How do you want to sell?</label><select id="custom" name="custom">
+<option value="0">At your normal prices, for a fixed commission</option>
+<option value="1"{{if eq .V.custom "1"}} selected{{end}}>At my own prices, earning up to {{.CustomMax}} of them</option></select>{{end}}
 <label for="email">Email *</label><input id="email" name="email" type="email" required value="{{.V.email}}"{{if .EmailFixed}} readonly{{end}}>
 <label for="phone">Phone</label><input id="phone" name="phone" value="{{.V.phone}}">
 <label for="country">Country</label><input id="country" name="country" maxlength="2" placeholder="US" value="{{.V.country}}">
@@ -99,6 +102,10 @@ type ApplyPage struct {
 	Note       string
 	InvitedBy  string
 	EmailFixed bool
+	// CustomOffered: an agent may ask to set its own prices (the form sends
+	// custom=1), earning up to CustomMax ("65%") of them.
+	CustomOffered bool
+	CustomMax     string
 	// Fields are the kind's extra fields; V the values to show ("name",
 	// "email", ..., "f_<field>").
 	Fields []Field
@@ -132,6 +139,12 @@ func (m *Manager) applyPage(c *gcontext.Context, k Kind) (*ApplyPage, error) {
 	}
 	page := &ApplyPage{Kind: k, KindLabel: strings.ToLower(k.Label()), An: k == Agent, CompanyOptional: k.CompanyOptional(), Invite: inv, Fields: set.Fields[k],
 		V: map[string]string{}}
+	if n, ok, err := m.CustomAgentPublic(c.Context()); err == nil && ok && k == Agent && inv == "" {
+		page.CustomOffered, page.CustomMax = true, pct(n)
+		if c.Request.URL.Query().Get("type") == "custom" {
+			page.V["custom"] = "1"
+		}
+	}
 	if inv != "" {
 		if i, err := m.InviteByID(c.Context(), inv); err == nil && i.Kind == k {
 			page.V["email"] = i.Email
@@ -215,6 +228,8 @@ func (m *Manager) handleApply(c *gcontext.Context) error {
 			a.Website = v
 		case "tax_id":
 			a.TaxID = v
+		case "custom":
+			a.Custom = v == "1"
 		}
 	}
 	for _, f := range page.Fields {

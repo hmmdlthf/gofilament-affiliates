@@ -312,6 +312,9 @@ func (m *Manager) Settings(ctx context.Context) (*Settings, error) {
 	if s.ResignDays <= 0 {
 		s.ResignDays = 30
 	}
+	if s.CustomAgentCap <= 0 {
+		s.CustomAgentCap = DefaultCustomAgentCap
+	}
 	if s.CustomerStuckDays <= 0 {
 		s.CustomerStuckDays = 5
 	}
@@ -403,6 +406,9 @@ type Application struct {
 	Fields  map[string]string `json:"fields"`
 	// Invite is the invitation token, when applying by invitation.
 	Invite string `json:"invite"`
+	// Custom: an agent asks to set its own prices (OwnPrices). Taken only
+	// while Settings.CustomAgentPublic; staff decide when they approve.
+	Custom bool `json:"custom"`
 }
 
 // Apply records an application. Open sign-up must be allowed for the kind
@@ -469,6 +475,8 @@ func (m *Manager) Apply(ctx context.Context, a Application) (*Partner, error) {
 		if p.ParentID != "" {
 			p.BillingMode = PartnerBills // a distributor's reseller buys from it
 		}
+	} else if a.Custom && a.Kind == Agent && set.CustomAgentPublic {
+		p.BillingMode = PartnerPrice
 	}
 	p.log(now, a.Email, "Applied")
 	if err := m.create(ctx, p); err != nil {
@@ -620,8 +628,13 @@ type ApproveRequest struct {
 	// ProgramID is an agent's commission program; default the default
 	// program.
 	ProgramID string
-	// BillingMode of a reseller; default PlatformBills.
+	// BillingMode of a reseller; default PlatformBills. For an agent
+	// PartnerPrice makes it a custom one and PlatformBills a regular one;
+	// default what it was offered or applied as.
 	BillingMode BillingMode
+	// MaxRate is a custom agent's own maximum (Partner.MaxRate); default
+	// the offer's.
+	MaxRate int
 	// TermsKind is "tier", "fixed" (Terms) or blank: as the invitation
 	// offered (fixed when Terms is set).
 	TermsKind string
@@ -655,6 +668,20 @@ func (m *Manager) Approve(ctx context.Context, id string, req ApproveRequest) (*
 	if req.BillingMode == "" {
 		req.BillingMode = o.BillingMode
 	}
+	if p.Kind == Agent {
+		if req.BillingMode == "" {
+			req.BillingMode = p.Mode()
+		}
+		if req.MaxRate == 0 {
+			req.MaxRate = o.MaxRate
+		}
+		if req.BillingMode != PartnerPrice && req.BillingMode != PlatformBills {
+			return nil, fmt.Errorf("%w: agents don't bill", ErrInvalid)
+		}
+		if !validRate(req.MaxRate) {
+			return nil, fmt.Errorf("%w: rates are between 0%% and 100%%", ErrInvalid)
+		}
+	}
 	terms := o.Terms
 	switch req.TermsKind {
 	case "tier":
@@ -684,7 +711,7 @@ func (m *Manager) Approve(ctx context.Context, id string, req ApproveRequest) (*
 	var changes []string
 	if invited {
 		changes = m.offerChanges(ctx, p.Kind, offer, &Offer{TierID: req.TierID, Terms: terms, BillingMode: req.BillingMode,
-			ProgramID: req.ProgramID})
+			ProgramID: req.ProgramID, MaxRate: req.MaxRate})
 	}
 	tierID := req.TierID
 	if tierID == "" {
@@ -703,7 +730,12 @@ func (m *Manager) Approve(ctx context.Context, id string, req ApproveRequest) (*
 		now := m.now()
 		p.ApprovedAt, p.ReviewedBy, p.ReviewNote, p.ProgramID = now, req.By, req.Note, req.ProgramID
 		p.Terms, p.OfferChanges = terms, changes
-		if p.Kind != Agent && req.BillingMode != "" {
+		if p.Kind == Agent {
+			p.BillingMode, p.MaxRate = req.BillingMode, req.MaxRate
+			if p.BillingMode == PlatformBills {
+				p.BillingMode = "" // a regular agent
+			}
+		} else if req.BillingMode != "" {
 			if !validMode(req.BillingMode) {
 				return fmt.Errorf("%w: billing mode %q", ErrInvalid, req.BillingMode)
 			}
@@ -904,7 +936,7 @@ func (m *Manager) checklist(ctx context.Context, p *Partner, set *Settings) ([]S
 		}
 		steps = adj
 	}
-	if p.Kind == Reseller && p.Mode() == PartnerPrice && len(set.Steps[p.Kind]) == 0 {
+	if (p.Kind == Reseller && p.Mode() == PartnerPrice || p.OwnPrices()) && len(set.Steps[p.Kind]) == 0 {
 		// it sets its own prices before selling
 		var adj []Step
 		for _, s := range steps {

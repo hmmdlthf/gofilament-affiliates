@@ -103,6 +103,8 @@ type AgentResources struct {
 	Agreements *filament.BaseResource[*MyAgreementRow]
 	Codes      *filament.BaseResource[*CodeRow]
 	Customers  *filament.BaseResource[*ReferredRow]
+	// Prices is where an agent that sets its own prices does.
+	Prices *filament.BaseResource[*AgentPriceRow]
 	// Onboarding is where each customer is, and Waiting the dashboard's
 	// list of the ones that need the partner now.
 	Onboarding  *filament.BaseResource[*OnboardingRow]
@@ -155,6 +157,8 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 	p.Resource(r.Program).Resource(r.Agreements)
 	if m.Enabled(partners.Agent) {
 		p.Resource(r.Codes)
+		r.Prices = myAgentPrices(m, o, group)
+		p.Resource(r.Prices)
 	}
 	r.Onboarding, r.Waiting = onboardingScreen(m, o, group, partners.Agent)
 	p.Resource(r.Customers).Resource(r.Onboarding).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Account)
@@ -422,6 +426,7 @@ func myProgram(m *partners.Manager, o AgentOptions, group string) *filament.Base
 			infolists.Section("Program").Columns(3).Schema(
 				infolists.TextEntry("name").Label("Name").Weight("bold"), infolists.TextEntry("kind_label").Label("Partner type"),
 				infolists.TextEntry("status").Label("Status"), infolists.TextEntry("tier_name").Label("Tier"),
+				infolists.TextEntry("type_text").Label("Prices"),
 				infolists.TextEntry("restricted").Label("Action needed"), infolists.TextEntry("balance_text").Label("Balance"),
 			),
 			infolists.Section("Onboarding").Schema(infolists.TextEntry("checklist_text").Label("")),

@@ -126,6 +126,10 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 	}
 	prices := TeamArea{Key: AreaPrices, Label: "Prices and invoices", Help: "What customers pay, and their invoices.",
 		Kinds: []partners.Kind{partners.Reseller}, Slugs: []string{"your-prices", "customer-prices", "customer-invoices", "my-prices"}}
+	if kind == partners.Agent {
+		prices.Label, prices.Help = "Your prices", "What the customers you bring pay, when you set your own prices."
+		prices.Kinds, prices.Slugs = []partners.Kind{partners.Agent}, []string{"your-prices"}
+	}
 	if kind == partners.Distributor {
 		prices.Label, prices.Help = "Prices and reseller bills", "What resellers pay, and their monthly bills."
 		prices.Kinds, prices.Slugs = []partners.Kind{partners.Distributor}, []string{"partner-price-lists", "reseller-statements"}

@@ -279,6 +279,7 @@ func (m *Manager) onInvoicePaid(ctx context.Context, inv *invoice.Invoice) (*Com
 		return nil, nil
 	}
 	setupBase, base := paidBases(inv)
+	inWindow := true
 	if rates.Duration != Lifetime {
 		prior, _, err := find[Commission](ctx, m.store, kindCommission, Filter{K4: a.ID})
 		if err != nil {
@@ -295,13 +296,22 @@ func (m *Manager) onInvoicePaid(ctx context.Context, inv *invoice.Invoice) (*Com
 		}
 		// past the earning window only the setup fee (of an upgrade) earns
 		if !first.IsZero() && (rates.Duration == FirstPayment || !issued.Before(first.AddDate(0, rates.Months, 0))) {
-			base = 0
+			base, inWindow = 0, false
 		}
 	}
 	c := &Commission{ID: newID("com"), PartnerID: p.ID, TenantID: cust.TenantID, AttributionID: a.ID, ProgramID: prog.ID,
 		TierID: rates.TierID, InvoiceID: inv.ID, InvoiceNumber: inv.Number, PlanID: planID, Currency: inv.Currency, Base: base,
 		SetupBase: setupBase, Status: Pending, Flag: a.Flag, InvoiceDate: issued, CreatedAt: m.now()}
-	if rates.Flat {
+	if a.Mode == PartnerPrice {
+		if rates.Flat && rates.Currency == inv.Currency && setupBase > 0 {
+			c.SetupAmount = rates.SetupAmount
+		} else if !rates.Flat {
+			c.SetupRate, c.SetupAmount = rates.Setup, share(setupBase, int64(rates.Setup), 10000)
+		}
+		if inWindow { // Rate stays empty: it follows from the price
+			c.Amount = m.ownPriceEarned(ctx, p, rates, inv)
+		}
+	} else if rates.Flat {
 		if rates.Currency != inv.Currency {
 			return nil, nil
 		}

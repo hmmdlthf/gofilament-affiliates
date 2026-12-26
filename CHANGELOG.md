@@ -5,6 +5,13 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Agents who set their price.** A second type of agent, *custom*, chooses what its customers pay, from the platform's
+  price up. The platform keeps its price less the regular commission, and the agent earns the rest up to a cap that staff
+  set for everyone (65% to start with) or for one agent. Staff choose the type on approval, by invitation or with
+  *Partner type*; the agent sets prices in *Your prices*. New: `Partner.OwnPrices`, `Partner.MaxRate`,
+  `Settings.CustomAgentCap`, `Settings.CustomAgentPublic`, `CustomAgentPublic`, `CustomAgentEarns`, `AgentEarns`,
+  `AgentPrice`, `Referrer`, `SetAgentMaxRate` and `AttributeRequest.OurPrices`. No migration. See
+  [docs/partners.md](docs/partners.md#agents-who-set-their-price).
 - **Marketing** for agents, resellers and distributors (`AgentOptions.Marketing`, `NewMarketing`, gofilament's
   `pkg/campaigns`): a page of the partner's own where businesses leave their details, and a link to it for every post, ad
   or leaflet, with what each one brings: visits, leads and customers. The app serves the page: `Marketing.Visit` says what

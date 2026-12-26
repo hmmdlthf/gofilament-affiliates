@@ -38,14 +38,27 @@ func (m *Manager) resellerOf(ctx context.Context, partnerID string) (*Partner, e
 	return p, nil
 }
 
-// SetBillingMode sets how a reseller's customers are billed.
+// SetBillingMode sets how a reseller's customers are billed. For an agent
+// PartnerPrice makes it a custom one, that sets its own prices, and
+// PlatformBills a regular one; the customers it has stay as they are.
 func (m *Manager) SetBillingMode(ctx context.Context, partnerID string, mode BillingMode, by string) (*Partner, error) {
 	if !validMode(mode) {
 		return nil, fmt.Errorf("%w: billing mode %q", ErrInvalid, mode)
 	}
 	p, err := m.changeTerms(ctx, partnerID, by, func(p *Partner) error {
 		if p.Kind == Agent {
-			return fmt.Errorf("%w: agents don't bill", ErrInvalid)
+			if mode == PartnerBills {
+				return fmt.Errorf("%w: agents don't bill", ErrInvalid)
+			}
+			if p.Mode() == mode {
+				return nil
+			}
+			text := "Sets its own prices"
+			if p.BillingMode = mode; mode == PlatformBills {
+				p.BillingMode, text = "", "Sells at our prices"
+			}
+			p.log(m.now(), by, text)
+			return nil
 		}
 		if mode == PartnerPrice && p.Kind != Reseller {
 			return fmt.Errorf("%w: only resellers can set their prices", ErrInvalid)

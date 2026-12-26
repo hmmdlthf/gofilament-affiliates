@@ -255,6 +255,8 @@ type PartnerRow struct {
 	RejectShared string `json:"reject_shared_text"`
 	// ProposalText: a change of terms waiting for the partner to sign.
 	ProposalText string `json:"proposal_text"`
+	// TypeText is an agent's type: at our prices, or its own.
+	TypeText string `json:"type_text"`
 }
 
 // saveTerms applies the Rates section of the partner form, when sent.
@@ -312,6 +314,9 @@ func ratesText(ctx context.Context, m *partners.Manager, p *partners.Partner) st
 func partnerRow(ctx context.Context, m *partners.Manager, p *partners.Partner, detail bool) *PartnerRow {
 	row := &PartnerRow{Partner: p, KindLabel: p.Kind.Label(), Applied: day(p.AppliedAt), VarsData: p.Vars}
 	row.TaxName, row.TaxRate, row.TaxInclusive = taxData(p.Tax)
+	if p.Kind == partners.Agent {
+		row.TypeText = agentTypeText(ctx, m, p)
+	}
 	if len(p.CreditLimit) > 0 {
 		row.CreditData = map[string]string{}
 		for k, v := range p.CreditLimit {
@@ -344,7 +349,7 @@ func partnerRow(ctx context.Context, m *partners.Manager, p *partners.Partner, d
 	row.ChangesText = strings.Join(p.OfferChanges, "\n")
 	if p.Proposal != nil {
 		row.ProposalText = m.OfferText(ctx, p.Kind, &partners.Offer{TierID: p.TierID, Terms: p.Proposal.Terms,
-			BillingMode: p.Proposal.BillingMode, ProgramID: p.ProgramID}) + " Waiting for the partner to accept, by " + day(p.Proposal.Deadline) + "."
+			BillingMode: p.Proposal.BillingMode, MaxRate: p.MaxRate, ProgramID: p.ProgramID}) + " Waiting for the partner to accept, by " + day(p.Proposal.Deadline) + "."
 	}
 	if p.Status == partners.Rejected {
 		row.RejectShared = map[bool]string{true: "Told the applicant", false: "Not shown to the applicant"}[p.RejectShared]
@@ -440,6 +445,7 @@ func partnerColumns(t *tables.Table[*PartnerRow], extra ...tables.ColumnRenderer
 	return t.Columns(append([]tables.ColumnRenderer[*PartnerRow]{
 		tables.TextColumn[*PartnerRow]("name").Label("Partner").Weight("bold").Searchable(),
 		tables.TextColumn[*PartnerRow]("kind_label").Label("Kind"),
+		tables.TextColumn[*PartnerRow]("type_text").Label("Prices"),
 		tables.TextColumn[*PartnerRow]("email").Label("Email").Copyable(),
 		tables.TextColumn[*PartnerRow]("country").Label("Country"),
 		tables.TextColumn[*PartnerRow]("tier_name").Label("Tier"),
@@ -478,6 +484,7 @@ func partnerInfolist(i *infolists.Infolist) *infolists.Infolist {
 		infolists.Section("Program").Columns(3).Schema(
 			infolists.TextEntry("tier_name").Label("Tier"),
 			infolists.TextEntry("rates_text").Label("Rates"),
+			infolists.TextEntry("type_text").Label("Prices"),
 			infolists.TextEntry("proposal_text").Label("Proposed change"),
 			infolists.TextEntry("vars_warning").Label("Agreement check"),
 			infolists.TextEntry("pin_text").Label("Tier pin"),
@@ -535,7 +542,15 @@ func applicationsResource(m *partners.Manager) *filament.BaseResource[*PartnerRo
 					if err != nil {
 						return err
 					}
-					req := partners.ApproveRequest{TierID: o.TierID, ProgramID: o.ProgramID, BillingMode: o.BillingMode,
+					if p.Kind == partners.Agent {
+						if base == nil { // what it applied as
+							base = &partners.Offer{BillingMode: p.BillingMode}
+						}
+						if err := agentOffer(data, o, base); err != nil {
+							return err
+						}
+					}
+					req := partners.ApproveRequest{TierID: o.TierID, ProgramID: o.ProgramID, BillingMode: o.BillingMode, MaxRate: o.MaxRate,
 						TermsKind: "tier", Terms: o.Terms, Note: note, By: actor(ctx)}
 					if o.Terms != nil {
 						req.TermsKind = "fixed"
@@ -688,7 +703,7 @@ func partnersResource(m *partners.Manager) *filament.BaseResource[*PartnerRow] {
 					}
 					return pErr(m.RecordTopUp(ctx, p.ID, amount, cur, str(data["reference"]), actor(ctx)))
 				}).SuccessMessage("Added to the prepaid balance"),
-			moveAllAction(m),
+			agentTypeAction(m), moveAllAction(m),
 			tables.Action[*PartnerRow]("direct").Label("Move customers to direct billing").Icon("heroicon-arrow-right-circle").Color("danger").
 				Visible(func(p *PartnerRow) bool { return p.Kind == partners.Reseller }).
 				RequiresConfirmation().
@@ -882,7 +897,10 @@ func offerFields(m *partners.Manager, asOffered bool) []forms.Component {
 	if !asOffered {
 		termsSel = termsSel.Default("tier")
 	}
+	typeSel := forms.Select("agent_type").Label("Type (agents)").Options(agentTypes)
 	return []forms.Component{
+		help(typeSel, map[bool]string{true: "Blank: as offered or applied for.", false: "Blank: regular."}[asOffered]),
+		maxRateField(),
 		termsSel,
 		help(forms.Select("tier_id").Label("Tier"), "Blank: the kind's lowest tier."+blank).OptionsUsing(tierOptions(m, "")),
 		forms.TextInput("setup_rate_pct").Label("Setup fee rate (%)").HelperText("Fixed rates only." + blank),
@@ -1008,7 +1026,12 @@ func invitesResource(m *partners.Manager) *filament.BaseResource[*InviteRow] {
 			return err
 		}
 		if kind == partners.Agent {
-			offer.BillingMode = ""
+			if err := agentOffer(data, offer, nil); err != nil {
+				return err
+			}
+			if offer.BillingMode == partners.PlatformBills {
+				offer.BillingMode = "" // a regular agent, as without a choice
+			}
 		} else {
 			offer.ProgramID = ""
 		}
@@ -1912,6 +1935,8 @@ type SettingsRow struct {
 	RemindStaff    int    `json:"remind_onboarding_staff"`
 	RemindAgree    string `json:"remind_agreement"`
 	CustomerStuck  int    `json:"customer_stuck_days"`
+	AgentCap       string `json:"custom_agent_cap"`
+	AgentPublic    bool   `json:"custom_agent_public"`
 	// join_<kind> and paused_<kind>
 	PerKind map[string]any `json:"-"`
 }
@@ -1958,6 +1983,7 @@ func settingsRow(m *partners.Manager, s *partners.Settings) *SettingsRow {
 		b, _ := json.MarshalIndent(s.Steps, "", "  ")
 		r.StepsJSON = string(b)
 	}
+	r.AgentCap, r.AgentPublic = strings.TrimSuffix(pct0(s.CustomAgentCap), "%"), s.CustomAgentPublic
 	return r
 }
 
@@ -1999,6 +2025,12 @@ func settingsResource(m *partners.Manager) *filament.BaseResource[*SettingsRow] 
 				forms.TextInput("price_notice_days").Label("Notice of a price change (days)").Numeric().HelperText("Default 14."),
 				forms.TextInput("collection_fee_rate").Label("Card and gateway fee (%)").HelperText("Taken from what we collect for them, e.g. 2.9."),
 				forms.TextInput("collection_fee_fixed").Label("Plus per payment").HelperText("e.g. USD 0.30, EUR 0.25"),
+			),
+			forms.Section("Custom partners").Description("Agents who set the price their customers pay, from our price up. We keep our price less the "+
+				"regular commission, and they earn the rest, up to this maximum. They see the maximum, not what we keep.").Columns(2).Schema(
+				forms.TextInput("custom_agent_cap").Label("Most they earn of their price (%)").
+					HelperText("Default 65. One partner can have its own: Partners, Partner type. Applies from the next payment on."),
+				forms.Toggle("custom_agent_public").Label("Offer it on the website, so people can apply for it"),
 			),
 			forms.Section("Reminders").Description("Emails when joining stalls. Each goes once; blank fields take the defaults.").
 				Columns(3).Schema(
@@ -2090,6 +2122,16 @@ func settingsResource(m *partners.Manager) *filament.BaseResource[*SettingsRow] 
 			}
 			s.Reminders = rem
 			s.CustomerStuckDays, _ = strconv.Atoi(str(data["customer_stuck_days"]))
+			if v, ok := data["custom_agent_cap"]; ok {
+				n, err := bp(v)
+				if err != nil {
+					return pFieldErr("custom_agent_cap", err)
+				}
+				s.CustomAgentCap = n
+			}
+			if v, ok := data["custom_agent_public"]; ok {
+				s.CustomAgentPublic = truthy(v)
+			}
 			s.CollectionFeeRate = 0
 			if v := strings.TrimSpace(strings.TrimSuffix(str(data["collection_fee_rate"]), "%")); v != "" {
 				f, err := strconv.ParseFloat(v, 64)
