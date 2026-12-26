@@ -69,7 +69,7 @@ func leadMessages(m *partners.Manager, o AgentOptions) *leads.MessagesConfig {
 	if lm == nil {
 		return nil
 	}
-	c := &leads.MessagesConfig{HandURL: lm.HandURL, Help: "At most " + strconv.Itoa(lm.perDay()) + " emails go out in a day, the rest the day after."}
+	c := &leads.MessagesConfig{HandURL: lm.HandURL, Help: "Write only to people you have spoken with, or who wrote to you. At most " + strconv.Itoa(lm.perDay()) + " emails go out in a day, the rest the day after."}
 	switch kit := salesKitScreen(m, o); {
 	case lm.Ready != nil:
 		c.Ready = func(ctx *filament.Context) ([]leads.Text, error) {
