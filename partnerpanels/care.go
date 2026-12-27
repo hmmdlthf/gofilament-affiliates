@@ -70,7 +70,7 @@ func (o AgentOptions) resellers(ctx *filament.Context, m *partners.Manager, dist
 // Screens and AI tools about all customers at once, which a member who sees
 // only their own doesn't get.
 var (
-	wholeSlugs = map[string]bool{"partner-transfers": true, ResellerNewsSlug: true, "reseller-statements": true, "partner-price-lists": true}
+	wholeSlugs = map[string]bool{"partner-transfers": true, ResellerNewsSlug: true, ResellerRewardsSlug: true, "reseller-statements": true, "partner-price-lists": true}
 	wholeTools = map[string]bool{"reseller_news_list": true, "reseller_news_send": true}
 )
 

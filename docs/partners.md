@@ -704,6 +704,28 @@ each until the partner owes less. Distributors near their own limit get it too. 
 and the distributor sees who opened it and when. Taking it back (`RemoveNews`) removes it from the panel, not from
 anyone's inbox. In *My team* the reseller's screen belongs to *Sales kit*, or to *Customers* without one.
 
+#### Extra rewards, areas and registered leads
+
+*Extra rewards* promises resellers something for reaching a goal between two days (`OfferReward`): new customers (all, or
+only those whose plan runs and isn't a trial), an amount they buy, or both. Each reseller sees it in *Extra rewards* and
+on its dashboard, with how far it is. `RunDue` calls `CountRewards` at most once an hour. It fires `EventRewardReached`
+once for each reseller who gets there, and keeps counting for two days after the last day (`PayingGrace`, 30 days, when
+only customers who pay count). The distributor hands the reward over itself and says so (`GiveReward`,
+`EventRewardGiven`); no money moves in the ledger. `EventRewardOffered` has who can get it in `Event.Partners`.
+
+*Areas* are the towns or districts a reseller works in (`SetAreas`, on *Results and targets*). They block nothing: they
+show when the distributor passes a shop lead on, and when a reseller registers a lead in an area that is only another's.
+
+*Registered leads* protect a reseller's lead from the distributor's other resellers (`ClaimLead`, for 60 days and at most
+50 at once unless the distributor changes its `ClaimRules` or switches them off):
+
+- With `AgentOptions.Leads`, an open lead has *Register with your distributor*. It needs a phone number or email address.
+- While it is protected, the other resellers of that distributor can't register, invite or create that business. The
+  refusal doesn't say who has it. A business that signs up by itself isn't stopped.
+- The distributor sees the name and the place, never the phone number or email address, nor who became a customer. It can
+  give more time (`ExtendClaim`) or let the lead go (`EndClaim`, which fires `EventLeadReleased`).
+- `partnerpanels.WinLead` ends it when the business becomes the reseller's customer (`WonClaims`).
+
 ## 9. Changing partner
 
 Changing partner follows Microsoft CSP partner transfers.

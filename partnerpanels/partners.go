@@ -259,6 +259,8 @@ type PartnerRow struct {
 	ProposalText string `json:"proposal_text"`
 	// TypeText is an agent's type: at our prices, or its own.
 	TypeText string `json:"type_text"`
+	// AreasText is where its distributor lets it work.
+	AreasText string `json:"areas_text"`
 }
 
 // saveTerms applies the Rates section of the partner form, when sent.
@@ -314,7 +316,7 @@ func ratesText(ctx context.Context, m *partners.Manager, p *partners.Partner) st
 }
 
 func partnerRow(ctx context.Context, m *partners.Manager, p *partners.Partner, detail bool) *PartnerRow {
-	row := &PartnerRow{Partner: p, KindLabel: p.Kind.Label(), Applied: day(p.AppliedAt), VarsData: p.Vars}
+	row := &PartnerRow{Partner: p, KindLabel: p.Kind.Label(), Applied: day(p.AppliedAt), VarsData: p.Vars, AreasText: strings.Join(p.Areas, ", ")}
 	row.TaxName, row.TaxRate, row.TaxInclusive = taxData(p.Tax)
 	if p.Kind == partners.Agent {
 		row.TypeText = agentTypeText(ctx, m, p)

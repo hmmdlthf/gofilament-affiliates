@@ -168,6 +168,9 @@ type Partner struct {
 	// ParentID is the distributor a reseller buys from ("" buys from the
 	// platform).
 	ParentID string `json:"parent_id,omitempty"`
+	// Areas are the towns or districts a distributor's reseller works in
+	// (Manager.SetAreas).
+	Areas []string `json:"areas,omitempty"`
 	// CreditLimit per currency overrides the tier's: what a partner-billed
 	// partner may owe (open statements and unbilled charges) before new
 	// orders are refused. None set means no limit.
@@ -1236,6 +1239,9 @@ type Event struct {
 	Distributor *Partner
 	// News is set on EventNewsSent.
 	News *News
+	// Reward is set on the reward events, and Claim on EventLeadReleased.
+	Reward *Reward
+	Claim  *LeadClaim
 }
 
 // Events fired on Options.Events. Every status change fires

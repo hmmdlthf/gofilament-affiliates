@@ -175,6 +175,7 @@ func leadScreens(m *partners.Manager, o AgentOptions, kind partners.Kind) *LeadS
 			}
 			return resellerOffers(ctx.GoContext(), m, pt)
 		}
+		cfg.Actions = append(slices.Clip(cfg.Actions), registerAction(m, o))
 	case partners.Distributor:
 		cfg.Group = cmp.Or(o.Leads.Group, o.NavigationGroup, "Resellers")
 		r := cfg
@@ -192,7 +193,11 @@ func leadScreens(m *partners.Manager, o AgentOptions, kind partners.Kind) *LeadS
 			var out []leads.User
 			for _, x := range list {
 				if x.TenantID != "" && (x.Status == partners.Active || x.Status == partners.Onboarding) {
-					out = append(out, leads.User{ID: x.TenantID, Name: x.Name})
+					name := x.Name
+					if len(x.Areas) > 0 {
+						name += " (" + strings.Join(x.Areas, ", ") + ")"
+					}
+					out = append(out, leads.User{ID: x.TenantID, Name: name})
 				}
 			}
 			return out, err
@@ -280,7 +285,8 @@ func resellerOffers(ctx context.Context, m *partners.Manager, p *partners.Partne
 // for partners.EventAttributed (a customer signed up with the partner), and
 // for "partners.partner.onboarding" and "partners.partner.active" (a reseller
 // joined a distributor). It finds the lead by email address or phone number,
-// and returns nil when there is none. Who looked after the lead looks after
+// and returns nil when there is none. What a reseller registered with its
+// distributor for them ends too. Who looked after the lead looks after
 // the customer from then on.
 func WinLead(ctx context.Context, m *partners.Manager, l *talks.Leads, e partners.Event) (*talks.Lead, error) {
 	p := e.Partner
@@ -299,7 +305,13 @@ func WinLead(ctx context.Context, m *partners.Manager, l *talks.Leads, e partner
 			return nil, err
 		}
 		lead, err := l.Won(ctx, p.TenantID, a.TenantID, "", c.Email)
-		if err != nil || lead == nil {
+		if err != nil {
+			return nil, err
+		}
+		if lead == nil {
+			return nil, m.WonClaims(ctx, p.ID, "", "", c.Email)
+		}
+		if err := m.WonClaims(ctx, p.ID, lead.ID, "", c.Email); err != nil {
 			return lead, err
 		}
 		return lead, m.PutFirstInCharge(ctx, p.ID, a.ID, partners.Carer{UserID: lead.UserID})

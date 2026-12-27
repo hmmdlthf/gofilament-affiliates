@@ -96,6 +96,11 @@ type ResellerResources struct {
 	News   *filament.BaseResource[*NewsRow]
 	Unread *widgets.TableWidget
 	Target *widgets.ProgressWidget
+	// Rewards are its distributor's extra rewards, Reachable the dashboard's
+	// list of them. Registered is there with AgentOptions.Leads.
+	Rewards    *filament.BaseResource[*RewardRow]
+	Reachable  *widgets.ProgressWidget
+	Registered *filament.BaseResource[*ClaimRow]
 }
 
 // Reseller adds a platform-bills reseller's screens to the partner org's
@@ -140,7 +145,12 @@ func Reseller(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) Rese
 	p.Resource(r.Payment).Resource(r.Transfers).Resource(r.Access).Resource(r.Account).Resource(r.Brand)
 	r.News, r.Unread = gotNews(m, o, group)
 	r.Target = myTarget(m, o)
-	p.Resource(r.News)
+	r.Rewards, r.Reachable = myRewards(m, o, group), rewardsWidget(m, o)
+	p.Resource(r.News).Resource(r.Rewards)
+	if o.Leads != nil {
+		r.Registered = registeredLeads(m, o, group)
+		p.Resource(r.Registered)
+	}
 	r.Themes = addThemes(p, m, o, partners.Reseller)
 	r.Team = addTeam(p, o, group, partners.Reseller)
 	r.Studio = addStudio(p, m, o)
@@ -158,7 +168,7 @@ func Reseller(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) Rese
 	r.SalesKit = addSalesKit(p, m, o)
 	r.Marketing = addMarketing(p, m, o)
 	r.Demos = addDemos(p, o)
-	p.Widgets(r.Target, r.Progress)
+	p.Widgets(r.Target, r.Reachable, r.Progress)
 	partnerMenu(p, o, ResellerMenu()...)
 	partnerWorkflow(p, o, ResellerMap())
 	return r

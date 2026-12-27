@@ -137,6 +137,7 @@ func ResellerMap() *filament.WorkflowMap {
 		Task(filament.MapScreen(DemosSlug, "customers").Label("Demo shops").Icon("play").Cell(3, 1).LeadsTo("partner-customers")).
 		// for resellers with a distributor
 		Task(filament.MapScreen(DistributorNewsSlug, "customers").Label("From your distributor").Icon("megaphone").Cell(0, 2)).
+		Task(filament.MapScreen(RegisteredLeadsSlug, "customers").Label("Registered leads").Icon("shield-check").Cell(3, 2)).
 		Task(filament.MapScreen("customer-invitations", "customers").Label("Invite a customer").Opens(filament.MapCreate).Cell(0, 0).
 			LeadsTo("partner-customers")).
 		Task(filament.MapScreen("partner-customers", "customers").Label("My customers").Cell(1, 0).
@@ -160,6 +161,7 @@ func ResellerMap() *filament.WorkflowMap {
 		Task(filament.MapScreen("partner-commissions", "earnings").Label("Earnings").Cell(0, 0).LeadsTo("partner-payouts")).
 		Task(filament.MapScreen("partner-payouts", "earnings").Label("Payouts").Cell(1, 0).LeadsTo("partner-statement")).
 		Task(filament.MapScreen("partner-statement", "earnings").Label("Statement").Cell(2, 0)).
+		Task(filament.MapScreen(MyRewardsSlug, "earnings").Label("Extra rewards").Icon("gift").Cell(2, 1)).
 		Task(filament.MapScreen("partner-payout-account", "earnings").Label("Where I'm paid").Cell(1, 1).Feeds("partner-payouts"))
 	marketingBlock(m, 3)
 	salesBlock(m, 4)
@@ -185,6 +187,8 @@ func DistributorMap() *filament.WorkflowMap {
 		Task(filament.MapScreen("my-resellers", "resellers").Label("My resellers").LeadsTo(ResellerOnboardingSlug, ResellerResultsSlug, "reseller-statements", "partner-commissions")).
 		Task(filament.MapScreen(ResellerNewsSlug, "resellers").Label("Send news and material").Icon("megaphone").LeadsTo("my-resellers")).
 		Task(filament.MapScreen(ResellerResultsSlug, "resellers").Label("Results and targets").Icon("chart-bar")).
+		Task(filament.MapScreen(ResellerRewardsSlug, "resellers").Label("Extra rewards").Icon("gift").LeadsTo("my-resellers")).
+		Task(filament.MapScreen(LeadClaimsSlug, "resellers").Label("Registered leads").Icon("shield-check")).
 		Task(filament.MapScreen(HealthSlug, "resellers").Label("Customer health").Icon("heart")).
 		Task(filament.MapScreen(ResellerOnboardingSlug, "resellers").Label("Onboarding").Icon("clipboard-document-check")).
 		Task(filament.MapScreen("reseller-statements", "resellers").Label("Reseller statements").Icon("receipt")).

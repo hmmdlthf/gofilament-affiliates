@@ -570,6 +570,10 @@ type DistributorResources struct {
 	Results   *filament.BaseResource[*ResultRow]
 	Month     *widgets.StatsOverviewWidget
 	Attention *widgets.TableWidget
+	// Rewards are the extra rewards it offers them, Claims the leads they
+	// registered.
+	Rewards *filament.BaseResource[*RewardRow]
+	Claims  *filament.BaseResource[*ClaimRow]
 	// News is what it sent its resellers.
 	News *filament.BaseResource[*NewsRow]
 	// Team is there with AgentOptions.Team.
@@ -624,7 +628,8 @@ func Distributor(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) D
 	r.Health, r.Calls = healthScreen(m, o, group, partners.Distributor)
 	r.Results, r.Month, r.Attention = resultScreens(m, o, group)
 	r.News = sentNews(m, o, group)
-	p.Resource(r.Onboarding).Resource(r.Health).Resource(r.Results).Resource(r.News)
+	r.Rewards, r.Claims = offeredRewards(m, o, group), leadClaims(m, o, group)
+	p.Resource(r.Onboarding).Resource(r.Health).Resource(r.Results).Resource(r.News).Resource(r.Rewards).Resource(r.Claims)
 	r.Themes = addThemes(p, m, o, partners.Distributor)
 	r.Team = addTeam(p, o, group, partners.Distributor)
 	r.Studio = addStudio(p, m, o)

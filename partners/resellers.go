@@ -115,6 +115,9 @@ func (m *Manager) InviteCustomer(ctx context.Context, partnerID string, req Cust
 			}
 		}
 	}
+	if err := m.othersLead(ctx, p, "", email); err != nil {
+		return nil, err
+	}
 	// one open invitation per reseller and customer
 	open, _, err := find[CustomerInvite](ctx, m.store, kindCustInvite, Filter{K1: p.ID, K2: string(InvitePending), K4: email})
 	if err != nil {
@@ -307,6 +310,9 @@ func (m *Manager) CreateCustomer(ctx context.Context, partnerID string, req NewC
 	}
 	if req.Email == p.Email {
 		return nil, nil, fmt.Errorf("%w: a reseller can't be its own customer", ErrSelfReferral)
+	}
+	if err := m.othersLead(ctx, p, "", req.Email); err != nil {
+		return nil, nil, err
 	}
 	tenantID, err := m.provisionCustomer(ctx, p, req)
 	if err != nil {

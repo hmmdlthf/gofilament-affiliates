@@ -46,6 +46,7 @@ type ResultRow struct {
 	TargetCustomers string        `json:"target_customers"`
 	TargetSales     string        `json:"target_sales"`
 	TargetCurrency  string        `json:"target_currency"`
+	Areas           string        `json:"areas"`
 	Months          []ResultMonth `json:"months"`
 }
 
@@ -108,7 +109,7 @@ func resultRow(r *partners.ResellerResult, now time.Time) *ResultRow {
 	}
 	mo := r.Month()
 	out := &ResultRow{ID: r.Reseller.ID, Name: r.Reseller.Name, New: mo.New, Lost: mo.Lost, Customers: r.WithPlan, Sales: moneyList(mo.Sales),
-		Target: targetText(mo), TargetState: state(mo), LastNew: day(r.LastNewAt)}
+		Target: targetText(mo), TargetState: state(mo), LastNew: day(r.LastNewAt), Areas: strings.Join(r.Reseller.Areas, ", ")}
 	if out.Training = day(r.Reseller.Steps[partners.StepTraining]); out.Training == "" {
 		out.Training = "Not finished"
 	} else {
@@ -261,10 +262,11 @@ func resultScreens(m *partners.Manager, o AgentOptions, group string) (*filament
 			tables.TextColumn[*ResultRow]("lost").Label("Lost"),
 			tables.TextColumn[*ResultRow]("sales").Label("Bought from you"),
 			tables.TextColumn[*ResultRow]("why").Label("Why it needs you"),
+			tables.TextColumn[*ResultRow]("areas").Label("Areas").Toggleable().ToggledHiddenByDefault(),
 			tables.TextColumn[*ResultRow]("customers").Label("Customers on a plan now").Toggleable().ToggledHiddenByDefault(),
 			tables.TextColumn[*ResultRow]("credit").Label("Owes you").Toggleable().ToggledHiddenByDefault(),
 			tables.TextColumn[*ResultRow]("last_new").Label("Last new customer").Toggleable().ToggledHiddenByDefault(),
-		).Actions(tables.ViewAction[*ResultRow](), tables.EditAction[*ResultRow]().Label("Set target"))
+		).Actions(tables.ViewAction[*ResultRow](), tables.EditAction[*ResultRow]().Label("Set target and areas"))
 	})
 	res.Form(func(f *forms.Form) *forms.Form {
 		currency := forms.Select("target_currency").OptionsUsing(func(ctx context.Context) []forms.Option {
@@ -281,6 +283,9 @@ func resultScreens(m *partners.Manager, o AgentOptions, group string) (*filament
 			help(forms.TextInput("target_customers").Label("New customers").Numeric(), "How many new customers each month."),
 			help(forms.TextInput("target_sales").Label("Buys from you").Numeric(), "What it buys from you each month, before tax."),
 			currency,
+		), forms.Section("Areas").Schema(
+			help(forms.TextInput("areas").Label("Where it works").Placeholder("Kandy, Matale"),
+				"Towns or districts, with a comma between them. You see them when you pass a shop lead on, and when a reseller registers a lead in the area of another. The reseller sees its own."),
 		))
 	})
 	res.Infolist(func(i *infolists.Infolist) *infolists.Infolist {
@@ -294,6 +299,7 @@ func resultScreens(m *partners.Manager, o AgentOptions, group string) (*filament
 				infolists.TextEntry("credit").Label("Owes you"),
 				infolists.TextEntry("why").Label("Why it needs you"),
 				infolists.TextEntry("training").Label("Training"),
+				infolists.TextEntry("areas").Label("Areas"),
 			),
 			infolists.Section("Month by month").Schema(
 				infolists.RepeatableEntry("months").Columns(3).Schema(
@@ -354,6 +360,13 @@ func resultScreens(m *partners.Manager, o AgentOptions, group string) (*filament
 		t, err := readTarget(c, m, str(data["target_customers"]), str(data["target_sales"]), str(data["target_currency"]))
 		if err != nil {
 			return err
+		}
+		if v, ok := data["areas"]; ok {
+			if err := m.SetAreas(c, p.ID, id, strings.Split(str(v), ","), actor(c)); errors.Is(err, partners.ErrInvalid) {
+				return pFieldErr("areas", err)
+			} else if err != nil {
+				return pErr(err)
+			}
 		}
 		return pErr(m.SetTarget(c, p.ID, id, t, actor(c)))
 	})

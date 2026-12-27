@@ -485,13 +485,17 @@ func myProgram(m *partners.Manager, o AgentOptions, group string) *filament.Base
 				Columns(3).Schema(taxFields()...))
 	})
 	res.Infolist(func(i *infolists.Infolist) *infolists.Infolist {
+		program := []infolists.Entry{
+			infolists.TextEntry("name").Label("Name").Weight("bold"), infolists.TextEntry("kind_label").Label("Partner type"),
+			infolists.TextEntry("status").Label("Status"), infolists.TextEntry("tier_name").Label("Tier"),
+			infolists.TextEntry("type_text").Label("Prices"),
+			infolists.TextEntry("restricted").Label("Action needed"), infolists.TextEntry("balance_text").Label("Balance"),
+		}
+		if !o.agent {
+			program = append(program, infolists.TextEntry("areas_text").Label("Areas your distributor gave you"))
+		}
 		return i.Schema(
-			infolists.Section("Program").Columns(3).Schema(
-				infolists.TextEntry("name").Label("Name").Weight("bold"), infolists.TextEntry("kind_label").Label("Partner type"),
-				infolists.TextEntry("status").Label("Status"), infolists.TextEntry("tier_name").Label("Tier"),
-				infolists.TextEntry("type_text").Label("Prices"),
-				infolists.TextEntry("restricted").Label("Action needed"), infolists.TextEntry("balance_text").Label("Balance"),
-			),
+			infolists.Section("Program").Columns(3).Schema(program...),
 			infolists.Section("Onboarding").Schema(infolists.TextEntry("checklist_text").Label("")),
 			infolists.Section("Profile").Columns(3).Schema(
 				infolists.TextEntry("contact").Label("Contact"), infolists.TextEntry("email").Label("Email"),
