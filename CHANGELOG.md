@@ -5,6 +5,10 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Looks for partners' pages, and pages made with their own AI** (`MarketingOptions.Pages`): looks, parts, photos and a
+  language on *My page*, the screen *Pages from my AI* with prompts to copy, the page at the front of the partner's own domain
+  (`Marketing.Front`), and `Marketing.Review` for your staff to take a page down. An AI app that a partner connected can put a
+  draft in place (`own_pages_draft`); the partner publishes it. See [docs/partners.md](docs/partners.md#campaigns-and-the-partners-page).
 - **Devices** (`AgentOptions.Devices`, gofilament's `pkg/devices`) for resellers and distributors: printers, scanners and
   tills in stock, which customer (a distributor's: reseller) has which, repairs, and until when the warranty runs. In *My
   team* it is the new area `devices`. See [docs/partners.md](docs/partners.md#devices).

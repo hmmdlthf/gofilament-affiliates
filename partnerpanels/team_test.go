@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http/httptest"
 	"slices"
 	"strings"
@@ -28,6 +29,7 @@ import (
 	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
 	"github.com/hmmdlthf/golaravel/pkg/golaravel"
 	"github.com/hmmdlthf/golaravel/pkg/invoice"
+	"github.com/hmmdlthf/golaravel/pkg/landing"
 	talks "github.com/hmmdlthf/golaravel/pkg/leads"
 	"github.com/hmmdlthf/golaravel/pkg/ledger"
 	"github.com/hmmdlthf/golaravel/pkg/mcp"
@@ -172,6 +174,18 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	marketing, err := partnerpanels.NewMarketing(a.m, partnerpanels.MarketingOptions{Campaigns: a.links, Leads: a.leads,
 		Address: func(_ context.Context, p *partners.Partner) (string, error) {
 			return "https://" + p.TenantID + ".app.test/start", nil
+		},
+		Pages: &partnerpanels.PageOptions{
+			Brief: func(_ context.Context, v *partnerpanels.Visit) (landing.Brief, error) {
+				return landing.Brief{Name: v.Seller.Partner.Name, What: v.Subject.Name}, nil
+			},
+			Look: func(_ context.Context, p *partners.Partner, id string, staff bool) (string, error) {
+				return fmt.Sprintf("https://%s.app.test/look/%s?staff=%v", p.TenantID, id, staff), nil
+			},
+			Front: func(context.Context, *partners.Partner) string { return "www.partner.test" },
+			TakenDown: func(_ context.Context, p *partners.Partner, x *campaigns.Own) {
+				a.told = append(a.told, p.Name+": "+x.Reason)
+			},
 		},
 		Selling: partnerpanels.SellingOptions{Subjects: func(_ context.Context, s partnerpanels.Seller) ([]partnerpanels.Subject, error) {
 			out := []partnerpanels.Subject{{ID: "app", Name: "Acme"}, {ID: "cafe", Name: "For cafés"}}

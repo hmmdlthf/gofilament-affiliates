@@ -42,6 +42,9 @@ type MarketingOptions struct {
 	Selling SellingOptions
 	// Hint says over the page's settings what is on the page.
 	Hint string
+	// Pages adds looks to choose from, photos, and pages partners make with
+	// an AI of their own. nil: the page has one look.
+	Pages *PageOptions
 }
 
 // Marketing is the partners' campaigns and pages (AgentOptions.Marketing).
@@ -55,6 +58,9 @@ func NewMarketing(m *partners.Manager, o MarketingOptions) (*Marketing, error) {
 	if o.Campaigns == nil || o.Leads == nil || o.Address == nil || o.Selling.Subjects == nil {
 		return nil, errors.New("partnerpanels: MarketingOptions needs Campaigns, Leads, Address and Selling.Subjects")
 	}
+	if o.Pages != nil && (o.Pages.Brief == nil || o.Pages.Look == nil) {
+		return nil, errors.New("partnerpanels: PageOptions needs Brief and Look")
+	}
 	return &Marketing{m, o}, nil
 }
 
@@ -67,6 +73,12 @@ type Visit struct {
 	Page links.Page
 	// Campaign is whose link it is; nil: the page's own.
 	Campaign *links.Campaign
+	// Usual says that it is about what the page is always about, so the
+	// partner's own words, and its own page, are meant for it.
+	Usual bool
+	// Own is the HTML of the partner's own page to show ("": the ready-made
+	// one). Show it only if landing.Check still takes it.
+	Own string
 	// Address is the page's full address, and Start where to sign up: an
 	// agent's referral link, the campaign's own when it has one. Resellers
 	// and distributors have none, because they set customers up themselves.
@@ -92,6 +104,15 @@ func (k *Marketing) Visit(ctx context.Context, org, code string) (*Visit, error)
 	if !page.On {
 		return nil, partners.ErrNotFound
 	}
+	v, err := k.visit(ctx, org, code, page)
+	if err == nil && v.Usual && k.o.Pages != nil {
+		v.Own, err = k.o.Campaigns.Shown(ctx, org, page)
+	}
+	return v, err
+}
+
+func (k *Marketing) visit(ctx context.Context, org, code string, page links.Page) (*Visit, error) {
+	var err error
 	v := &Visit{Page: page}
 	if code != "" {
 		v.Campaign, err = k.o.Campaigns.ByCode(ctx, org, code)
@@ -112,16 +133,18 @@ func (k *Marketing) Visit(ctx context.Context, org, code string) (*Visit, error)
 	if len(all) == 0 {
 		return nil, partners.ErrNotFound
 	}
-	v.Subject = all[0]
-	topics := []string{page.Topic}
-	if v.Campaign != nil {
-		topics = append(topics, v.Campaign.Topic)
-	}
-	for _, t := range topics { // the campaign's last, if it is still sold
-		if i := slices.IndexFunc(all, func(s Subject) bool { return s.ID == t }); i >= 0 {
+	pick := func(topic string) { // if it is still sold
+		if i := slices.IndexFunc(all, func(s Subject) bool { return s.ID == topic }); i >= 0 {
 			v.Subject = all[i]
 		}
 	}
+	v.Subject = all[0]
+	pick(page.Topic)
+	usual := v.Subject.ID
+	if v.Campaign != nil {
+		pick(v.Campaign.Topic)
+	}
+	v.Usual = v.Subject.ID == usual
 	if v.Address, err = k.o.Address(ctx, v.Seller.Partner); err != nil {
 		return nil, err
 	}
@@ -262,6 +285,9 @@ func marketingScreens(m *partners.Manager, o AgentOptions) *campaigns.Screens {
 			return k.results(ctx.GoContext(), p)
 		},
 	}
+	if k.o.Pages != nil {
+		k.pages(&cfg, o)
+	}
 	if m.Enabled(partners.Agent) {
 		// who signs up right away, without leaving their details, counts too
 		cfg.OnNew = func(ctx *filament.Context, c *links.Campaign) error {
@@ -318,7 +344,7 @@ func marketingTools(m *partners.Manager, o AgentOptions, to ToolOptions, group s
 		}
 		return it
 	}
-	return []mcp.Tool{{
+	return append(ownPageTools(s, o, to, group, allow, mine), []mcp.Tool{{
 		Name: "campaigns_list", Title: "List your campaigns", Group: group, Ability: to.ability(CampaignsSlug + ".viewAny"), Allow: allow, Annotations: readOnlyTool,
 		Description: "Your posts, ads and leaflets, each with its own link to your page: how often it was opened, how many left their details and how many became customers. " +
 			"Returns {items, next_cursor, total}. Changes nothing.",
@@ -360,22 +386,12 @@ func marketingTools(m *partners.Manager, o AgentOptions, to ToolOptions, group s
 			if !slices.Contains(campaigns.Places, where) {
 				return mcp.Error("where is one of " + strings.Join(campaigns.Places, ", ")), nil
 			}
-			topic := ""
-			if about := strings.ToLower(strings.TrimSpace(a.String("about"))); about != "" {
-				list, err := s.Topics(fc)
-				if err != nil {
-					return mcp.Result{}, err
-				}
-				var names []string
-				for _, t := range list {
-					names = append(names, t.Name)
-					if topic == "" && strings.Contains(strings.ToLower(t.Name), about) {
-						topic = t.ID
-					}
-				}
-				if topic == "" {
-					return mcp.Error("about is one of " + strings.Join(names, "; ")), nil
-				}
+			topic, names, err := topicOf(fc, s, a.String("about"))
+			if err != nil {
+				return mcp.Result{}, err
+			}
+			if names != "" {
+				return mcp.Error("about is one of " + names), nil
 			}
 			r, err := s.Save(fc, "", a.String("name"), where, topic, a.String("cost"))
 			var v *forms.ValidationError
@@ -392,5 +408,5 @@ func marketingTools(m *partners.Manager, o AgentOptions, to ToolOptions, group s
 			}
 			return mcp.JSON(item(r)), nil
 		},
-	}}
+	}}...)
 }

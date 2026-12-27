@@ -102,7 +102,7 @@ func costsMenu() *filament.NavigationGroupDef {
 // marketingMenu holds the screens of AgentOptions.Marketing, LeadMessages and
 // Studio.Items.
 func marketingMenu() *filament.NavigationGroupDef {
-	return filament.NavGroup("Marketing", CampaignsSlug, MyPageSlug, leads.MessagesSlug, brandstudio.SlugMarketing).Icon("megaphone")
+	return filament.NavGroup("Marketing", CampaignsSlug, MyPageSlug, OwnPagesSlug, leads.MessagesSlug, brandstudio.SlugMarketing).Icon("megaphone")
 }
 
 // studioMenu holds the screens of AgentOptions.Studio.
