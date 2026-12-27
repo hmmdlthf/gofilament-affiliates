@@ -14,6 +14,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/sales"
 	"github.com/golaravel/gofilament/pkg/support"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/hmmdlthf/golaravel/pkg/mcp"
@@ -41,6 +42,7 @@ const (
 	AreaLeads     = "leads"     // with AgentOptions.Leads
 	AreaSalesKit  = "sales-kit" // with AgentOptions.SalesKit
 	AreaQuestions = "questions" // with AgentOptions.Questions
+	AreaSales     = "sales"     // with AgentOptions.Sales
 	AreaMarketing = "marketing" // with AgentOptions.Marketing or Studio.Items
 )
 
@@ -155,6 +157,10 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 		i := slices.IndexFunc(all, func(a TeamArea) bool { return a.Key == AreaCustomers })
 		all = slices.Insert(all, i+1, TeamArea{Key: AreaQuestions, Label: "Customer questions", Help: "Read what customers ask in the help chat, and answer them.",
 			Kinds: []partners.Kind{partners.Reseller}, Slugs: []string{support.InboxSlug}})
+	}
+	if o.Sales != nil {
+		all = append(all, TeamArea{Key: AreaSales, Label: "Quotes and invoices", Help: "What you sell yourself, such as setup and training: quotes, invoices, payments and the price list.",
+			Slugs: sales.Slugs()})
 	}
 	if o.Salaries != nil {
 		all = append(all, TeamArea{Key: AreaSalaries, Label: "Salaries", Help: "What everyone in your team earns, and paying them.",

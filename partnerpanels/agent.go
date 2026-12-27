@@ -18,6 +18,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/sales"
 	"github.com/golaravel/gofilament/pkg/saleskit"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/golaravel/gofilament/pkg/training"
@@ -70,6 +71,13 @@ type AgentOptions struct {
 	// future resellers too, and pass leads on to their resellers. Call
 	// WinLead and RemindLeads for the rest. nil: no such screens.
 	Leads *leads.Config
+	// Sales adds the quotes and invoices the partner writes for its own work,
+	// such as setup and training (gofilament's pkg/sales). Sales, Site, Base,
+	// Key and WhatsAppURL are required, and the app serves
+	// AgentResources.Sales at WhatsAppURL and the Site. The owner is the
+	// partner's org, and who can be chosen as a customer comes from the
+	// partner. Call QuoteOnLead when a customer answers. nil: no such screens.
+	Sales *sales.Config
 	// SalesKit adds messages, presentations and price sheets to sell with,
 	// with the partner's own link and prices in them. nil: no such screen.
 	SalesKit *SalesKitOptions
@@ -127,6 +135,8 @@ type AgentResources struct {
 	Salaries *payroll.Screens
 	// Leads is there with AgentOptions.Leads.
 	Leads *LeadScreens
+	// Sales is there with AgentOptions.Sales.
+	Sales *sales.Screens
 	// SalesKit is there with AgentOptions.SalesKit.
 	SalesKit *saleskit.Screens
 	// Demos is there with SalesKitOptions.Demos.
@@ -170,6 +180,7 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 	p.Widgets(gs, gp, r.Stats, r.Waiting)
 	r.Training = addTraining(p, m, o, partners.Agent)
 	r.Leads = addLeads(p, m, o, partners.Agent)
+	r.Sales = addSales(p, m, o, r.Leads)
 	r.SalesKit = addSalesKit(p, m, o)
 	r.Marketing = addMarketing(p, m, o)
 	r.Demos = addDemos(p, o)
