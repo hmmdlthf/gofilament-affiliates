@@ -5,6 +5,8 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Arabic** for the screens of partners, resellers, distributors and affiliates. The words are in `words/`; a gofilament panel with `Locales("en", "ar")` uses them by
+  itself.
 - **Agents who set their price.** A second type of agent, *custom*, chooses what its customers pay, from the platform's
   price up. The platform keeps its price less the regular commission, and the agent earns the rest up to a cap that staff
   set for everyone (65% to start with) or for one agent. Staff choose the type on approval, by invitation or with
