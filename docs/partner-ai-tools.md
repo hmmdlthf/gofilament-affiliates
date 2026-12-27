@@ -45,6 +45,7 @@ Pass the same `AgentOptions` the screens got.
 | all three | `demo_shops_list` | demo shops to show: which are ready, their address and sign-in |
 | all three | `demo_shops_make` | makes a demo shop, or makes it again; everything done in the old one goes |
 | all three | `onboarding_list` | the step each customer (a distributor's: reseller) is at, who needs attention and why |
+| all three | `health_list` | which customers (a distributor's: its resellers') may leave and why, by dates only, with a message to send; `attention` for the ones to call now |
 
 Lists take `limit` (1–50, default 20) and `cursor` and return `{items, next_cursor, total}`. Money is a decimal
 string next to its currency.

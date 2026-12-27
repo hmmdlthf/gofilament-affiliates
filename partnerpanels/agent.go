@@ -122,8 +122,12 @@ type AgentResources struct {
 	Prices *filament.BaseResource[*AgentPriceRow]
 	// Onboarding is where each customer is, and Waiting the dashboard's
 	// list of the ones that need the partner now.
-	Onboarding  *filament.BaseResource[*OnboardingRow]
-	Waiting     *widgets.TableWidget
+	Onboarding *filament.BaseResource[*OnboardingRow]
+	Waiting    *widgets.TableWidget
+	// Health is how the customers are doing, and Calls the dashboard's list
+	// of the ones who may leave.
+	Health      *filament.BaseResource[*HealthRow]
+	Calls       *widgets.TableWidget
 	Commissions *filament.BaseResource[*CommissionRow]
 	Payouts     *filament.BaseResource[*PayoutRow]
 	Statement   *filament.BaseResource[*StatementRow]
@@ -180,13 +184,14 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 		p.Resource(r.Prices)
 	}
 	r.Onboarding, r.Waiting = onboardingScreen(m, o, group, partners.Agent)
-	p.Resource(r.Customers).Resource(r.Onboarding).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Account)
+	r.Health, r.Calls = healthScreen(m, o, group, partners.Agent)
+	p.Resource(r.Customers).Resource(r.Onboarding).Resource(r.Health).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Account)
 	r.Themes = addThemes(p, m, o, partners.Agent)
 	r.Team = addTeam(p, o, group, partners.Agent)
 	r.Studio = addStudio(p, m, o)
 	r.Salaries = addSalaries(p, m, o)
 	gs, gp := gettingStarted(m, o)
-	p.Widgets(gs, gp, r.Stats, r.Waiting)
+	p.Widgets(gs, gp, r.Stats, r.Waiting, r.Calls)
 	r.Training = addTraining(p, m, o, partners.Agent)
 	r.Leads = addLeads(p, m, o, partners.Agent)
 	r.Sales = addSales(p, m, o, r.Leads)

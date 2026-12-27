@@ -467,7 +467,10 @@ type Settings struct {
 	Reminders ReminderTimes `json:"reminders,omitzero"`
 	// CustomerStuckDays without progress a new customer (or a
 	// distributor's reseller) needs its partner's attention (default 5).
-	CustomerStuckDays int       `json:"customer_stuck_days,omitempty"`
+	CustomerStuckDays int `json:"customer_stuck_days,omitempty"`
+	// CustomerQuietDays without anybody using the app a customer may be
+	// leaving (default 7). It needs Options.CustomerUsed.
+	CustomerQuietDays int       `json:"customer_quiet_days,omitempty"`
 	UpdatedAt         time.Time `json:"updated_at"`
 	Version           int       `json:"version"`
 }
@@ -1222,6 +1225,8 @@ type Event struct {
 	Reminder *Reminder
 	// Journeys are set on EventJourneysWaiting.
 	Journeys []*Journey
+	// Health is set on EventHealthWaiting.
+	Health []*Health
 	// Credit is set on EventCreditWarning, with the Distributor the partner
 	// buys from (nil: the platform).
 	Credit      *Credit

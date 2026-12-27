@@ -233,6 +233,36 @@ as everywhere else. The customer is told so when it accepts a reseller.
 
 Nothing needs a migration: the partner's part is kept as documents in `partners.Store`.
 
+## 3b. Customer health
+
+*Customer health* (`customer-health`) says which customers may leave, and why, in time to call them. A distributor sees
+its resellers' customers. Everything is worked out from dates; there is nothing to fill in.
+
+| Status | When | To call |
+|---|---|---|
+| Bill not paid | the subscription is past due | yes |
+| Not using it | not used for `Settings.CustomerQuietDays` days (default 7), once the app's first steps are done | yes |
+| Canceled | the plan is canceled and still runs | yes |
+| Trial ends | within 7 days | yes |
+| Plan ended | it had a plan and has none now | for 30 days |
+| Renews soon | the plan renews within 7 days | no |
+| Doing well, Setting up | anything else | no |
+
+```go
+// when each tenant was last used; leave out the ones never used
+CustomerUsed: func(ctx context.Context, tenantIDs []string) (map[string]time.Time, error) { … },
+```
+
+Without it nobody is *Not using it*. As with onboarding, give dates only, and tell customers what their partner sees.
+
+- `CustomerHealth(ctx, partnerID)` returns everyone, the ones to call first, each with a message to send. Agents see the
+  masked name, and so does a distributor, whose message is for the reseller.
+- *I spoke with them* (`LookAgain`) takes a customer off the list until the chosen day, and writes what they said on top
+  of the note that the onboarding shows too. Distributors can only look.
+- `RunDue` calls `RemindHealth` at most once a day. It fires `EventHealthWaiting` with `Event.Partner` and `Event.Health`
+  for agents and resellers, once per customer and reason; the app writes the email. `Reminders.Off` stops it.
+- On the dashboard: *Customers to call*. For AI apps: `health_list`. In *My team*: the area `customers`.
+
 ## 3b. My team
 
 A partner's own employees sign in to its panel with their own account, and the owner decides what each may use. The app
@@ -256,7 +286,7 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 | `leads` (with `Leads`) | leads and messages to them: only the ones they are in charge of |
 | `questions` (resellers, with `Questions`) | what customers ask in the help chat; who may change it answers |
 | `sales-kit` (with `SalesKit`) | the sales kit; who may change it writes the partner's own messages |
-| `customers` | customers or resellers, onboarding, invitations, transfers, referral links |
+| `customers` | customers or resellers, onboarding, customer health, invitations, transfers, referral links |
 | `shops` (resellers) | opening customers' own panels: yes or no |
 | `prices` (resellers, distributors) | prices, customer invoices, price lists, resellers' statements |
 | `earnings` | commissions, payouts, statements, bills, payment details |

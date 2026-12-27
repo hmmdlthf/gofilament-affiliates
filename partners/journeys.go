@@ -125,10 +125,14 @@ type JourneyCard struct {
 	Closed   string    `json:"closed,omitempty"`
 	ClosedAt time.Time `json:"closed_at,omitzero"`
 	// Reminded is the last reminder sent, so each goes once.
-	Reminded  string    `json:"reminded,omitempty"`
-	UpdatedAt time.Time `json:"updated_at"`
-	CreatedAt time.Time `json:"created_at"`
-	Version   int       `json:"version"`
+	Reminded string `json:"reminded,omitempty"`
+	// HealthAt is when to look at the customer's health again, and
+	// HealthReminded the last reminder about it.
+	HealthAt       time.Time `json:"health_at,omitzero"`
+	HealthReminded string    `json:"health_reminded,omitempty"`
+	UpdatedAt      time.Time `json:"updated_at"`
+	CreatedAt      time.Time `json:"created_at"`
+	Version        int       `json:"version"`
 }
 
 func (c *JourneyCard) ver() *int { return &c.Version }
@@ -660,7 +664,7 @@ func (m *Manager) settleJourney(p *Partner, j *Journey, stuckDays int) {
 		if message == "" {
 			message = "Hi {{customer}}, how is it going? Tell me if I can help with anything."
 		}
-		j.Message = strings.NewReplacer("{{customer}}", j.Name, "{{partner}}", p.Name).Replace(message)
+		j.Message = greet(message, p, j.Name)
 	}
 	switch {
 	case j.Stage == StageStopped:

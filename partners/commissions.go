@@ -733,6 +733,15 @@ func (m *Manager) RunDue(ctx context.Context) (DueResult, error) {
 			}
 		}
 	}
+	// asks billing about every customer: once a day is enough
+	if last := m.healthRun.Load(); m.now().Unix()-last >= int64(day/time.Second) {
+		m.healthRun.Store(m.now().Unix())
+		n, err := m.RemindHealth(ctx)
+		r.Reminders += n
+		if err != nil {
+			return r, err
+		}
+	}
 	r.TiersReviewed, err = m.ReviewTiers(ctx, false)
 	return r, err
 }

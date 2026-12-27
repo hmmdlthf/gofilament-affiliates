@@ -123,10 +123,10 @@ func NewTeam(m *partners.Manager, o TeamOptions) (*Team, error) {
 // those of the screens the app has.
 func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 	customers := TeamArea{Key: AreaCustomers, Label: "Customers", Help: "Customers, their plans, onboarding and invitations.",
-		Slugs: []string{"referral-codes", "referred-customers", "partner-customers", CustomerOnboardingSlug, "customer-invitations", "partner-transfers"}}
+		Slugs: []string{"referral-codes", "referred-customers", "partner-customers", CustomerOnboardingSlug, HealthSlug, "customer-invitations", "partner-transfers"}}
 	if kind == partners.Distributor {
 		customers.Label, customers.Help = "Resellers", "Resellers, their onboarding, results, targets and brands, and what you send them."
-		customers.Slugs = []string{"my-resellers", ResellerOnboardingSlug, ResellerResultsSlug, ResellerNewsSlug, "reseller-brands"}
+		customers.Slugs = []string{"my-resellers", ResellerOnboardingSlug, ResellerResultsSlug, HealthSlug, ResellerNewsSlug, "reseller-brands"}
 	}
 	prices := TeamArea{Key: AreaPrices, Label: "Prices and invoices", Help: "What customers pay, and their invoices.",
 		Kinds: []partners.Kind{partners.Reseller}, Slugs: []string{"your-prices", "customer-prices", "customer-invoices", "my-prices"}}
@@ -334,7 +334,7 @@ var teamToolAreas = map[string]string{
 	"customers_invitations_list": AreaCustomers, "customers_invitations_withdraw": AreaCustomers, "plans_list": AreaCustomers,
 	"customers_order": AreaCustomers, "customers_change_plan": AreaCustomers, "customers_cancel_plan": AreaCustomers,
 	"customers_keep_plan": AreaCustomers, "customers_request_access": AreaCustomers, "customers_end_access": partners.AreaShops,
-	"referrals_list": AreaCustomers, "onboarding_list": AreaCustomers, "resellers_list": AreaCustomers, "resellers_get": AreaCustomers, "resellers_invite": AreaCustomers,
+	"referrals_list": AreaCustomers, "onboarding_list": AreaCustomers, "health_list": AreaCustomers, "resellers_list": AreaCustomers, "resellers_get": AreaCustomers, "resellers_invite": AreaCustomers,
 	"resellers_invitations_list": AreaCustomers, "resellers_invitations_withdraw": AreaCustomers,
 	"resellers_results": AreaCustomers, "resellers_set_target": AreaCustomers, "reseller_news_list": AreaCustomers, "reseller_news_send": AreaCustomers,
 	"leads_list": AreaLeads, "leads_add": AreaLeads, "leads_note": AreaLeads, "leads_message": AreaLeads,

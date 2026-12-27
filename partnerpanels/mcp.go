@@ -411,6 +411,7 @@ func ResellerTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) mcp
 			},
 		},
 		onboardingTool(m, o, to, group, partners.Reseller, reseller),
+		healthTool(m, o, to, group, partners.Reseller, reseller),
 		commissionsTool(m, o, to, group, earns),
 		payoutsTool(m, o, to, group, earns),
 		statementsTool(m, o, to, group, false, billed),
@@ -478,6 +479,7 @@ func DistributorTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) 
 	}
 	return o.limitTools(mcp.Set{Tools: slices.Concat(leadTools(m, o, to, group, partners.Distributor, distributor), salesKitTools(m, o, to, group, partners.Distributor, distributor), marketingTools(m, o, to, group, partners.Distributor, distributor), resellerManageTools(m, o, to, group), resultTools(m, o, to, group, distributor), newsTools(m, o, to, group, distributor), []mcp.Tool{
 		onboardingTool(m, o, to, group, partners.Distributor, distributor),
+		healthTool(m, o, to, group, partners.Distributor, distributor),
 		statementsTool(m, o, to, group, true, distributor),
 		{
 			Name: "resellers_list", Title: "List your resellers", Group: group, Ability: to.ability("my-resellers.viewAny"),
@@ -542,6 +544,7 @@ func AgentTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) mcp.Pr
 	agent := hasPartner(m, o, "")
 	return o.limitTools(mcp.Set{Tools: slices.Concat(leadTools(m, o, to, group, partners.Agent, hasPartner(m, o, partners.Agent)), salesKitTools(m, o, to, group, partners.Agent, hasPartner(m, o, partners.Agent)), marketingTools(m, o, to, group, partners.Agent, hasPartner(m, o, partners.Agent)), []mcp.Tool{
 		onboardingTool(m, o, to, group, partners.Agent, hasPartner(m, o, partners.Agent)),
+		healthTool(m, o, to, group, partners.Agent, hasPartner(m, o, partners.Agent)),
 		commissionsTool(m, o, to, group, agent),
 		payoutsTool(m, o, to, group, agent),
 		{

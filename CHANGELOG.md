@@ -5,6 +5,11 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Customer health** for agents, resellers and distributors: which customers may leave, because nobody uses the app,
+  a bill is open, or the trial or plan ends, with a message to send. New: `Manager.CustomerHealth`, `LookAgain`,
+  `RemindHealth`, `EventHealthWaiting`, `Options.CustomerUsed`, `Settings.CustomerQuietDays`, the screen
+  `customer-health`, the dashboard list *Customers to call*, and `health_list` for AI apps. No migration. See
+  [docs/partners.md](docs/partners.md#3b-customer-health).
 - **Costs and supplier bills** (`AgentOptions.Costs`, gofilament's `pkg/costs`): what a partner spends, its suppliers,
   what must be paid by when, costs that come back every month, and what employees paid themselves and want back. In *My
   team* it is the new area `costs`; everyone in the team can hand in what they paid. `RunCosts` writes the repeating ones

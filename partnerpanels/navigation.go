@@ -26,7 +26,7 @@ func partnerMenu(p *filament.Panel, o AgentOptions, groups ...*filament.Navigati
 // AgentMenu is the side menu of the agent panel: every screen by its slug.
 func AgentMenu() []*filament.NavigationGroupDef {
 	return []*filament.NavigationGroupDef{
-		filament.NavGroup("Customers", LeadsSlug, SalesKitSlug, DemosSlug, "referral-codes", "your-prices", "referred-customers", CustomerOnboardingSlug).Icon("users"),
+		filament.NavGroup("Customers", LeadsSlug, SalesKitSlug, DemosSlug, "referral-codes", "your-prices", "referred-customers", CustomerOnboardingSlug, HealthSlug).Icon("users"),
 		salesMenu(),
 		costsMenu(),
 		filament.NavGroup("Earnings", "partner-commissions", "partner-payouts", "partner-statement",
@@ -41,7 +41,7 @@ func AgentMenu() []*filament.NavigationGroupDef {
 // ResellerMenu is the side menu of the reseller panel: every screen by its slug.
 func ResellerMenu() []*filament.NavigationGroupDef {
 	return []*filament.NavigationGroupDef{
-		filament.NavGroup("Customers", LeadsSlug, SalesKitSlug, DemosSlug, DistributorNewsSlug, "partner-customers", support.InboxSlug, CustomerOnboardingSlug, "customer-invitations", "partner-transfers", "partner-access").Icon("users"),
+		filament.NavGroup("Customers", LeadsSlug, SalesKitSlug, DemosSlug, DistributorNewsSlug, "partner-customers", support.InboxSlug, CustomerOnboardingSlug, HealthSlug, "customer-invitations", "partner-transfers", "partner-access").Icon("users"),
 		filament.NavGroup("Prices & invoices", "your-prices", "customer-prices", "customer-invoices", "my-prices").Icon("tag"),
 		salesMenu(),
 		costsMenu(),
@@ -58,7 +58,7 @@ func ResellerMenu() []*filament.NavigationGroupDef {
 // DistributorMenu is the side menu of the distributor panel: every screen by its slug.
 func DistributorMenu() []*filament.NavigationGroupDef {
 	return []*filament.NavigationGroupDef{
-		filament.NavGroup("Resellers", ResellerLeadsSlug, LeadsSlug, SalesKitSlug, DemosSlug, "my-resellers", ResellerOnboardingSlug, ResellerResultsSlug, ResellerNewsSlug, "reseller-brands", "partner-price-lists", "reseller-statements").Icon("office-building"),
+		filament.NavGroup("Resellers", ResellerLeadsSlug, LeadsSlug, SalesKitSlug, DemosSlug, "my-resellers", ResellerOnboardingSlug, ResellerResultsSlug, HealthSlug, ResellerNewsSlug, "reseller-brands", "partner-price-lists", "reseller-statements").Icon("office-building"),
 		salesMenu(),
 		costsMenu(),
 		filament.NavGroup("Earnings & bills", "partner-commissions", "partner-payouts", "partner-statements",

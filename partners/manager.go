@@ -68,9 +68,13 @@ type Options struct {
 	// a customer's figures: partners see it.
 	CustomerSteps    []CustomerStep
 	CustomerProgress func(ctx context.Context, tenantIDs []string) (map[string]map[string]time.Time, error)
+	// CustomerUsed says when somebody of each tenant last used the app, for
+	// the customers' health; leave out those who never did. Report the time
+	// only: partners see it. nil: nobody is ever quiet.
+	CustomerUsed func(ctx context.Context, tenantIDs []string) (map[string]time.Time, error)
 	// PlansEnded says when the last plan of each of these customers, who have
 	// none now, ended: a distributor sees how many customers its resellers
-	// lost (ResellerResults). Leave out those who never had one. nil: only
+	// lost (ResellerResults), and partners whose plan is over (CustomerHealth). Leave out those who never had one. nil: only
 	// customers who left the reseller count.
 	PlansEnded func(ctx context.Context, tenantIDs []string) (map[string]time.Time, error)
 	// OwnSteps are the steps each kind of partner starts with on top, to
@@ -145,9 +149,11 @@ type Manager struct {
 	customerURL       func(i *CustomerInvite) string
 	customerSteps     []CustomerStep
 	customerProgress  func(ctx context.Context, tenantIDs []string) (map[string]map[string]time.Time, error)
+	customerUsed      func(ctx context.Context, tenantIDs []string) (map[string]time.Time, error)
 	plansEnded        func(ctx context.Context, tenantIDs []string) (map[string]time.Time, error)
 	starterSteps      map[Kind][]string
 	journeysRun       atomic.Int64
+	healthRun         atomic.Int64
 	inviteTTL         time.Duration
 	renderApplyFn     func(c *gcontext.Context, page *ApplyPage) (string, error)
 	linkKey           []byte
@@ -186,7 +192,7 @@ func New(opts Options) (*Manager, error) {
 		baseURL: strings.TrimRight(opts.BaseURL, "/"), prefix: "/" + strings.Trim(payment.Pick(opts.Prefix, "/partners"), "/"),
 		landing: opts.LandingURL, cookie: payment.Pick(opts.CookieName, "partner_ref"), provision: opts.ProvisionTenant,
 		archive: opts.Archive, provisionCustomer: opts.ProvisionCustomer, customerURL: opts.CustomerURL,
-		customerSteps: opts.CustomerSteps, customerProgress: opts.CustomerProgress, plansEnded: opts.PlansEnded, starterSteps: opts.OwnSteps, linkKey: opts.LinkKey, customerTax: opts.CustomerTax, statementTax: opts.StatementTax,
+		customerSteps: opts.CustomerSteps, customerProgress: opts.CustomerProgress, plansEnded: opts.PlansEnded, customerUsed: opts.CustomerUsed, starterSteps: opts.OwnSteps, linkKey: opts.LinkKey, customerTax: opts.CustomerTax, statementTax: opts.StatementTax,
 		cardGateway: opts.CardGatewayID, accessRoles: opts.AccessRoles, newAccess: opts.NewCustomerAccess, lookupTXT: opts.LookupTXT, hosts: &hostCache{},
 		brandDisk: payment.Pick(opts.BrandDisk, "public"), domains: opts.Domains, domainTarget: opts.DomainTarget, renderApplyFn: opts.RenderApply, inviteTTL: time.Duration(max(opts.InviteDays, 0)) * 24 * time.Hour, now: opts.Now, log: opts.Logger}
 	if m.inviteTTL == 0 {
@@ -317,6 +323,9 @@ func (m *Manager) Settings(ctx context.Context) (*Settings, error) {
 	}
 	if s.CustomerStuckDays <= 0 {
 		s.CustomerStuckDays = 5
+	}
+	if s.CustomerQuietDays <= 0 {
+		s.CustomerQuietDays = 7
 	}
 	s.Reminders = s.Reminders.withDefaults()
 	if s.TierReview == "" {

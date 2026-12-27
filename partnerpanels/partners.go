@@ -1935,6 +1935,7 @@ type SettingsRow struct {
 	RemindStaff    int    `json:"remind_onboarding_staff"`
 	RemindAgree    string `json:"remind_agreement"`
 	CustomerStuck  int    `json:"customer_stuck_days"`
+	CustomerQuiet  int    `json:"customer_quiet_days"`
 	AgentCap       string `json:"custom_agent_cap"`
 	AgentPublic    bool   `json:"custom_agent_public"`
 	// join_<kind> and paused_<kind>
@@ -1963,7 +1964,7 @@ func settingsRow(m *partners.Manager, s *partners.Settings) *SettingsRow {
 		RemindOff: s.Reminders.Off, RemindUnused: s.Reminders.InviteUnusedDays, RemindExpiry: s.Reminders.InviteExpiryDays,
 		RemindReview: s.Reminders.ReviewWorkingDays, RemindOnboard: joinDays(s.Reminders.OnboardingDays),
 		RemindStaff: s.Reminders.OnboardingStaffDays, RemindAgree: joinDays(s.Reminders.AgreementDays),
-		CustomerStuck: s.CustomerStuckDays}
+		CustomerStuck: s.CustomerStuckDays, CustomerQuiet: s.CustomerQuietDays}
 	var sum []string
 	for _, k := range m.EnabledKinds() {
 		r.PerKind["join_"+string(k)] = string(s.JoinMode(k))
@@ -2043,6 +2044,8 @@ func settingsResource(m *partners.Manager) *filament.BaseResource[*SettingsRow] 
 				forms.TextInput("remind_agreement").Label("Before an agreement is due (days)").HelperText("To the partner. Default 7, 1."),
 				forms.TextInput("customer_stuck_days").Label("Customer without progress after (days)").Numeric().
 					HelperText("To the partner who looks after it. Default 5."),
+				forms.TextInput("customer_quiet_days").Label("Customer doesn't use it for (days)").Numeric().
+					HelperText("To the partner who looks after it. Default 7."),
 			),
 			forms.Section("Reviews").Columns(3).Schema(
 				forms.TextInput("reapply_days").Label("Days before a rejected applicant can reapply").Numeric(),
@@ -2122,6 +2125,7 @@ func settingsResource(m *partners.Manager) *filament.BaseResource[*SettingsRow] 
 			}
 			s.Reminders = rem
 			s.CustomerStuckDays, _ = strconv.Atoi(str(data["customer_stuck_days"]))
+			s.CustomerQuietDays, _ = strconv.Atoi(str(data["customer_quiet_days"]))
 			if v, ok := data["custom_agent_cap"]; ok {
 				n, err := bp(v)
 				if err != nil {
