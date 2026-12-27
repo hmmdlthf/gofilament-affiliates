@@ -293,7 +293,7 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 | `program` | details, agreements, brand, themes |
 | `sales` (with `Sales`) | the partner's own quotes, invoices, payments and price list |
 | `costs` (with `Costs`) | what the partner spends, its suppliers and their bills; everyone else has only *Costs I paid* |
-| `salaries` (with `Salaries`) | salaries, payslips, advances, contributions and tax |
+| `salaries` (with `Salaries` or `Goals`) | goals and commission, salaries, payslips, advances, contributions and tax |
 | `papers` (with `Studio`) | business papers and the details on them |
 | `seals` (with `Studio`) | seals and stamps |
 | `marketing` (with `Marketing` or `Studio.Items`) | the page and campaigns, leaflets, posters, posts and banners |
@@ -989,6 +989,23 @@ opts.Costs = &costs.Config{Costs: engine, Disk: "private", OnClaim: tellThem}
 - **Employees hand in what they paid themselves** in *Costs I paid*, and see only their own. It needs a `Team`, and no area: like payslips, everyone who works for the partner has it. Who may change the `costs` area says yes or no and pays them back.
 - `Disk` keeps the photos of receipts. Use a private one.
 - Call `partnerpanels.RunCosts(ctx, m, engine, made)` every hour: it writes the repeating costs of every partner as bills to pay, and catches up with the books. `made` gets the new bills, to tell the partner.
+
+### Goals and commission
+
+`AgentOptions.Goals` gives a partner's employees a goal for each month and works out their commission (gofilament's
+`pkg/goals`), in the *My team* menu. It needs a `Team`.
+
+```go
+engine, err := selling.New(selling.Options{Store: store, Sales: selling.WonLeads(leads, colombo)}) // golaravel's pkg/goals
+opts.Goals = &goals.Config{Goals: engine, Currency: currencyOf}
+pr, err := payroll.New(payroll.Options{Store: store, Earned: engine.Earned}) // the payroll of opts.Salaries
+```
+
+- A sale is a lead that was won, and counts for who looks after it. The screen says of each whether the customer signed up,
+  or somebody marked it as won by hand: the partner pays, so the partner should look.
+- The commission is on the payslip of the month by itself, when the employee is on the payroll with their sign-in. The
+  screen says so if not.
+- The area `salaries` decides who sees everyone's goals. Employees see only their own. AI apps don't have them.
 
 ### Salaries
 

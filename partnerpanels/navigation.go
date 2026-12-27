@@ -4,6 +4,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/brandstudio"
 	"github.com/golaravel/gofilament/pkg/costs"
 	"github.com/golaravel/gofilament/pkg/filament"
+	"github.com/golaravel/gofilament/pkg/goals"
 	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
 	"github.com/golaravel/gofilament/pkg/sales"
@@ -71,10 +72,10 @@ func DistributorMenu() []*filament.NavigationGroupDef {
 	}
 }
 
-// teamMenu holds the screens of AgentOptions.Team and Salaries.
+// teamMenu holds the screens of AgentOptions.Team, Goals and Salaries.
 func teamMenu() *filament.NavigationGroupDef {
-	return filament.NavGroup("My team", TeamSlug, payroll.SlugPeople, payroll.SlugPayslips, payroll.SlugAdvances, payroll.SlugDues,
-		payroll.SlugMine).Icon("user-group")
+	return filament.NavGroup("My team", TeamSlug, goals.SlugGoals, payroll.SlugPeople, payroll.SlugPayslips, payroll.SlugAdvances, payroll.SlugDues,
+		goals.SlugMine, payroll.SlugMine).Icon("user-group")
 }
 
 // salesMenu holds the screens of AgentOptions.Sales.

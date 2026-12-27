@@ -12,6 +12,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/costs"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
+	"github.com/golaravel/gofilament/pkg/goals"
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
@@ -39,7 +40,7 @@ const (
 	AreaProgram   = "program"
 	AreaPapers    = "papers"    // with AgentOptions.Studio
 	AreaSeals     = "seals"     // with AgentOptions.Studio
-	AreaSalaries  = "salaries"  // with AgentOptions.Salaries
+	AreaSalaries  = "salaries"  // with AgentOptions.Salaries or Goals
 	AreaLeads     = "leads"     // with AgentOptions.Leads
 	AreaSalesKit  = "sales-kit" // with AgentOptions.SalesKit
 	AreaQuestions = "questions" // with AgentOptions.Questions
@@ -168,9 +169,16 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 		all = append(all, TeamArea{Key: AreaCosts, Label: "Costs and suppliers", Help: "What you spend, supplier bills, and paying back what employees paid. Everyone can hand in what they paid themselves, whatever you choose here.",
 			Slugs: []string{costs.SlugCosts, costs.SlugRepeats, costs.SlugSuppliers}})
 	}
-	if o.Salaries != nil {
-		all = append(all, TeamArea{Key: AreaSalaries, Label: "Salaries", Help: "What everyone in your team earns, and paying them.",
-			Slugs: payroll.Slugs(), Private: true})
+	if o.Salaries != nil || o.Goals != nil {
+		a := TeamArea{Key: AreaSalaries, Label: "Salaries", Help: "What everyone in your team earns, and paying them.", Private: true}
+		if o.Goals != nil {
+			a.Help = "What everyone in your team earns, their sales goals, and paying them."
+			a.Slugs = append(a.Slugs, goals.SlugGoals)
+		}
+		if o.Salaries != nil {
+			a.Slugs = append(a.Slugs, payroll.Slugs()...)
+		}
+		all = append(all, a)
 	}
 	all = append(all,
 		TeamArea{Key: AreaProgram, Label: "My program", Help: "Your details, agreements, brand, themes and seasonal looks.",
@@ -286,8 +294,8 @@ func (t *Team) screenLevel(areas []TeamArea) func(ctx *filament.Context, slug st
 		if !t.Limited(ctx) && (!private[slug] || t.access(ctx).owner) {
 			return filament.ScreenFull
 		}
-		if (slug == payroll.SlugMine || slug == costs.SlugClaims || slug == TrainingSlug) && !t.access(ctx).failed {
-			return filament.ScreenFull // their own payslips, costs and lessons, whatever else they may use
+		if (slug == payroll.SlugMine || slug == goals.SlugMine || slug == costs.SlugClaims || slug == TrainingSlug) && !t.access(ctx).failed {
+			return filament.ScreenFull // their own payslips, goal, costs and lessons, whatever else they may use
 		}
 		area, ok := bySlug[slug]
 		if !ok {

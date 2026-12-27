@@ -136,7 +136,10 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	}
 	pr, err := salaries.New(salaries.Options{Store: &salaries.MemoryStore{}, Books: books.New(books.Options{Ledger: ledger.New(ledger.Options{Tenancy: true}),
 		Chart: func(string) []books.Account { return books.WithAccounts(books.DefaultChart(), salaries.Accounts()...) }}),
-		Rules: func(context.Context, string) salaries.Rules { return salaries.SriLanka() }})
+		Rules: func(context.Context, string) salaries.Rules { return salaries.SriLanka() },
+		Earned: func(ctx context.Context, owner string) ([]salaries.Earning, error) {
+			return a.opts.Goals.Goals.Earned(ctx, owner)
+		}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,6 +196,7 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 		Salaries: &payroll.Config{Payroll: pr, Key: []byte("k"), FilesURL: "/payslips"},
 		Sales:    a.salesConfig(),
 		Costs:    a.costsConfig(),
+		Goals:    a.goalsConfig(),
 		Themes:   &partnerpanels.ThemeOptions{Themes: panelthemes.New(nil), Seasons: &panelthemes.Seasons{}}}
 	a.panel = filament.NewPanel("partner").Path("/p").TokenValidator(func(_ *filament.Context, token string) (auth.Authenticatable, error) {
 		if u := user(token); u == nil || !u.Active {

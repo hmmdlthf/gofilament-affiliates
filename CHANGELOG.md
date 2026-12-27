@@ -5,6 +5,10 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Goals and commission for employees** (`AgentOptions.Goals`, gofilament's `pkg/goals`): how many customers each one
+  should win in a month, and what they get for it: an amount, a percentage of what the lead is worth, a bonus for the
+  goal. It counts won leads, and is on the payslip by itself. Employees see their own on *My goal* and the dashboard; the
+  area `salaries` decides who sees everyone's. See [docs/partners.md](docs/partners.md#goals-and-commission).
 - **Customer health** for agents, resellers and distributors: which customers may leave, because nobody uses the app,
   a bill is open, or the trial or plan ends, with a message to send. New: `Manager.CustomerHealth`, `LookAgain`,
   `RemindHealth`, `EventHealthWaiting`, `Options.CustomerUsed`, `Settings.CustomerQuietDays`, the screen
