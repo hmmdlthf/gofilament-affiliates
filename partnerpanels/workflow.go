@@ -5,6 +5,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/sales"
 	"github.com/golaravel/gofilament/pkg/support"
 )
 
@@ -61,6 +62,15 @@ func marketingBlock(m *filament.WorkflowMap, row int) {
 		Task(filament.MapScreen(brandstudio.SlugMarketing, "marketing").Label("Leaflets & banners").Icon("photo").Cell(3, 0))
 }
 
+// salesBlock is what the partner sells itself: there with AgentOptions.Sales.
+func salesBlock(m *filament.WorkflowMap, row int) {
+	m.Block(filament.MapBlock("sales", "My sales").At(0, row).Span(3, 1).Icon("receipt")).
+		Task(filament.MapScreen(sales.SlugItems, "sales").Label("Price list").Icon("tag").Cell(0, 0).LeadsTo(sales.SlugQuotes)).
+		Task(filament.MapScreen(sales.SlugQuotes, "sales").Label("Quotes").Icon("document-text").Cell(1, 0).LeadsTo(sales.SlugInvoices)).
+		Task(filament.MapScreen(sales.SlugInvoices, "sales").Label("Invoices").Icon("receipt-tax").Cell(2, 0)).
+		Task(filament.MapScreen(sales.SlugRepeats, "sales").Label("Repeating invoices").Icon("arrow-path").Cell(3, 0))
+}
+
 // AgentMap is the workflow map of the agent panel: every screen by its slug.
 func AgentMap() *filament.WorkflowMap {
 	m := newPartnerMap().
@@ -83,6 +93,7 @@ func AgentMap() *filament.WorkflowMap {
 		Task(filament.MapScreen("partner-statement", "earnings").Label("Statement").Cell(2, 1)).
 		Task(filament.MapScreen("partner-payout-account", "earnings").Label("Where I'm paid").Cell(0, 0))
 	marketingBlock(m, 2)
+	salesBlock(m, 3)
 	addProgram(m, filament.MapBlock("program", "My program").At(3, 0).Span(1, 2), false)
 	return m
 }
@@ -127,6 +138,7 @@ func ResellerMap() *filament.WorkflowMap {
 		Task(filament.MapScreen("partner-statement", "earnings").Label("Statement").Cell(2, 0)).
 		Task(filament.MapScreen("partner-payout-account", "earnings").Label("Where I'm paid").Cell(1, 1).Feeds("partner-payouts"))
 	marketingBlock(m, 3)
+	salesBlock(m, 4)
 	addProgram(m, filament.MapBlock("program", "My program").At(3, 0).Span(1, 2), true)
 	return m
 }
@@ -157,6 +169,7 @@ func DistributorMap() *filament.WorkflowMap {
 		Task(filament.MapScreen("partner-statements", "earnings").Label("Bills").Icon("receipt").Cell(0, 0).LeadsTo("partner-payment")).
 		Task(filament.MapScreen("partner-payment", "earnings").Label("How I pay").Cell(0, 1))
 	marketingBlock(m, 2)
+	salesBlock(m, 3)
 	addProgram(m, filament.MapBlock("program", "My program").At(3, 0).Span(1, 2), true)
 	return m
 }
