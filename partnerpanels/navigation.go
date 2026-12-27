@@ -7,6 +7,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/goals"
 	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/planner"
 	"github.com/golaravel/gofilament/pkg/sales"
 	"github.com/golaravel/gofilament/pkg/support"
 )
@@ -27,6 +28,7 @@ func partnerMenu(p *filament.Panel, o AgentOptions, groups ...*filament.Navigati
 // AgentMenu is the side menu of the agent panel: every screen by its slug.
 func AgentMenu() []*filament.NavigationGroupDef {
 	return []*filament.NavigationGroupDef{
+		dayMenu(),
 		filament.NavGroup("Customers", LeadsSlug, SalesKitSlug, DemosSlug, "referral-codes", "your-prices", "referred-customers", CustomerOnboardingSlug, HealthSlug).Icon("users"),
 		salesMenu(),
 		costsMenu(),
@@ -42,6 +44,7 @@ func AgentMenu() []*filament.NavigationGroupDef {
 // ResellerMenu is the side menu of the reseller panel: every screen by its slug.
 func ResellerMenu() []*filament.NavigationGroupDef {
 	return []*filament.NavigationGroupDef{
+		dayMenu(),
 		filament.NavGroup("Customers", LeadsSlug, SalesKitSlug, DemosSlug, DistributorNewsSlug, "partner-customers", support.InboxSlug, CustomerOnboardingSlug, HealthSlug, "customer-invitations", "partner-transfers", "partner-access").Icon("users"),
 		filament.NavGroup("Prices & invoices", "your-prices", "customer-prices", "customer-invoices", "my-prices").Icon("tag"),
 		salesMenu(),
@@ -59,6 +62,7 @@ func ResellerMenu() []*filament.NavigationGroupDef {
 // DistributorMenu is the side menu of the distributor panel: every screen by its slug.
 func DistributorMenu() []*filament.NavigationGroupDef {
 	return []*filament.NavigationGroupDef{
+		dayMenu(),
 		filament.NavGroup("Resellers", ResellerLeadsSlug, LeadsSlug, SalesKitSlug, DemosSlug, "my-resellers", ResellerOnboardingSlug, ResellerResultsSlug, HealthSlug, ResellerNewsSlug, "reseller-brands", "partner-price-lists", "reseller-statements").Icon("office-building"),
 		salesMenu(),
 		costsMenu(),
@@ -72,9 +76,14 @@ func DistributorMenu() []*filament.NavigationGroupDef {
 	}
 }
 
-// teamMenu holds the screens of AgentOptions.Team, Goals and Salaries.
+// dayMenu holds what everyone in the team uses of AgentOptions.Plan.
+func dayMenu() *filament.NavigationGroupDef {
+	return filament.NavGroup("My day", planner.SlugPlan, planner.SlugMine).Icon("calendar-days")
+}
+
+// teamMenu holds the screens of AgentOptions.Team, Goals, Plan and Salaries.
 func teamMenu() *filament.NavigationGroupDef {
-	return filament.NavGroup("My team", TeamSlug, goals.SlugGoals, payroll.SlugPeople, payroll.SlugPayslips, payroll.SlugAdvances, payroll.SlugDues,
+	return filament.NavGroup("My team", TeamSlug, planner.SlugLeave, goals.SlugGoals, payroll.SlugPeople, payroll.SlugPayslips, payroll.SlugAdvances, payroll.SlugDues,
 		goals.SlugMine, payroll.SlugMine).Icon("user-group")
 }
 

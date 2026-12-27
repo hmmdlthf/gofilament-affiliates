@@ -1,6 +1,7 @@
 package partners
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -339,6 +340,50 @@ func (m *Manager) UpdateJourney(ctx context.Context, partnerID, id string, fn fu
 		return nil, err
 	}
 	return m.Journey(ctx, partnerID, id)
+}
+
+// FollowUps are the partner's open journeys that have a day to follow up
+// (JourneyCard.NextAt), the soonest first.
+func (m *Manager) FollowUps(ctx context.Context, partnerID string) ([]*Journey, error) {
+	cards, err := m.cards(ctx, partnerID)
+	if err != nil {
+		return nil, err
+	}
+	var out []*Journey
+	for id, c := range cards {
+		if c.NextAt.IsZero() || c.Closed != "" {
+			continue
+		}
+		j, err := m.Journey(ctx, partnerID, id)
+		if errors.Is(err, ErrNotFound) {
+			continue // not theirs any more, or an invitation that was used
+		}
+		if err != nil {
+			return nil, err
+		}
+		if j.Open() {
+			out = append(out, j)
+		}
+	}
+	slices.SortFunc(out, func(a, b *Journey) int {
+		return cmp.Or(a.Card.NextAt.Compare(b.Card.NextAt), strings.Compare(a.ID, b.ID))
+	})
+	return out, nil
+}
+
+// FollowUp writes down what came of a follow-up, in the journey's note, and
+// plans the next one (zero: none).
+func (m *Manager) FollowUp(ctx context.Context, partnerID, id, text string, next time.Time) error {
+	_, err := m.UpdateJourney(ctx, partnerID, id, func(c *JourneyCard) error {
+		if text = strings.TrimSpace(text); text != "" {
+			// the newest first, and what no longer fits goes
+			note := []rune(m.now().Format("2 Jan 2006") + ": " + text + "\n" + c.Note)
+			c.Note = string(note[:min(len(note), 5000)])
+		}
+		c.NextAt = next
+		return nil
+	})
+	return err
 }
 
 // changeCard changes a journey's card, made on first use.

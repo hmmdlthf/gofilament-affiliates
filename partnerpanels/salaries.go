@@ -26,6 +26,7 @@ func addSalaries(p *filament.Panel, m *partners.Manager, o AgentOptions) *payrol
 		}
 		return pt.TenantID
 	}
+	cfg.CountsLeave = cfg.CountsLeave || o.Plan != nil && o.Team != nil
 	if cfg.Business == nil {
 		cfg.Business = func(ctx context.Context, owner string) (brandkit.Business, error) {
 			pt, err := m.PartnerByTenant(ctx, owner)

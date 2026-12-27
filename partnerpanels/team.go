@@ -16,6 +16,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/planner"
 	"github.com/golaravel/gofilament/pkg/sales"
 	"github.com/golaravel/gofilament/pkg/support"
 	"github.com/golaravel/gofilament/pkg/tables"
@@ -40,7 +41,7 @@ const (
 	AreaProgram   = "program"
 	AreaPapers    = "papers"    // with AgentOptions.Studio
 	AreaSeals     = "seals"     // with AgentOptions.Studio
-	AreaSalaries  = "salaries"  // with AgentOptions.Salaries or Goals
+	AreaSalaries  = "salaries"  // with AgentOptions.Salaries, Goals or Plan
 	AreaLeads     = "leads"     // with AgentOptions.Leads
 	AreaSalesKit  = "sales-kit" // with AgentOptions.SalesKit
 	AreaQuestions = "questions" // with AgentOptions.Questions
@@ -169,11 +170,15 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 		all = append(all, TeamArea{Key: AreaCosts, Label: "Costs and suppliers", Help: "What you spend, supplier bills, and paying back what employees paid. Everyone can hand in what they paid themselves, whatever you choose here.",
 			Slugs: []string{costs.SlugCosts, costs.SlugRepeats, costs.SlugSuppliers}})
 	}
-	if o.Salaries != nil || o.Goals != nil {
+	if o.Salaries != nil || o.Goals != nil || o.Plan != nil {
 		a := TeamArea{Key: AreaSalaries, Label: "Salaries", Help: "What everyone in your team earns, and paying them.", Private: true}
 		if o.Goals != nil {
 			a.Help = "What everyone in your team earns, their sales goals, and paying them."
 			a.Slugs = append(a.Slugs, goals.SlugGoals)
+		}
+		if o.Plan != nil {
+			a.Help = strings.TrimSuffix(a.Help, ", and paying them.") + ", paying them, and saying yes to leave."
+			a.Slugs = append(a.Slugs, planner.SlugLeave)
 		}
 		if o.Salaries != nil {
 			a.Slugs = append(a.Slugs, payroll.Slugs()...)
@@ -276,6 +281,14 @@ func (t *Team) Limited(ctx *filament.Context) bool {
 	return a.failed || !a.owner && a.member != nil && (a.member.Limited || a.member.Off)
 }
 
+// everyoneSlugs show people only what is theirs: their payslips, goal, costs,
+// lessons, plan and leave. They have them whatever else they may use.
+var everyoneSlugs = map[string]bool{payroll.SlugMine: true, goals.SlugMine: true, costs.SlugClaims: true, TrainingSlug: true,
+	planner.SlugPlan: true, planner.SlugMine: true}
+
+// everyoneTools are the same for AI apps.
+var everyoneTools = map[string]bool{"plan_list": true, "plan_add": true, "plan_done": true, "plan_move": true}
+
 // screenLevel is the rule for Panel.ScreenAccess.
 func (t *Team) screenLevel(areas []TeamArea) func(ctx *filament.Context, slug string) filament.ScreenLevel {
 	bySlug, private := map[string]string{}, map[string]bool{}
@@ -297,8 +310,8 @@ func (t *Team) screenLevel(areas []TeamArea) func(ctx *filament.Context, slug st
 		if !t.Limited(ctx) && (!private[slug] || t.access(ctx).owner) {
 			return filament.ScreenFull
 		}
-		if (slug == payroll.SlugMine || slug == goals.SlugMine || slug == costs.SlugClaims || slug == TrainingSlug) && !t.access(ctx).failed {
-			return filament.ScreenFull // their own payslips, goal, costs and lessons, whatever else they may use
+		if everyoneSlugs[slug] && !t.access(ctx).failed {
+			return filament.ScreenFull
 		}
 		area, ok := bySlug[slug]
 		if !ok {
@@ -380,7 +393,7 @@ func (o AgentOptions) limitTools(s mcp.Set) mcp.Provider {
 				if wholeTools[tool.Name] && o.Team.ownOnly(fc) {
 					return false
 				}
-				if l := o.Team.Level(fc, area); area == "" || !l.Sees() || change && !l.Changes() {
+				if l := o.Team.Level(fc, area); !everyoneTools[tool.Name] && (area == "" || !l.Sees() || change && !l.Changes()) {
 					return false
 				}
 			}

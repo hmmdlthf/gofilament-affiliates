@@ -20,6 +20,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/planner"
 	"github.com/golaravel/gofilament/pkg/sales"
 	"github.com/golaravel/gofilament/pkg/saleskit"
 	"github.com/golaravel/gofilament/pkg/tables"
@@ -92,6 +93,13 @@ type AgentOptions struct {
 	// everyone's. Give the payroll of Salaries Earned: engine.Earned, and the
 	// commission is on the payslips. nil: no such screens.
 	Goals *goals.Config
+	// Plan gives everyone in the partner's team a plan of their days: tasks,
+	// visits and calls, with the leads and customers to get back to, and with
+	// a Team their leave (gofilament's pkg/planner). Only Planner is
+	// required, with PlanSources for the rest. Give the payroll of Salaries
+	// Unpaid: engine.UnpaidDays, and unpaid leave is off the salary. nil: no
+	// such screens.
+	Plan *planner.Config
 	// SalesKit adds messages, presentations and price sheets to sell with,
 	// with the partner's own link and prices in them. nil: no such screen.
 	SalesKit *SalesKitOptions
@@ -159,6 +167,8 @@ type AgentResources struct {
 	Costs *costs.Screens
 	// Goals is there with AgentOptions.Goals and Team.
 	Goals *goals.Screens
+	// Plan is there with AgentOptions.Plan.
+	Plan *planner.Screens
 	// SalesKit is there with AgentOptions.SalesKit.
 	SalesKit *saleskit.Screens
 	// Demos is there with SalesKitOptions.Demos.
@@ -206,6 +216,7 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 	r.Sales = addSales(p, m, o, r.Leads)
 	r.Costs = addCosts(p, o)
 	r.Goals = addGoals(p, o)
+	r.Plan = addPlan(p, m, o, partners.Agent)
 	r.SalesKit = addSalesKit(p, m, o)
 	r.Marketing = addMarketing(p, m, o)
 	r.Demos = addDemos(p, o)

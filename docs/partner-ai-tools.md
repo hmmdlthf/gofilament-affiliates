@@ -38,6 +38,8 @@ Pass the same `AgentOptions` the screens got.
 | `AgentTools` | `referrals_list` | referred customers, with only what the partner may see |
 | | `commissions_summary` | balances (owed, on hold, in transit), customers, tier, next tier's criteria |
 | | `commissions_list`, `payouts_list` | the agent's commissions (`status`, `search`) and payouts, as its screens |
+| all three | `plan_list` | the day plan: tasks, visits, calls, and the leads and customers to get back to. A limited employee gets only their own |
+| all three | `plan_add`, `plan_done`, `plan_move` (change) | plan something for the user, say it is done and what came of it, or give it another day. Everyone has them |
 | all three | `leads_list` | who may become a customer (a distributor's `list`: `customers` or `resellers`), the stage, the follow-up and the last notes |
 | all three | `leads_add`, `leads_note` | writes down a lead, a talk, a follow-up or a new stage; sends nothing |
 | all three | `sales_kit_list` | messages, presentations and price sheets with the partner's own link and prices |

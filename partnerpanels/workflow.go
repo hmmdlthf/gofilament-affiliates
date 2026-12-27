@@ -7,6 +7,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/goals"
 	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/planner"
 	"github.com/golaravel/gofilament/pkg/sales"
 	"github.com/golaravel/gofilament/pkg/support"
 )
@@ -48,6 +49,9 @@ func addProgram(m *filament.WorkflowMap, block *filament.WorkflowMapBlock, brand
 	m.Task(filament.MapScreen(payroll.SlugPayslips, "program").Label("Pay salaries").Icon("banknotes").Cell(0, 2))
 	// there with AgentOptions.Goals
 	m.Task(filament.MapScreen(goals.SlugGoals, "program").Label("Goals and commission").Icon("flag").Cell(0, 3).LeadsTo(payroll.SlugPayslips))
+	// there with AgentOptions.Plan
+	m.Task(filament.MapScreen(planner.SlugPlan, "program").Label("Day plan").Icon("calendar-days").Cell(1, 3))
+	m.Task(filament.MapScreen(planner.SlugLeave, "program").Label("Leave").Icon("sun").Cell(0, 4).LeadsTo(payroll.SlugPayslips))
 	// there with AgentOptions.Training
 	m.Task(filament.MapScreen(TrainingSlug, "program").Label("Training").Icon("academic-cap").Cell(1, 2))
 	if brand {

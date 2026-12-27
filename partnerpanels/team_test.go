@@ -143,6 +143,9 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 		Rules: func(context.Context, string) salaries.Rules { return salaries.SriLanka() },
 		Earned: func(ctx context.Context, owner string) ([]salaries.Earning, error) {
 			return a.opts.Goals.Goals.Earned(ctx, owner)
+		},
+		Unpaid: func(ctx context.Context, owner, month string) (map[string]float64, error) {
+			return a.opts.Plan.Planner.UnpaidDays(ctx, owner, month)
 		}})
 	if err != nil {
 		t.Fatal(err)
@@ -201,6 +204,7 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 		Sales:    a.salesConfig(),
 		Costs:    a.costsConfig(),
 		Goals:    a.goalsConfig(),
+		Plan:     a.planConfig(),
 		Themes:   &partnerpanels.ThemeOptions{Themes: panelthemes.New(nil), Seasons: &panelthemes.Seasons{}}}
 	a.panel = filament.NewPanel("partner").Path("/p").TokenValidator(func(_ *filament.Context, token string) (auth.Authenticatable, error) {
 		if u := user(token); u == nil || !u.Active {
@@ -434,6 +438,8 @@ func TestTeamTools(t *testing.T) {
 	} {
 		a := newTeamApp(t, kind)
 		set := make(a.m, a.opts).(mcp.Set)
+		// everyone has their own day plan
+		plan := []string{"plan_add", "plan_done", "plan_move"}
 		allowed := func(user string) (read, write []string) {
 			c := &mcp.Caller{Values: map[string]any{"filament.ctx": filamentContext(t, user)}}
 			for _, tool := range set.Tools {
@@ -467,11 +473,11 @@ func TestTeamTools(t *testing.T) {
 			t.Errorf("%s: a member with every area has %v %v, the owner %v %v", kind, r, w, or, ow)
 		}
 		decide(partners.AreaSee)
-		if r, w := allowed("2"); !slices.Equal(r, or) || len(w) != 0 {
+		if r, w := allowed("2"); !slices.Equal(r, or) || !slices.Equal(w, plan) {
 			t.Errorf("%s: a member who only sees has %v %v", kind, r, w)
 		}
 		decide(partners.AreaNone)
-		if r, w := allowed("2"); len(r)+len(w) != 0 {
+		if r, w := allowed("2"); !slices.Equal(r, []string{"plan_list"}) || !slices.Equal(w, plan) {
 			t.Errorf("%s: a member without areas has %v %v", kind, r, w)
 		}
 	}

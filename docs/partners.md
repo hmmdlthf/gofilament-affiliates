@@ -293,7 +293,7 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 | `program` | details, agreements, brand, themes |
 | `sales` (with `Sales`) | the partner's own quotes, invoices, payments and price list |
 | `costs` (with `Costs`) | what the partner spends, its suppliers and their bills; everyone else has only *Costs I paid* |
-| `salaries` (with `Salaries` or `Goals`) | goals and commission, salaries, payslips, advances, contributions and tax |
+| `salaries` (with `Salaries`, `Goals` or `Plan`) | goals and commission, leave, salaries, payslips, advances, contributions and tax |
 | `papers` (with `Studio`) | business papers and the details on them |
 | `seals` (with `Studio`) | seals and stamps |
 | `marketing` (with `Marketing` or `Studio.Items`) | the page and campaigns, leaflets, posters, posts and banners |
@@ -306,7 +306,8 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 - `salaries` is private (`TeamArea.Private`): users nobody decided about don't have it either. Everyone on the payroll
   has *My payslips*, with only their own, whatever else they may use.
 - In the brand studio the owner's choice replaces `brandstudio.Access` for limited members; it stays for everyone else.
-- A screen in no area is hidden from limited members. Give every screen you add to the panel an area.
+- A screen in no area is hidden from limited members. Give every screen you add to the panel an area. Screens that show
+  people only what is theirs are for everyone: my payslips, my goal, costs I paid, training, day plan and my leave.
 - People are never deleted: *Stop access* ends their sign-in, and what they did stays.
 - With a team, *In charge* on the onboarding screen is a list of its people.
 - Nothing needs a migration.
@@ -1028,6 +1029,27 @@ pr, err := payroll.New(payroll.Options{Store: store, Earned: engine.Earned}) // 
 - The commission is on the payslip of the month by itself, when the employee is on the payroll with their sign-in. The
   screen says so if not.
 - The area `salaries` decides who sees everyone's goals. Employees see only their own. AI apps don't have them.
+
+### Day plan and leave
+
+`AgentOptions.Plan` gives everyone in the partner's team a plan of their days, and their leave (gofilament's `pkg/planner`).
+
+```go
+engine, err := days.New(days.Options{Store: store, Location: colombo, Also: partnerpanels.PlanSources(m, leads)}) // golaravel's pkg/planner
+opts.Plan = &planner.Config{Planner: engine, OnLeave: tellThem, OnGiven: tellThem}
+pr, err := payroll.New(payroll.Options{Store: store, Unpaid: engine.UnpaidDays}) // the payroll of opts.Salaries
+```
+
+- *Day plan* has the tasks, visits and calls somebody planned, and the leads and customers (a distributor's: resellers) with
+  a follow-up day. What is written down about those is kept on the lead or in the customer's onboarding note.
+- **Everyone has it, whatever else they may use**, like *My leave*. A limited member sees only what they do themselves, and
+  leads and customers only with those areas. The owner, and users nobody limited, see everyone's and give tasks.
+- *Leave* is for the owner and who has the area `salaries`: say yes or no, write down leave that was agreed on, and choose
+  how many days there are in a year. The law is not checked.
+- *Hand over* on *My team* gives open tasks to someone else too.
+- Call `partnerpanels.RemindPlan(ctx, m, engine, send)` from the time in the morning when each one's day should go out. It
+  is given once a day, without leads and customers: those have reminders of their own.
+- AI apps have the plan (`plan_list`, `plan_add`, `plan_done`, `plan_move`), but not leave.
 
 ### Salaries
 

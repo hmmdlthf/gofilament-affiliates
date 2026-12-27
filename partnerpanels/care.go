@@ -345,10 +345,14 @@ func (t *Team) handOver(o AgentOptions, kind partners.Kind, member func(ctx *fil
 	if o.Leads != nil {
 		what += " and leads"
 	}
+	all := "Everything this person is in charge of goes to someone else, such as when they are away or leave."
+	if o.Plan != nil {
+		all = "Everything this person is in charge of and still has to do goes to someone else, such as when they are away or leave."
+	}
 	return tables.Action[*TeamRow]("hand_over").Label("Hand over " + what).Icon("heroicon-arrows-right-left").
 		Visible(func(r *TeamRow) bool { return !r.owner }).
 		ModalHeading("Who takes over?").
-		ModalDescription("Everything this person is in charge of goes to someone else, such as when they are away or leave.").
+		ModalDescription(all).
 		Form(func(f *forms.Form) *forms.Form {
 			return f.Schema(forms.Select("to").Label("To").Required().OptionsUsing(func(ctx context.Context) []forms.Option {
 				list, _ := t.people(filament.FromContext(ctx))
@@ -378,6 +382,11 @@ func (t *Team) handOver(o AgentOptions, kind partners.Kind, member func(ctx *fil
 			}
 			if _, err := t.m.HandOver(c, p.ID, r.ID, list[i]); err != nil {
 				return pErr(err)
+			}
+			if o.Plan != nil {
+				if _, err := o.Plan.Planner.GiveAll(c, p.TenantID, r.ID, list[i].UserID); err != nil {
+					return err
+				}
 			}
 			if o.Leads == nil || o.Leads.Leads == nil {
 				return nil

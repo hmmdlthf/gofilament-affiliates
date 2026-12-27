@@ -5,6 +5,12 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Day plan and leave** (`AgentOptions.Plan`, gofilament's `pkg/planner`): tasks, visits and calls for everyone in the
+  team, on one list and a board of seven days with the leads and customers to get back to (`PlanSources`), and on the
+  dashboard. Employees ask for leave; the owner says yes, and unpaid leave is off the salary. Everyone has their own plan
+  and leave, whatever else they may use; the area `salaries` decides on leave. `RemindPlan` gives each one's day for an
+  email, and AI apps have `plan_list`, `plan_add`, `plan_done` and `plan_move`. New: `Manager.FollowUps`, `FollowUp`. No
+  migration here. See [docs/partners.md](docs/partners.md#day-plan-and-leave).
 - **Employees who see only their own customers**: on *My team* the owner chooses, for each one, all customers (a
   distributor's: resellers) or only those they are in charge of. It holds on every screen, for AI apps and for the
   customers' own panels. Who adds or invites a customer, or won its lead, is in charge of it; *Put in charge* on the
