@@ -261,6 +261,7 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 | `prices` (resellers, distributors) | prices, customer invoices, price lists, resellers' statements |
 | `earnings` | commissions, payouts, statements, bills, payment details |
 | `program` | details, agreements, brand, themes |
+| `sales` (with `Sales`) | the partner's own quotes, invoices, payments and price list |
 | `salaries` (with `Salaries`) | salaries, payslips, advances, contributions and tax |
 | `papers` (with `Studio`) | business papers and the details on them |
 | `seals` (with `Studio`) | seals and stamps |
@@ -921,6 +922,28 @@ opts.SalesKit.Demos = &partnerpanels.DemoOptions{
 - Partners pass the sign-in on, so give it few rights: a manager of the demo, not its owner.
 - It belongs to the *Sales kit* area of *My team*: who may change that area makes demos. AI apps get `demo_shops_list` and `demo_shops_make`.
 - Keep demos out of your bills, commissions and statistics, and remove them after a while: the sales in them get old.
+
+### Quotes and invoices
+
+`AgentOptions.Sales` adds what a partner writes for its own work, such as setup, training or a printer (gofilament's `pkg/sales`). It is apart from the platform's own bills and from a reseller's customer invoices.
+
+```go
+site, err := papers.NewSite(papers.SiteOptions{Sales: engine, Key: key, Path: "/papers", // golaravel's pkg/sales
+	OnAnswer: func(ctx context.Context, org string, q *papers.Quote) {
+		partnerpanels.QuoteOnLead(ctx, l, org, q)
+		// tell the partner
+	}})
+opts.Sales = &sales.Config{Sales: engine, Site: site, Books: books, Base: addressOf, Send: email, Key: key, WhatsAppURL: "/papers-whatsapp"}
+r := partnerpanels.Agent(panel, m, opts)
+mux.Handle("/papers/", site)
+mux.Handle("GET /papers-whatsapp", r.Sales)
+```
+
+- The owner is the partner's org (`TenantID`), and the business on the papers is the partner's.
+- **Who can be chosen:** a reseller's customers, a distributor's resellers, and open leads. An agent's customers aren't there, because an agent doesn't see their names. Anyone can be typed.
+- **A plan can come with a quote** as a line of text at the partner's own price. It isn't part of the total: the plan is billed as always.
+- A quote for a lead moves the lead on to *offer*, and the answer is written on it.
+- Call `engine.Run(ctx, org)` every hour for each partner, so that repeating invoices are written.
 
 ### Salaries
 

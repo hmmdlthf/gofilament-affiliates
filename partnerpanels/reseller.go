@@ -14,6 +14,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/sales"
 	"github.com/golaravel/gofilament/pkg/saleskit"
 	"github.com/golaravel/gofilament/pkg/support"
 	"github.com/golaravel/gofilament/pkg/tables"
@@ -60,6 +61,8 @@ type ResellerResources struct {
 	Salaries *payroll.Screens
 	// Leads is there with AgentOptions.Leads.
 	Leads *LeadScreens
+	// Sales is there with AgentOptions.Sales.
+	Sales *sales.Screens
 	// SalesKit is there with AgentOptions.SalesKit.
 	SalesKit *saleskit.Screens
 	// Demos is there with SalesKitOptions.Demos.
@@ -130,6 +133,7 @@ func Reseller(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) Rese
 	r.Questions = addQuestions(p, m, o, group)
 	r.Training = addTraining(p, m, o, partners.Reseller)
 	r.Leads = addLeads(p, m, o, partners.Reseller)
+	r.Sales = addSales(p, m, o, r.Leads)
 	r.SalesKit = addSalesKit(p, m, o)
 	r.Marketing = addMarketing(p, m, o)
 	r.Demos = addDemos(p, o)

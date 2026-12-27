@@ -156,16 +156,7 @@ func leadScreens(m *partners.Manager, o AgentOptions, kind partners.Kind) *LeadS
 			cfg.Users = t.leadUsers
 		}
 		if cfg.UserName == nil {
-			cfg.UserName = func(ctx *filament.Context) string {
-				id := ctx.User().GetAuthIdentifier()
-				users, _ := t.leadUsers(ctx)
-				for _, u := range users {
-					if u.ID == id {
-						return u.Name
-					}
-				}
-				return actor(ctx.GoContext())
-			}
+			cfg.UserName = t.nameOf
 		}
 	}
 	made := func(c leads.Config) *leads.Screens {
