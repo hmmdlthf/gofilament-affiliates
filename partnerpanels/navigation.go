@@ -20,6 +20,7 @@ import (
 // its own added; the last one counts. Screens no layout names keep their
 // own group, below these.
 func partnerMenu(p *filament.Panel, o AgentOptions, groups ...*filament.NavigationGroupDef) {
+	wording(p)
 	if o.NavigationGroup != "" || len(p.NavigationLayoutSlugs()) > 0 {
 		return
 	}
