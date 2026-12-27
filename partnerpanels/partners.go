@@ -224,7 +224,9 @@ func programOptions(m *partners.Manager) forms.OptionsFunc {
 // PartnerRow is a partner as the panels show it.
 type PartnerRow struct {
 	*partners.Partner
-	KindLabel     string            `json:"kind_label"`
+	KindLabel string `json:"kind_label"`
+	// Owner is who in its distributor's team looks after it.
+	Owner         string            `json:"owner,omitempty"`
 	TierName      string            `json:"tier_name"`
 	Applied       string            `json:"applied"`
 	ChecklistText string            `json:"checklist_text"`
@@ -257,6 +259,10 @@ type PartnerRow struct {
 	ProposalText string `json:"proposal_text"`
 	// TypeText is an agent's type: at our prices, or its own.
 	TypeText string `json:"type_text"`
+	// AreasText is where its distributor lets it work.
+	AreasText string `json:"areas_text"`
+	// Weekly says that the partner gets its summary every Monday.
+	Weekly bool `json:"weekly"`
 }
 
 // saveTerms applies the Rates section of the partner form, when sent.
@@ -312,7 +318,7 @@ func ratesText(ctx context.Context, m *partners.Manager, p *partners.Partner) st
 }
 
 func partnerRow(ctx context.Context, m *partners.Manager, p *partners.Partner, detail bool) *PartnerRow {
-	row := &PartnerRow{Partner: p, KindLabel: p.Kind.Label(), Applied: day(p.AppliedAt), VarsData: p.Vars}
+	row := &PartnerRow{Partner: p, KindLabel: p.Kind.Label(), Applied: day(p.AppliedAt), VarsData: p.Vars, AreasText: strings.Join(p.Areas, ", ")}
 	row.TaxName, row.TaxRate, row.TaxInclusive = taxData(p.Tax)
 	if p.Kind == partners.Agent {
 		row.TypeText = agentTypeText(ctx, m, p)
@@ -1935,6 +1941,7 @@ type SettingsRow struct {
 	RemindStaff    int    `json:"remind_onboarding_staff"`
 	RemindAgree    string `json:"remind_agreement"`
 	CustomerStuck  int    `json:"customer_stuck_days"`
+	CustomerQuiet  int    `json:"customer_quiet_days"`
 	AgentCap       string `json:"custom_agent_cap"`
 	AgentPublic    bool   `json:"custom_agent_public"`
 	// join_<kind> and paused_<kind>
@@ -1963,7 +1970,7 @@ func settingsRow(m *partners.Manager, s *partners.Settings) *SettingsRow {
 		RemindOff: s.Reminders.Off, RemindUnused: s.Reminders.InviteUnusedDays, RemindExpiry: s.Reminders.InviteExpiryDays,
 		RemindReview: s.Reminders.ReviewWorkingDays, RemindOnboard: joinDays(s.Reminders.OnboardingDays),
 		RemindStaff: s.Reminders.OnboardingStaffDays, RemindAgree: joinDays(s.Reminders.AgreementDays),
-		CustomerStuck: s.CustomerStuckDays}
+		CustomerStuck: s.CustomerStuckDays, CustomerQuiet: s.CustomerQuietDays}
 	var sum []string
 	for _, k := range m.EnabledKinds() {
 		r.PerKind["join_"+string(k)] = string(s.JoinMode(k))
@@ -2043,6 +2050,8 @@ func settingsResource(m *partners.Manager) *filament.BaseResource[*SettingsRow] 
 				forms.TextInput("remind_agreement").Label("Before an agreement is due (days)").HelperText("To the partner. Default 7, 1."),
 				forms.TextInput("customer_stuck_days").Label("Customer without progress after (days)").Numeric().
 					HelperText("To the partner who looks after it. Default 5."),
+				forms.TextInput("customer_quiet_days").Label("Customer doesn't use it for (days)").Numeric().
+					HelperText("To the partner who looks after it. Default 7."),
 			),
 			forms.Section("Reviews").Columns(3).Schema(
 				forms.TextInput("reapply_days").Label("Days before a rejected applicant can reapply").Numeric(),
@@ -2122,6 +2131,7 @@ func settingsResource(m *partners.Manager) *filament.BaseResource[*SettingsRow] 
 			}
 			s.Reminders = rem
 			s.CustomerStuckDays, _ = strconv.Atoi(str(data["customer_stuck_days"]))
+			s.CustomerQuietDays, _ = strconv.Atoi(str(data["customer_quiet_days"]))
 			if v, ok := data["custom_agent_cap"]; ok {
 				n, err := bp(v)
 				if err != nil {

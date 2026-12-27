@@ -5,6 +5,42 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Devices** (`AgentOptions.Devices`, gofilament's `pkg/devices`) for resellers and distributors: printers, scanners and
+  tills in stock, which customer (a distributor's: reseller) has which, repairs, and until when the warranty runs. In *My
+  team* it is the new area `devices`. See [docs/partners.md](docs/partners.md#devices).
+- **Ready-made setups for new customers** (`AgentOptions.Setups`): *New customer* and the AI tool `customers_create` ask
+  what kind of shop it is, and your `ProvisionCustomer` gets it as `NewCustomer.Setup`.
+- **A list of leads from Excel or CSV** with *Import* on Leads (gofilament's `pkg/leads`), and `note` in `leads_add`.
+- **Lists for the funds and the tax office, and gratuity** among the salaries of `AgentOptions.Salaries`: who is in each
+  month's contributions and tax, half-yearly and yearly lists, and what employees get when they leave. They are in the
+  team area `salaries` and on *My team* in the side menu.
+- **Day plan and leave** (`AgentOptions.Plan`, gofilament's `pkg/planner`): tasks, visits and calls for everyone in the
+  team, on one list and a board of seven days with the leads and customers to get back to (`PlanSources`), and on the
+  dashboard. Employees ask for leave; the owner says yes, and unpaid leave is off the salary. Everyone has their own plan
+  and leave, whatever else they may use; the area `salaries` decides on leave. `RemindPlan` gives each one's day for an
+  email, and AI apps have `plan_list`, `plan_add`, `plan_done` and `plan_move`. New: `Manager.FollowUps`, `FollowUp`. No
+  migration here. See [docs/partners.md](docs/partners.md#day-plan-and-leave).
+- **Employees who see only their own customers**: on *My team* the owner chooses, for each one, all customers (a
+  distributor's: resellers) or only those they are in charge of. It holds on every screen, for AI apps and for the
+  customers' own panels. Who adds or invites a customer, or won its lead, is in charge of it; *Put in charge* on the
+  lists changes that, and *Hand over customers* on *My team* gives everything to someone else. New: `Manager.CareOf`,
+  `InCharge`, `PutInCharge`, `PutFirstInCharge`, `HandOver`, `Claim`, `Carers`, `Member.OwnOnly`, `JourneyCard.UserID`,
+  `NewCustomer.By`, `CustomerInviteRequest.By`. Removed: `Manager.JourneyOwners`. No migration. See
+  [docs/partners.md](docs/partners.md#only-their-own-customers).
+- **Goals and commission for employees** (`AgentOptions.Goals`, gofilament's `pkg/goals`): how many customers each one
+  should win in a month, and what they get for it: an amount, a percentage of what the lead is worth, a bonus for the
+  goal. It counts won leads, and is on the payslip by itself. Employees see their own on *My goal* and the dashboard; the
+  area `salaries` decides who sees everyone's. See [docs/partners.md](docs/partners.md#goals-and-commission).
+- **Customer health** for agents, resellers and distributors: which customers may leave, because nobody uses the app,
+  a bill is open, or the trial or plan ends, with a message to send. New: `Manager.CustomerHealth`, `LookAgain`,
+  `RemindHealth`, `EventHealthWaiting`, `Options.CustomerUsed`, `Settings.CustomerQuietDays`, the screen
+  `customer-health`, the dashboard list *Customers to call*, and `health_list` for AI apps. No migration. See
+  [docs/partners.md](docs/partners.md#3b-customer-health).
+- **Costs and supplier bills** (`AgentOptions.Costs`, gofilament's `pkg/costs`): what a partner spends, its suppliers,
+  what must be paid by when, costs that come back every month, and what employees paid themselves and want back. In *My
+  team* it is the new area `costs`; everyone in the team can hand in what they paid. `RunCosts` writes the repeating ones
+  for all partners. The side menu and the workflow map have a *My costs* group. See
+  [docs/partners.md](docs/partners.md#costs-and-supplier-bills).
 - **Arabic** for the screens of partners, resellers, distributors and affiliates. The words are in `words/`; a gofilament panel with `Locales("en", "ar")` uses them by
   itself.
 - **Quotes and invoices** partners write for their own work, such as setup and training (`AgentOptions.Sales`,

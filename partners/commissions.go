@@ -725,12 +725,21 @@ func (m *Manager) RunDue(ctx context.Context) (DueResult, error) {
 	// looks at every partner's customers: once an hour is enough
 	if last := m.journeysRun.Load(); m.now().Unix()-last >= int64(time.Hour/time.Second) {
 		m.journeysRun.Store(m.now().Unix())
-		for _, remind := range []func(context.Context) (int, error){m.RemindJourneys, m.RemindCredit} {
+		for _, remind := range []func(context.Context) (int, error){m.RemindJourneys, m.RemindCredit, m.CountRewards} {
 			n, err := remind(ctx)
 			r.Reminders += n
 			if err != nil {
 				return r, err
 			}
+		}
+	}
+	// asks billing about every customer: once a day is enough
+	if last := m.healthRun.Load(); m.now().Unix()-last >= int64(day/time.Second) {
+		m.healthRun.Store(m.now().Unix())
+		n, err := m.RemindHealth(ctx)
+		r.Reminders += n
+		if err != nil {
+			return r, err
 		}
 	}
 	r.TiersReviewed, err = m.ReviewTiers(ctx, false)

@@ -155,6 +155,11 @@ type Partner struct {
 	Reminded map[string]time.Time `json:"reminded,omitempty"`
 	// PayoutAccountID is the golaravel payout account (pkg/payment).
 	PayoutAccountID string `json:"payout_account_id,omitempty"`
+
+	// NoWeekly switches off the partner's weekly summary, and WeeklyAt is the
+	// Monday of the last one (TakeWeek).
+	NoWeekly bool   `json:"no_weekly,omitempty"`
+	WeeklyAt string `json:"weekly_at,omitempty"`
 	// AnswersFirst: the reseller answers its customers' help chat before the
 	// platform does.
 	AnswersFirst bool `json:"answers_first,omitempty"`
@@ -168,6 +173,9 @@ type Partner struct {
 	// ParentID is the distributor a reseller buys from ("" buys from the
 	// platform).
 	ParentID string `json:"parent_id,omitempty"`
+	// Areas are the towns or districts a distributor's reseller works in
+	// (Manager.SetAreas).
+	Areas []string `json:"areas,omitempty"`
 	// CreditLimit per currency overrides the tier's: what a partner-billed
 	// partner may owe (open statements and unbilled charges) before new
 	// orders are refused. None set means no limit.
@@ -467,7 +475,10 @@ type Settings struct {
 	Reminders ReminderTimes `json:"reminders,omitzero"`
 	// CustomerStuckDays without progress a new customer (or a
 	// distributor's reseller) needs its partner's attention (default 5).
-	CustomerStuckDays int       `json:"customer_stuck_days,omitempty"`
+	CustomerStuckDays int `json:"customer_stuck_days,omitempty"`
+	// CustomerQuietDays without anybody using the app a customer may be
+	// leaving (default 7). It needs Options.CustomerUsed.
+	CustomerQuietDays int       `json:"customer_quiet_days,omitempty"`
 	UpdatedAt         time.Time `json:"updated_at"`
 	Version           int       `json:"version"`
 }
@@ -912,10 +923,13 @@ type CustomerInvite struct {
 	PartnerID string `json:"partner_id"`
 	// TenantID is the customer's tenant, when the reseller knows it;
 	// otherwise the invitation matches by Email.
-	TenantID    string               `json:"tenant_id,omitempty"`
-	Email       string               `json:"email"`
-	Name        string               `json:"name,omitempty"`
-	Message     string               `json:"message,omitempty"`
+	TenantID string `json:"tenant_id,omitempty"`
+	Email    string `json:"email"`
+	Name     string `json:"name,omitempty"`
+	Message  string `json:"message,omitempty"`
+	// UserID and UserName are who in the reseller's team sent it.
+	UserID      string               `json:"user_id,omitempty"`
+	UserName    string               `json:"user_name,omitempty"`
 	Status      CustomerInviteStatus `json:"status"`
 	ExpiresAt   time.Time            `json:"expires_at"`
 	RespondedAt time.Time            `json:"responded_at,omitzero"`
@@ -1222,12 +1236,17 @@ type Event struct {
 	Reminder *Reminder
 	// Journeys are set on EventJourneysWaiting.
 	Journeys []*Journey
+	// Health is set on EventHealthWaiting.
+	Health []*Health
 	// Credit is set on EventCreditWarning, with the Distributor the partner
 	// buys from (nil: the platform).
 	Credit      *Credit
 	Distributor *Partner
 	// News is set on EventNewsSent.
 	News *News
+	// Reward is set on the reward events, and Claim on EventLeadReleased.
+	Reward *Reward
+	Claim  *LeadClaim
 }
 
 // Events fired on Options.Events. Every status change fires

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -41,6 +40,7 @@ type OnboardingRow struct {
 	LastAt   string           `json:"last_at"`
 	Started  string           `json:"started"`
 	Owner    string           `json:"owner"`
+	InCharge string           `json:"in_charge"` // Owner as the form's value
 	NextAt   string           `json:"next_at"`
 	Note     string           `json:"note"`
 	Message  string           `json:"message"`
@@ -63,9 +63,10 @@ const (
 	stateStopped   = "Stopped"
 )
 
-func onboardingRow(j *partners.Journey) *OnboardingRow {
+func onboardingRow(j *partners.Journey, name func(partners.Carer) string) *OnboardingRow {
+	who := partners.Carer{UserID: j.Card.UserID, Name: j.Card.Owner}
 	r := &OnboardingRow{ID: j.ID, Name: j.Name, State: stateOpen, Stage: j.Stage, Next: j.Next, Why: j.Why, LastAt: day(j.LastAt),
-		Started: day(j.StartedAt), Owner: j.Card.Owner, NextAt: day(j.Card.NextAt), Note: j.Card.Note, Message: j.Message,
+		Started: day(j.StartedAt), Owner: name(who), InCharge: carerValue(who), NextAt: day(j.Card.NextAt), Note: j.Card.Note, Message: j.Message,
 		Progress: fmt.Sprintf("%d of %d", j.DoneCount(), len(j.Steps)), Done: []string{}, closed: j.Card.Closed != ""}
 	switch {
 	case j.Attention:
@@ -132,9 +133,11 @@ func onboardingScreen(m *partners.Manager, o AgentOptions, group string, kind pa
 		if err != nil {
 			return nil, err
 		}
-		out := make([]*OnboardingRow, len(list))
-		for i, j := range list {
-			out[i] = onboardingRow(j)
+		var out []*OnboardingRow
+		for _, j := range list {
+			if o.care(ctx).Has(j.ID) {
+				out = append(out, onboardingRow(j, func(c partners.Carer) string { return o.carerName(ctx, c) }))
+			}
 		}
 		return out, nil
 	}
@@ -150,6 +153,9 @@ func onboardingScreen(m *partners.Manager, o AgentOptions, group string, kind pa
 		p, err := partnerOf(ctx)
 		if err != nil {
 			return err
+		}
+		if fc := filament.FromContext(ctx); !o.care(fc).Has(id) {
+			return errNoRecord
 		}
 		_, err = m.UpdateJourney(ctx, p.ID, id, fn)
 		return err
@@ -341,6 +347,9 @@ func onboardingScreen(m *partners.Manager, o AgentOptions, group string, kind pa
 		if err != nil || p.Kind != kind {
 			return nil, fmt.Errorf("record not found")
 		}
+		if !o.care(ctx).Has(id) {
+			return nil, errNoRecord
+		}
 		j, err := m.Journey(ctx.GoContext(), p.ID, id)
 		if errors.Is(err, partners.ErrNotFound) {
 			return nil, fmt.Errorf("record not found")
@@ -348,13 +357,16 @@ func onboardingScreen(m *partners.Manager, o AgentOptions, group string, kind pa
 		if err != nil {
 			return nil, err
 		}
-		return onboardingRow(j), nil
+		return onboardingRow(j, func(c partners.Carer) string { return o.carerName(ctx, c) }), nil
 	})
 	res.OnUpdate(func(ctx *filament.Context, id string, data map[string]any) error {
 		c := ctx.GoContext()
 		p, err := o.PartnerOf(ctx)
 		if err != nil || p.Kind != kind {
 			return errNoPartner
+		}
+		if !o.care(ctx).Has(id) {
+			return errNoRecord
 		}
 		if stage, ok := data["stage"]; ok { // a card moved on the board
 			j, err := m.Journey(c, p.ID, id)
@@ -377,6 +389,16 @@ func onboardingScreen(m *partners.Manager, o AgentOptions, group string, kind pa
 				return pFieldErr("next_at", errors.New("choose a date"))
 			}
 		}
+		j, err := m.Journey(c, p.ID, id)
+		if err != nil {
+			return pErr(err)
+		}
+		who := partners.Carer{UserID: j.Card.UserID, Name: j.Card.Owner}
+		if v, ok := data["in_charge"]; ok {
+			if who, err = readCarer(ctx, o, str(v), who); err != nil {
+				return err
+			}
+		}
 		_, err = m.UpdateJourney(c, p.ID, id, func(card *partners.JourneyCard) error {
 			done := map[string]time.Time{}
 			for _, k := range stringList(data["done_steps"]) {
@@ -387,7 +409,7 @@ func onboardingScreen(m *partners.Manager, o AgentOptions, group string, kind pa
 				}
 			}
 			card.Done, card.NextAt = done, next
-			card.Note, card.Owner = str(data["note"]), str(data["owner"])
+			card.Note, card.UserID, card.Owner = str(data["note"]), who.UserID, who.Name
 			return nil
 		})
 		return pErr(err)
@@ -462,46 +484,17 @@ func onboardingTool(m *partners.Manager, o AgentOptions, to ToolOptions, group s
 			if err != nil {
 				return mcp.Result{}, err
 			}
-			only := a.Bool("attention")
+			only, care := a.Bool("attention"), o.careFor(ctx)
 			var items []map[string]any
 			for _, j := range list {
-				if only && !j.Attention {
+				if only && !j.Attention || !care.Has(j.ID) {
 					continue
 				}
-				r := onboardingRow(j)
+				r := onboardingRow(j, func(c partners.Carer) string { return o.carerName(toolCtx(ctx), c) })
 				items = append(items, map[string]any{"name": r.Name, "status": r.State, "next_step": r.Next, "why": r.Why, "steps": r.Steps,
 					"last_progress": r.LastAt, "looked_after_by": r.Owner, "follow_up": r.NextAt, "note": r.Note, "message": r.Message})
 			}
 			return listResult(pageOf(items, page, limit), page, limit, len(items)), nil
 		},
 	}
-}
-
-// inCharge is who looks after the customer: someone of the team, or any name
-// when the panel has no My team.
-func inCharge(o AgentOptions) forms.Component {
-	if o.Team == nil {
-		return forms.TextInput("owner").Label("In charge").HelperText("Who in your team.")
-	}
-	f := forms.Select("owner").OptionsUsing(func(ctx context.Context) []forms.Option {
-		names := o.Team.names(ctx)
-		// a name typed before, or of someone who left, stays
-		if fc := filament.FromContext(ctx); fc != nil {
-			if p, err := o.PartnerOf(fc); err == nil {
-				used, _ := o.Team.m.JourneyOwners(ctx, p.ID)
-				for _, n := range used {
-					if !slices.Contains(names, n) {
-						names = append(names, n)
-					}
-				}
-			}
-		}
-		out := make([]forms.Option, len(names))
-		for i, n := range names {
-			out[i] = forms.Option{Value: n, Label: n}
-		}
-		return out
-	}).Label("In charge")
-	f.HelperText("Who in your team.")
-	return f
 }

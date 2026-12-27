@@ -13,11 +13,15 @@ import (
 	"github.com/golaravel/gofilament-affiliates/partners"
 	"github.com/golaravel/gofilament/pkg/brandstudio"
 	"github.com/golaravel/gofilament/pkg/campaigns"
+	"github.com/golaravel/gofilament/pkg/costs"
+	"github.com/golaravel/gofilament/pkg/devices"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
+	"github.com/golaravel/gofilament/pkg/goals"
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/planner"
 	"github.com/golaravel/gofilament/pkg/sales"
 	"github.com/golaravel/gofilament/pkg/saleskit"
 	"github.com/golaravel/gofilament/pkg/tables"
@@ -47,6 +51,10 @@ type AgentOptions struct {
 	// Currency is the currency offered first when a partner sets up how it
 	// is paid (default USD).
 	Currency string
+	// Setups are the ready-made setups a reseller's new customer can start
+	// with, such as one for each kind of shop. The app's ProvisionCustomer
+	// gets the Key as NewCustomer.Setup. nil: it isn't asked.
+	Setups []Setup
 	// Themes lets partners choose how their panel looks, and resellers and
 	// distributors how their customers' and resellers' panels look. nil:
 	// no such screens.
@@ -78,6 +86,31 @@ type AgentOptions struct {
 	// partner's org, and who can be chosen as a customer comes from the
 	// partner. Call QuoteOnLead when a customer answers. nil: no such screens.
 	Sales *sales.Config
+	// Costs adds what the partner spends: costs, suppliers and their bills,
+	// costs that repeat, and what employees paid themselves (gofilament's
+	// pkg/costs). Only Costs is required, and a private Disk for the
+	// receipts. The owner is the partner's org. With a Team, everyone but the
+	// owner can hand in what they paid. nil: no such screens.
+	Costs *costs.Config
+	// Goals gives the partner's employees a goal for each month, and works
+	// out their commission (gofilament's pkg/goals). Only Goals and Currency
+	// are required. It needs a Team; the area "salaries" decides who sees
+	// everyone's. Give the payroll of Salaries Earned: engine.Earned, and the
+	// commission is on the payslips. nil: no such screens.
+	Goals *goals.Config
+	// Plan gives everyone in the partner's team a plan of their days: tasks,
+	// visits and calls, with the leads and customers to get back to, and with
+	// a Team their leave (gofilament's pkg/planner). Only Planner is
+	// required, with PlanSources for the rest. Give the payroll of Salaries
+	// Unpaid: engine.UnpaidDays, and unpaid leave is off the salary. nil: no
+	// such screens.
+	Plan *planner.Config
+	// Devices adds the printers, scanners and tills a reseller or distributor
+	// sells or lends, and which customer has which (gofilament's pkg/devices).
+	// Agents have no such screens. Only Devices is required: the owner is the
+	// partner's org, and the customers come from the partner. nil: no such
+	// screens.
+	Devices *devices.Config
 	// SalesKit adds messages, presentations and price sheets to sell with,
 	// with the partner's own link and prices in them. nil: no such screen.
 	SalesKit *SalesKitOptions
@@ -90,6 +123,9 @@ type AgentOptions struct {
 	// LeadMessages lets partners write one message to many leads. The app
 	// sends the emails with SendLeadMessages. nil: no such screen.
 	LeadMessages *LeadMessageOptions
+	// Weekly says that the app calls RunWeekly: partners can switch their
+	// summary off in their profile.
+	Weekly bool
 	// Training adds short lessons about the product and how to sell it, for
 	// everyone in the partner's team. The first who finishes them completes
 	// the partner's training step. nil: no such screen.
@@ -105,6 +141,9 @@ type AgentOptions struct {
 	agent bool
 }
 
+// Setup is a ready-made setup for a new customer.
+type Setup struct{ Key, Name string }
+
 // AgentResources are an agent's (or any partner's) own screens.
 type AgentResources struct {
 	Program    *filament.BaseResource[*PartnerRow]
@@ -115,8 +154,12 @@ type AgentResources struct {
 	Prices *filament.BaseResource[*AgentPriceRow]
 	// Onboarding is where each customer is, and Waiting the dashboard's
 	// list of the ones that need the partner now.
-	Onboarding  *filament.BaseResource[*OnboardingRow]
-	Waiting     *widgets.TableWidget
+	Onboarding *filament.BaseResource[*OnboardingRow]
+	Waiting    *widgets.TableWidget
+	// Health is how the customers are doing, and Calls the dashboard's list
+	// of the ones who may leave.
+	Health      *filament.BaseResource[*HealthRow]
+	Calls       *widgets.TableWidget
 	Commissions *filament.BaseResource[*CommissionRow]
 	Payouts     *filament.BaseResource[*PayoutRow]
 	Statement   *filament.BaseResource[*StatementRow]
@@ -137,6 +180,12 @@ type AgentResources struct {
 	Leads *LeadScreens
 	// Sales is there with AgentOptions.Sales.
 	Sales *sales.Screens
+	// Costs is there with AgentOptions.Costs.
+	Costs *costs.Screens
+	// Goals is there with AgentOptions.Goals and Team.
+	Goals *goals.Screens
+	// Plan is there with AgentOptions.Plan.
+	Plan *planner.Screens
 	// SalesKit is there with AgentOptions.SalesKit.
 	SalesKit *saleskit.Screens
 	// Demos is there with SalesKitOptions.Demos.
@@ -171,16 +220,20 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 		p.Resource(r.Prices)
 	}
 	r.Onboarding, r.Waiting = onboardingScreen(m, o, group, partners.Agent)
-	p.Resource(r.Customers).Resource(r.Onboarding).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Account)
+	r.Health, r.Calls = healthScreen(m, o, group, partners.Agent)
+	p.Resource(r.Customers).Resource(r.Onboarding).Resource(r.Health).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Account)
 	r.Themes = addThemes(p, m, o, partners.Agent)
 	r.Team = addTeam(p, o, group, partners.Agent)
 	r.Studio = addStudio(p, m, o)
 	r.Salaries = addSalaries(p, m, o)
 	gs, gp := gettingStarted(m, o)
-	p.Widgets(gs, gp, r.Stats, r.Waiting)
+	p.Widgets(gs, gp, r.Stats, r.Waiting, r.Calls)
 	r.Training = addTraining(p, m, o, partners.Agent)
 	r.Leads = addLeads(p, m, o, partners.Agent)
 	r.Sales = addSales(p, m, o, r.Leads)
+	r.Costs = addCosts(p, o)
+	r.Goals = addGoals(p, o)
+	r.Plan = addPlan(p, m, o, partners.Agent)
 	r.SalesKit = addSalesKit(p, m, o)
 	r.Marketing = addMarketing(p, m, o)
 	r.Demos = addDemos(p, o)
@@ -381,6 +434,8 @@ func readOnly[T any](res *filament.BaseResource[T]) *filament.BaseResource[T] {
 
 var errNoPartner = errors.New("this organisation is not in the partner program")
 
+var errNoRecord = errors.New("record not found")
+
 // myProgram is the partner's own record: status, tier, checklist, profile.
 func myProgram(m *partners.Manager, o AgentOptions, group string) *filament.BaseResource[*PartnerRow] {
 	res := filament.NewResource[*PartnerRow]("partner-program").
@@ -407,9 +462,13 @@ func myProgram(m *partners.Manager, o AgentOptions, group string) *filament.Base
 			forms.TextInput("tax_id").Label("Tax ID"),
 			forms.Textarea("address").Label("Address").Required(),
 		}
+		var weekly []forms.Component
+		if o.Weekly {
+			weekly = append(weekly, forms.Toggle("weekly").Label("Email me a summary every Monday"))
+		}
 		section := forms.Section("Your details").Description("Needed for onboarding and on your statements.").Columns(2)
 		if o.agent { // bills nobody: no gateway and no tax
-			return f.Schema(section.Schema(details...))
+			return f.Schema(section.Schema(append(details, weekly...)...))
 		}
 		details = append(details,
 			help(forms.Select("gateway_id").Label("Payment gateway for your customers").OptionsUsing(func(ctx context.Context) []forms.Option {
@@ -428,18 +487,22 @@ func myProgram(m *partners.Manager, o AgentOptions, group string) *filament.Base
 				}
 				return out
 			}), "Partner-billed resellers: your customers pay your invoices through it."))
-		return f.Schema(section.Schema(details...),
+		return f.Schema(section.Schema(append(details, weekly...)...),
 			forms.Section("Tax on your invoices").Description("Partner-billed resellers and distributors: added to the invoices you issue.").
 				Columns(3).Schema(taxFields()...))
 	})
 	res.Infolist(func(i *infolists.Infolist) *infolists.Infolist {
+		program := []infolists.Entry{
+			infolists.TextEntry("name").Label("Name").Weight("bold"), infolists.TextEntry("kind_label").Label("Partner type"),
+			infolists.TextEntry("status").Label("Status"), infolists.TextEntry("tier_name").Label("Tier"),
+			infolists.TextEntry("type_text").Label("Prices"),
+			infolists.TextEntry("restricted").Label("Action needed"), infolists.TextEntry("balance_text").Label("Balance"),
+		}
+		if !o.agent {
+			program = append(program, infolists.TextEntry("areas_text").Label("Areas your distributor gave you"))
+		}
 		return i.Schema(
-			infolists.Section("Program").Columns(3).Schema(
-				infolists.TextEntry("name").Label("Name").Weight("bold"), infolists.TextEntry("kind_label").Label("Partner type"),
-				infolists.TextEntry("status").Label("Status"), infolists.TextEntry("tier_name").Label("Tier"),
-				infolists.TextEntry("type_text").Label("Prices"),
-				infolists.TextEntry("restricted").Label("Action needed"), infolists.TextEntry("balance_text").Label("Balance"),
-			),
+			infolists.Section("Program").Columns(3).Schema(program...),
 			infolists.Section("Onboarding").Schema(infolists.TextEntry("checklist_text").Label("")),
 			infolists.Section("Profile").Columns(3).Schema(
 				infolists.TextEntry("contact").Label("Contact"), infolists.TextEntry("email").Label("Email"),
@@ -481,6 +544,9 @@ func myProgram(m *partners.Manager, o AgentOptions, group string) *filament.Base
 			if taxSent {
 				p.Tax = tax
 			}
+			if on, ok := data["weekly"]; ok && o.Weekly {
+				p.NoWeekly = !truthy(on)
+			}
 			return nil
 		})
 		if err != nil {
@@ -502,6 +568,7 @@ func myProgram(m *partners.Manager, o AgentOptions, group string) *filament.Base
 		}
 		row := partnerRow(ctx.GoContext(), m, p, true)
 		row.Duplicates, row.LogText, row.ReviewNote = "", "", "" // staff only
+		row.Weekly = !p.NoWeekly
 		return row, nil
 	})
 	return res
@@ -725,10 +792,13 @@ type ReferredRow struct {
 	Source   string `json:"source"`
 	Plan     string `json:"plan"`
 	Status   string `json:"status"`
+	// Owner is who in the team looks after them.
+	Owner string `json:"owner"`
+	live  bool
 }
 
 func referredRow(ctx context.Context, m *partners.Manager, a *partners.Attribution) *ReferredRow {
-	r := &ReferredRow{ID: a.ID, Customer: a.CustomerLabel, Since: day(a.StartedAt), Until: day(a.EndedAt), Source: string(a.Source),
+	r := &ReferredRow{ID: a.ID, live: a.Live(), Customer: a.CustomerLabel, Since: day(a.StartedAt), Until: day(a.EndedAt), Source: string(a.Source),
 		Status: "No subscription"}
 	if !a.Live() {
 		r.Status = "No longer yours"
@@ -770,20 +840,31 @@ func myCustomers(m *partners.Manager, o AgentOptions, group string) *filament.Ba
 				Colors(map[string]string{"Paying": "success", "Trial": "info", "Payment late": "warning", "No longer yours": "gray"}),
 			tables.TextColumn[*ReferredRow]("since").Label("Since"),
 			tables.TextColumn[*ReferredRow]("source").Label("Via"),
-		)
+			tables.TextColumn[*ReferredRow]("owner").Label("In charge"),
+		).Actions(inChargeAction(m, o, func(r *ReferredRow) string {
+			if !r.live {
+				return ""
+			}
+			return r.ID
+		}))
 	})
 	res.OnList(func(ctx *filament.Context, _, _, _ string, page, perPage int, _ map[string]string) ([]*ReferredRow, int, error) {
 		p, err := o.PartnerOf(ctx)
 		if err != nil {
 			return nil, 0, nil
 		}
-		list, n, err := m.Attributions(ctx.GoContext(), partners.AttributionQuery{PartnerID: p.ID, Page: page, PerPage: perPage})
+		list, n, err := o.attributions(ctx, m, partners.AttributionQuery{PartnerID: p.ID, Page: page, PerPage: perPage})
+		if err != nil {
+			return nil, 0, err
+		}
+		who, err := o.carers(ctx, m, p.ID)
 		if err != nil {
 			return nil, 0, err
 		}
 		rows := make([]*ReferredRow, len(list))
 		for i, a := range list {
 			rows[i] = referredRow(ctx.GoContext(), m, a)
+			rows[i].Owner = who[a.ID]
 		}
 		return rows, n, nil
 	})
@@ -793,7 +874,7 @@ func myCustomers(m *partners.Manager, o AgentOptions, group string) *filament.Ba
 			return nil, fmt.Errorf("record not found")
 		}
 		a, err := m.Attribution(ctx.GoContext(), id)
-		if err != nil || a.PartnerID != p.ID {
+		if err != nil || a.PartnerID != p.ID || !o.care(ctx).Has(a.ID) {
 			return nil, fmt.Errorf("record not found")
 		}
 		return referredRow(ctx.GoContext(), m, a), nil

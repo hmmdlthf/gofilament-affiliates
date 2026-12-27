@@ -51,6 +51,10 @@ func (noBilling) UsePricer(billing.PriceFunc)                                {}
 func (noBilling) Plans(context.Context) ([]*billing.Plan, error)             { return nil, nil }
 func (noBilling) Prices(context.Context, string) ([]*billing.Price, error)   { return nil, nil }
 
+func (noBilling) LiveSubscription(context.Context, string) (*billing.Subscription, error) {
+	return nil, billing.ErrNotFound
+}
+
 // noDesigns is an empty brand studio.
 type noDesigns struct{ brandstudio.Store }
 
@@ -71,7 +75,7 @@ type teamApp struct {
 	asks  *partnerpanels.Questions
 	told  []string
 	links *campaigns.Campaigns
-	later *time.Duration // how far the leads' clock is ahead
+	later *time.Duration // how far the clock is ahead
 }
 
 func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
@@ -83,7 +87,7 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	ctx := context.Background()
 	var err error
 	a.m, err = partners.New(partners.Options{Store: partners.NewMemoryStore(), LinkKey: []byte("k"), BaseURL: "https://app.test",
-		Billing: noBilling{}, Ledger: ledger.New(ledger.Options{}),
+		Billing: noBilling{}, Ledger: ledger.New(ledger.Options{}), Now: func() time.Time { return time.Now().Add(*a.later) },
 		Config: partners.Config{Agents: true, Resellers: true, Distributors: true}})
 	if err != nil {
 		t.Fatal(err)
@@ -136,7 +140,13 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	}
 	pr, err := salaries.New(salaries.Options{Store: &salaries.MemoryStore{}, Books: books.New(books.Options{Ledger: ledger.New(ledger.Options{Tenancy: true}),
 		Chart: func(string) []books.Account { return books.WithAccounts(books.DefaultChart(), salaries.Accounts()...) }}),
-		Rules: func(context.Context, string) salaries.Rules { return salaries.SriLanka() }})
+		Rules: func(context.Context, string) salaries.Rules { return salaries.SriLanka() },
+		Earned: func(ctx context.Context, owner string) ([]salaries.Earning, error) {
+			return a.opts.Goals.Goals.Earned(ctx, owner)
+		},
+		Unpaid: func(ctx context.Context, owner, month string) (map[string]float64, error) {
+			return a.opts.Plan.Planner.UnpaidDays(ctx, owner, month)
+		}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +187,7 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 		Store: noDesigns{}, Key: []byte("k"), FilesURL: "/files", Seals: only, Papers: only, BusinessDetails: only, Marketing: only,
 		Items:        partnerpanels.SellingItems(a.m, partnerpanels.SellingOptions{}),
 		SaveBusiness: func(*filament.Context, string, brandkit.Business) error { return nil }},
-		Leads: &leads.Config{Leads: a.leads}, Marketing: marketing, LeadMessages: &partnerpanels.LeadMessageOptions{},
+		Leads: &leads.Config{Leads: a.leads}, Marketing: marketing, Weekly: true, LeadMessages: &partnerpanels.LeadMessageOptions{},
 		SalesKit: &partnerpanels.SalesKitOptions{Demos: &a.demos, Kit: texts.New(&records.MemoryStore{}),
 			Ready: func(_ context.Context, s partnerpanels.Seller) ([]saleskit.Item, error) {
 				return []saleskit.Item{{ID: "hello", Kind: saleskit.KindMessage, Title: "First hello", Text: "{name} sells {app}.\n{link}"},
@@ -192,6 +202,10 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 		}, Values: func(context.Context, *partners.Partner) map[string]string { return map[string]string{"app": "Acme"} }},
 		Salaries: &payroll.Config{Payroll: pr, Key: []byte("k"), FilesURL: "/payslips"},
 		Sales:    a.salesConfig(),
+		Costs:    a.costsConfig(),
+		Devices:  a.devicesConfig(),
+		Goals:    a.goalsConfig(),
+		Plan:     a.planConfig(),
 		Themes:   &partnerpanels.ThemeOptions{Themes: panelthemes.New(nil), Seasons: &panelthemes.Seasons{}}}
 	a.panel = filament.NewPanel("partner").Path("/p").TokenValidator(func(_ *filament.Context, token string) (auth.Authenticatable, error) {
 		if u := user(token); u == nil || !u.Active {
@@ -246,7 +260,7 @@ func TestTeamScreen(t *testing.T) {
 	}
 
 	// a new employee, who gets a link to choose a password
-	sam := map[string]any{"name": "Sam", "email": "sam@partner.test", "title": "Sales", "area_customers": "change", "area_questions": "none", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_sales-kit": "none", "area_marketing": "none", "area_salaries": "none", "area_sales": "none", "area_seals": "none",
+	sam := map[string]any{"name": "Sam", "email": "sam@partner.test", "title": "Sales", "area_customers": "change", "area_questions": "none", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_sales-kit": "none", "area_marketing": "none", "area_salaries": "none", "area_sales": "none", "area_costs": "none", "area_devices": "none", "area_seals": "none",
 		"area_prices": "none", "area_earnings": "see", "area_program": "none", "area_books": "none"}
 	if code, out := a.do("1", "POST", team, sam); code >= 300 {
 		t.Fatal(code, out)
@@ -274,7 +288,7 @@ func TestTeamScreen(t *testing.T) {
 	}
 
 	// refused input reaches the field, and nothing is saved
-	if code, out := a.do("1", "POST", team, map[string]any{"name": "Two", "email": "ed@partner.test", "area_customers": "none", "area_questions": "none", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_sales-kit": "none", "area_marketing": "none", "area_salaries": "none", "area_sales": "none", "area_seals": "none",
+	if code, out := a.do("1", "POST", team, map[string]any{"name": "Two", "email": "ed@partner.test", "area_customers": "none", "area_questions": "none", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_sales-kit": "none", "area_marketing": "none", "area_salaries": "none", "area_sales": "none", "area_costs": "none", "area_devices": "none", "area_seals": "none",
 		"area_prices": "none", "area_earnings": "none", "area_program": "none", "area_books": "none"}); code != 422 || !strings.Contains(out, "already used") {
 		t.Fatal(code, out)
 	}
@@ -311,7 +325,7 @@ func TestTeamAreasCoverScreens(t *testing.T) {
 		if _, err := a.m.SaveMember(context.Background(), a.p.ID, "2", "1", func(x *partners.Member) error {
 			x.Limited = true
 			for _, k := range []string{partnerpanels.AreaCustomers, partnerpanels.AreaPrices, partnerpanels.AreaEarnings, partnerpanels.AreaProgram,
-				partnerpanels.AreaPapers, partnerpanels.AreaSeals, partnerpanels.AreaSalaries, partnerpanels.AreaSales, partnerpanels.AreaLeads, partnerpanels.AreaSalesKit, partnerpanels.AreaMarketing, partnerpanels.AreaQuestions, partners.AreaShops, "books"} {
+				partnerpanels.AreaPapers, partnerpanels.AreaSeals, partnerpanels.AreaSalaries, partnerpanels.AreaSales, partnerpanels.AreaCosts, partnerpanels.AreaDevices, partnerpanels.AreaLeads, partnerpanels.AreaSalesKit, partnerpanels.AreaMarketing, partnerpanels.AreaQuestions, partners.AreaShops, "books"} {
 				x.Areas[k] = partners.AreaChange
 			}
 			return nil
@@ -425,6 +439,8 @@ func TestTeamTools(t *testing.T) {
 	} {
 		a := newTeamApp(t, kind)
 		set := make(a.m, a.opts).(mcp.Set)
+		// everyone has their own day plan
+		plan := []string{"plan_add", "plan_done", "plan_move"}
 		allowed := func(user string) (read, write []string) {
 			c := &mcp.Caller{Values: map[string]any{"filament.ctx": filamentContext(t, user)}}
 			for _, tool := range set.Tools {
@@ -458,11 +474,11 @@ func TestTeamTools(t *testing.T) {
 			t.Errorf("%s: a member with every area has %v %v, the owner %v %v", kind, r, w, or, ow)
 		}
 		decide(partners.AreaSee)
-		if r, w := allowed("2"); !slices.Equal(r, or) || len(w) != 0 {
+		if r, w := allowed("2"); !slices.Equal(r, or) || !slices.Equal(w, plan) {
 			t.Errorf("%s: a member who only sees has %v %v", kind, r, w)
 		}
 		decide(partners.AreaNone)
-		if r, w := allowed("2"); len(r)+len(w) != 0 {
+		if r, w := allowed("2"); !slices.Equal(r, []string{"plan_list"}) || !slices.Equal(w, plan) {
 			t.Errorf("%s: a member without areas has %v %v", kind, r, w)
 		}
 	}

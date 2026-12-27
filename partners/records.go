@@ -31,6 +31,9 @@ const (
 	kindMember      = "member"
 	kindTarget      = "reseller_target"
 	kindNews        = "news"
+	kindReward      = "reward"
+	kindClaim       = "lead_claim"
+	kindClaimRules  = "lead_claim_rules"
 )
 
 // record is a type kept as a Doc.

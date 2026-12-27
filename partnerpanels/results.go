@@ -46,6 +46,7 @@ type ResultRow struct {
 	TargetCustomers string        `json:"target_customers"`
 	TargetSales     string        `json:"target_sales"`
 	TargetCurrency  string        `json:"target_currency"`
+	Areas           string        `json:"areas"`
 	Months          []ResultMonth `json:"months"`
 }
 
@@ -108,7 +109,7 @@ func resultRow(r *partners.ResellerResult, now time.Time) *ResultRow {
 	}
 	mo := r.Month()
 	out := &ResultRow{ID: r.Reseller.ID, Name: r.Reseller.Name, New: mo.New, Lost: mo.Lost, Customers: r.WithPlan, Sales: moneyList(mo.Sales),
-		Target: targetText(mo), TargetState: state(mo), LastNew: day(r.LastNewAt)}
+		Target: targetText(mo), TargetState: state(mo), LastNew: day(r.LastNewAt), Areas: strings.Join(r.Reseller.Areas, ", ")}
 	if out.Training = day(r.Reseller.Steps[partners.StepTraining]); out.Training == "" {
 		out.Training = "Not finished"
 	} else {
@@ -219,9 +220,12 @@ func resellerRows(m *partners.Manager, o AgentOptions, ctx *filament.Context, mo
 	if err != nil {
 		return nil, err
 	}
-	rows := make([]*ResultRow, len(list))
-	for i, r := range list {
-		rows[i] = resultRow(r, m.Now())
+	care := o.care(ctx)
+	rows := make([]*ResultRow, 0, len(list))
+	for _, r := range list {
+		if row := resultRow(r, m.Now()); care.Has(row.ID) {
+			rows = append(rows, row)
+		}
 	}
 	if month.IsZero() {
 		ctx.Set(ctxResults, rows)
@@ -258,10 +262,11 @@ func resultScreens(m *partners.Manager, o AgentOptions, group string) (*filament
 			tables.TextColumn[*ResultRow]("lost").Label("Lost"),
 			tables.TextColumn[*ResultRow]("sales").Label("Bought from you"),
 			tables.TextColumn[*ResultRow]("why").Label("Why it needs you"),
+			tables.TextColumn[*ResultRow]("areas").Label("Areas").Toggleable().ToggledHiddenByDefault(),
 			tables.TextColumn[*ResultRow]("customers").Label("Customers on a plan now").Toggleable().ToggledHiddenByDefault(),
 			tables.TextColumn[*ResultRow]("credit").Label("Owes you").Toggleable().ToggledHiddenByDefault(),
 			tables.TextColumn[*ResultRow]("last_new").Label("Last new customer").Toggleable().ToggledHiddenByDefault(),
-		).Actions(tables.ViewAction[*ResultRow](), tables.EditAction[*ResultRow]().Label("Set target"))
+		).Actions(tables.ViewAction[*ResultRow](), tables.EditAction[*ResultRow]().Label("Set target and areas"))
 	})
 	res.Form(func(f *forms.Form) *forms.Form {
 		currency := forms.Select("target_currency").OptionsUsing(func(ctx context.Context) []forms.Option {
@@ -278,6 +283,9 @@ func resultScreens(m *partners.Manager, o AgentOptions, group string) (*filament
 			help(forms.TextInput("target_customers").Label("New customers").Numeric(), "How many new customers each month."),
 			help(forms.TextInput("target_sales").Label("Buys from you").Numeric(), "What it buys from you each month, before tax."),
 			currency,
+		), forms.Section("Areas").Schema(
+			help(forms.TextInput("areas").Label("Where it works").Placeholder("Kandy, Matale"),
+				"Towns or districts, with a comma between them. You see them when you pass a shop lead on, and when a reseller registers a lead in the area of another. The reseller sees its own."),
 		))
 	})
 	res.Infolist(func(i *infolists.Infolist) *infolists.Infolist {
@@ -291,6 +299,7 @@ func resultScreens(m *partners.Manager, o AgentOptions, group string) (*filament
 				infolists.TextEntry("credit").Label("Owes you"),
 				infolists.TextEntry("why").Label("Why it needs you"),
 				infolists.TextEntry("training").Label("Training"),
+				infolists.TextEntry("areas").Label("Areas"),
 			),
 			infolists.Section("Month by month").Schema(
 				infolists.RepeatableEntry("months").Columns(3).Schema(
@@ -327,6 +336,9 @@ func resultScreens(m *partners.Manager, o AgentOptions, group string) (*filament
 		if err != nil {
 			return nil, filament.ErrRecordNotFound
 		}
+		if !o.care(ctx).Has(id) {
+			return nil, filament.ErrRecordNotFound
+		}
 		r, err := m.ResellerResult(ctx.GoContext(), p.ID, id, time.Time{})
 		if errors.Is(err, partners.ErrNotFound) {
 			return nil, filament.ErrRecordNotFound
@@ -342,9 +354,19 @@ func resultScreens(m *partners.Manager, o AgentOptions, group string) (*filament
 		if err != nil {
 			return errNoPartner
 		}
+		if !o.care(ctx).Has(id) {
+			return errNoRecord
+		}
 		t, err := readTarget(c, m, str(data["target_customers"]), str(data["target_sales"]), str(data["target_currency"]))
 		if err != nil {
 			return err
+		}
+		if v, ok := data["areas"]; ok {
+			if err := m.SetAreas(c, p.ID, id, strings.Split(str(v), ","), actor(c)); errors.Is(err, partners.ErrInvalid) {
+				return pFieldErr("areas", err)
+			} else if err != nil {
+				return pErr(err)
+			}
 		}
 		return pErr(m.SetTarget(c, p.ID, id, t, actor(c)))
 	})
@@ -491,7 +513,7 @@ func resultTools(m *partners.Manager, o AgentOptions, to ToolOptions, group stri
 			var items []map[string]any
 			for _, x := range list {
 				r := resultRow(x, m.Now())
-				if a.Bool("attention") && r.Why == "" {
+				if a.Bool("attention") && r.Why == "" || !o.careFor(ctx).Has(r.ID) {
 					continue
 				}
 				items = append(items, map[string]any{"id": r.ID, "name": r.Name, "month": x.Month().Month, "new_customers": r.New, "lost_customers": r.Lost,
@@ -518,6 +540,9 @@ func resultTools(m *partners.Manager, o AgentOptions, to ToolOptions, group stri
 			d, bad := partnerOfKind(ctx, o, partners.Distributor)
 			if bad != nil {
 				return *bad, nil
+			}
+			if !o.careFor(ctx).Has(a.String("id")) {
+				return mcp.Error(fmt.Sprintf("%q is not one of your resellers.", a.String("id")), "call resellers_list for their ids"), nil
 			}
 			customers := ""
 			if n, ok := a.Int64("customers"); ok {

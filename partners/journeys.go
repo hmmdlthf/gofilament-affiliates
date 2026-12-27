@@ -1,6 +1,7 @@
 package partners
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -119,16 +120,23 @@ type JourneyCard struct {
 	Note string               `json:"note,omitempty"`
 	// NextAt is the day to follow up; until then the customer isn't stuck.
 	NextAt time.Time `json:"next_at,omitzero"`
-	// Owner is who in the partner's team looks after the customer.
-	Owner string `json:"owner,omitempty"`
+	// Owner is who in the partner's team looks after the customer, and
+	// UserID their user ("" for a name typed by hand). With a UserID the app
+	// may know a newer name.
+	Owner  string `json:"owner,omitempty"`
+	UserID string `json:"user_id,omitempty"`
 	// Closed ends the journey by hand: StageFinished or StageStopped.
 	Closed   string    `json:"closed,omitempty"`
 	ClosedAt time.Time `json:"closed_at,omitzero"`
 	// Reminded is the last reminder sent, so each goes once.
-	Reminded  string    `json:"reminded,omitempty"`
-	UpdatedAt time.Time `json:"updated_at"`
-	CreatedAt time.Time `json:"created_at"`
-	Version   int       `json:"version"`
+	Reminded string `json:"reminded,omitempty"`
+	// HealthAt is when to look at the customer's health again, and
+	// HealthReminded the last reminder about it.
+	HealthAt       time.Time `json:"health_at,omitzero"`
+	HealthReminded string    `json:"health_reminded,omitempty"`
+	UpdatedAt      time.Time `json:"updated_at"`
+	CreatedAt      time.Time `json:"created_at"`
+	Version        int       `json:"version"`
 }
 
 func (c *JourneyCard) ver() *int { return &c.Version }
@@ -332,6 +340,50 @@ func (m *Manager) UpdateJourney(ctx context.Context, partnerID, id string, fn fu
 		return nil, err
 	}
 	return m.Journey(ctx, partnerID, id)
+}
+
+// FollowUps are the partner's open journeys that have a day to follow up
+// (JourneyCard.NextAt), the soonest first.
+func (m *Manager) FollowUps(ctx context.Context, partnerID string) ([]*Journey, error) {
+	cards, err := m.cards(ctx, partnerID)
+	if err != nil {
+		return nil, err
+	}
+	var out []*Journey
+	for id, c := range cards {
+		if c.NextAt.IsZero() || c.Closed != "" {
+			continue
+		}
+		j, err := m.Journey(ctx, partnerID, id)
+		if errors.Is(err, ErrNotFound) {
+			continue // not theirs any more, or an invitation that was used
+		}
+		if err != nil {
+			return nil, err
+		}
+		if j.Open() {
+			out = append(out, j)
+		}
+	}
+	slices.SortFunc(out, func(a, b *Journey) int {
+		return cmp.Or(a.Card.NextAt.Compare(b.Card.NextAt), strings.Compare(a.ID, b.ID))
+	})
+	return out, nil
+}
+
+// FollowUp writes down what came of a follow-up, in the journey's note, and
+// plans the next one (zero: none).
+func (m *Manager) FollowUp(ctx context.Context, partnerID, id, text string, next time.Time) error {
+	_, err := m.UpdateJourney(ctx, partnerID, id, func(c *JourneyCard) error {
+		if text = strings.TrimSpace(text); text != "" {
+			// the newest first, and what no longer fits goes
+			note := []rune(m.now().Format("2 Jan 2006") + ": " + text + "\n" + c.Note)
+			c.Note = string(note[:min(len(note), 5000)])
+		}
+		c.NextAt = next
+		return nil
+	})
+	return err
 }
 
 // changeCard changes a journey's card, made on first use.
@@ -660,7 +712,7 @@ func (m *Manager) settleJourney(p *Partner, j *Journey, stuckDays int) {
 		if message == "" {
 			message = "Hi {{customer}}, how is it going? Tell me if I can help with anything."
 		}
-		j.Message = strings.NewReplacer("{{customer}}", j.Name, "{{partner}}", p.Name).Replace(message)
+		j.Message = greet(message, p, j.Name)
 	}
 	switch {
 	case j.Stage == StageStopped:
@@ -737,23 +789,4 @@ func (m *Manager) RemindJourneys(ctx context.Context) (int, error) {
 		return nil
 	})
 	return sent, err
-}
-
-// JourneyOwners are the names put in charge of a partner's customers.
-func (m *Manager) JourneyOwners(ctx context.Context, partnerID string) ([]string, error) {
-	if partnerID == "" {
-		return nil, ErrNotFound
-	}
-	cards, _, err := find[JourneyCard](ctx, m.store, kindJourney, Filter{K1: partnerID})
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, c := range cards {
-		if c.Owner != "" && !slices.Contains(out, c.Owner) {
-			out = append(out, c.Owner)
-		}
-	}
-	slices.Sort(out)
-	return out, nil
 }

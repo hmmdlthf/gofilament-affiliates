@@ -233,6 +233,51 @@ as everywhere else. The customer is told so when it accepts a reseller.
 
 Nothing needs a migration: the partner's part is kept as documents in `partners.Store`.
 
+## 3b. Customer health
+
+*Customer health* (`customer-health`) says which customers may leave, and why, in time to call them. A distributor sees
+its resellers' customers. Everything is worked out from dates; there is nothing to fill in.
+
+| Status | When | To call |
+|---|---|---|
+| Bill not paid | the subscription is past due | yes |
+| Not using it | not used for `Settings.CustomerQuietDays` days (default 7), once the app's first steps are done | yes |
+| Canceled | the plan is canceled and still runs | yes |
+| Trial ends | within 7 days | yes |
+| Plan ended | it had a plan and has none now | for 30 days |
+| Renews soon | the plan renews within 7 days | no |
+| Doing well, Setting up | anything else | no |
+
+```go
+// when each tenant was last used; leave out the ones never used
+CustomerUsed: func(ctx context.Context, tenantIDs []string) (map[string]time.Time, error) { … },
+```
+
+Without it nobody is *Not using it*. As with onboarding, give dates only, and tell customers what their partner sees.
+
+- `CustomerHealth(ctx, partnerID)` returns everyone, the ones to call first, each with a message to send. Agents see the
+  masked name, and so does a distributor, whose message is for the reseller.
+- *I spoke with them* (`LookAgain`) takes a customer off the list until the chosen day, and writes what they said on top
+  of the note that the onboarding shows too. Distributors can only look.
+- `RunDue` calls `RemindHealth` at most once a day. It fires `EventHealthWaiting` with `Event.Partner` and `Event.Health`
+  for agents and resellers, once per customer and reason; the app writes the email. `Reminders.Off` stops it.
+- On the dashboard: *Customers to call*. For AI apps: `health_list`. In *My team*: the area `customers`.
+
+## 3b. The weekly summary
+
+`partnerpanels.RunWeekly` gives the app, once a week per partner, a `Week`: what changed last week (customers, earnings,
+leads, payments on the partner's own invoices, a distributor's resellers) and what to do now, each line with the slug of
+its screen. Call it every few minutes and write the email from it:
+
+```go
+partnerpanels.RunWeekly(ctx, m, partnerpanels.WeeklyOptions{Leads: leads, Sales: sales, Location: loc, Hour: 7}, func(w *partnerpanels.Week) { email(w) })
+```
+
+It goes out from Monday at `Hour`, until Wednesday when the app was down. Nobody gets an empty one. Names are masked as on the
+screens, and a distributor gets only numbers of its resellers' customers. Send it to the partner itself, not to employees: its
+earnings are in it. With `AgentOptions.Weekly`, partners can switch theirs off in their profile (`Partner.NoWeekly`);
+`Reminders.Off` stops them all.
+
 ## 3b. My team
 
 A partner's own employees sign in to its panel with their own account, and the owner decides what each may use. The app
@@ -256,13 +301,15 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 | `leads` (with `Leads`) | leads and messages to them: only the ones they are in charge of |
 | `questions` (resellers, with `Questions`) | what customers ask in the help chat; who may change it answers |
 | `sales-kit` (with `SalesKit`) | the sales kit; who may change it writes the partner's own messages |
-| `customers` | customers or resellers, onboarding, invitations, transfers, referral links |
+| `customers` | customers or resellers, onboarding, customer health, invitations, transfers, referral links |
 | `shops` (resellers) | opening customers' own panels: yes or no |
 | `prices` (resellers, distributors) | prices, customer invoices, price lists, resellers' statements |
 | `earnings` | commissions, payouts, statements, bills, payment details |
 | `program` | details, agreements, brand, themes |
 | `sales` (with `Sales`) | the partner's own quotes, invoices, payments and price list |
-| `salaries` (with `Salaries`) | salaries, payslips, advances, contributions and tax |
+| `devices` (with `Devices`, resellers and distributors) | printers, scanners and tills: in stock, at which customer, warranties |
+| `costs` (with `Costs`) | what the partner spends, its suppliers and their bills; everyone else has only *Costs I paid* |
+| `salaries` (with `Salaries`, `Goals` or `Plan`) | goals and commission, leave, salaries, payslips, advances, contributions and tax, yearly lists, gratuity |
 | `papers` (with `Studio`) | business papers and the details on them |
 | `seals` (with `Studio`) | seals and stamps |
 | `marketing` (with `Marketing` or `Studio.Items`) | the page and campaigns, leaflets, posters, posts and banners |
@@ -275,10 +322,33 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 - `salaries` is private (`TeamArea.Private`): users nobody decided about don't have it either. Everyone on the payroll
   has *My payslips*, with only their own, whatever else they may use.
 - In the brand studio the owner's choice replaces `brandstudio.Access` for limited members; it stays for everyone else.
-- A screen in no area is hidden from limited members. Give every screen you add to the panel an area.
+- A screen in no area is hidden from limited members. Give every screen you add to the panel an area. Screens that show
+  people only what is theirs are for everyone: my payslips, my goal, costs I paid, training, day plan and my leave.
 - People are never deleted: *Stop access* ends their sign-in, and what they did stays.
 - With a team, *In charge* on the onboarding screen is a list of its people.
 - Nothing needs a migration.
+
+### Only their own customers
+
+*They see* on *My team* is *All customers* or *Only their own customers*: those they are in charge of (`Member.OwnOnly`); for a
+distributor it is resellers, and their customers with them.
+
+- **Who is in charge** is on the customer's card (`JourneyCard.UserID`). Who adds or invites a customer, or won its lead,
+  is, unless someone was chosen before (`PutFirstInCharge`). People who see everyone change it with *Put in charge* on the
+  lists or on the onboarding screen; an employee who sees only their own can't.
+- **Where it holds:** customers or resellers, onboarding, health, results, invitations (the ones they sent, or for
+  resellers the ones they are in charge of), prices, invoices to customers, themes, questions, access and the
+  customers' own panels, the choices in quotes and leads, and all AI tools. Screens about everyone at once are hidden:
+  transfers, news for resellers, resellers' statements and price lists.
+- **Where it doesn't:** earnings, and the partner's own quotes, invoices, costs and books. Leave those areas out for
+  someone who shouldn't see them. Leads are always only their own for an employee with limits.
+- **When someone leaves or is away:** *Hand over customers* gives all theirs, and their open leads, to someone else.
+- Customers used to have only a name in *In charge*. When *Only their own* is switched on, those with exactly that
+  person's name become theirs, unless two people in the team share it (`Claim`).
+
+A new screen or tool that shows customers must ask too: `AgentOptions.care(ctx).Has(id)` inside the package,
+`Manager.CareOf(ctx, partnerID, userID)` outside. It takes an attribution, a tenant, a reseller or its invitation, and
+is nil, which has everyone, for whoever sees all.
 
 ## 4. Agreements
 
@@ -472,7 +542,8 @@ The platform bills the customer at list price. The reseller manages the customer
   - Until it accepts, the reseller can't see the customer or order for it.
   - Accepting makes the reseller its partner of record. A reseller replaces an agent, and a customer that already has a reseller is refused. To take over another reseller's customer, use a transfer (section 9).
 - **Creating a customer** (*Customers → New*, `CreateCustomer`):
-  - Your `Options.ProvisionCustomer` makes the tenant and its first user.
+  - Your `Options.ProvisionCustomer` makes the tenant and its first user. With `partnerpanels.AgentOptions.Setups` the
+    form also asks for a ready-made setup, such as the kind of shop, and passes its key as `NewCustomer.Setup`.
   - The module adds the billing customer, and the reseller becomes its partner right away.
 
 ### Ordering
@@ -647,6 +718,28 @@ each until the partner owes less. Distributors near their own limit get it too. 
 `Event.News` and `Event.Partners`, who get it; the app writes the email. Resellers read it in *From your distributor*,
 and the distributor sees who opened it and when. Taking it back (`RemoveNews`) removes it from the panel, not from
 anyone's inbox. In *My team* the reseller's screen belongs to *Sales kit*, or to *Customers* without one.
+
+#### Extra rewards, areas and registered leads
+
+*Extra rewards* promises resellers something for reaching a goal between two days (`OfferReward`): new customers (all, or
+only those whose plan runs and isn't a trial), an amount they buy, or both. Each reseller sees it in *Extra rewards* and
+on its dashboard, with how far it is. `RunDue` calls `CountRewards` at most once an hour. It fires `EventRewardReached`
+once for each reseller who gets there, and keeps counting for two days after the last day (`PayingGrace`, 30 days, when
+only customers who pay count). The distributor hands the reward over itself and says so (`GiveReward`,
+`EventRewardGiven`); no money moves in the ledger. `EventRewardOffered` has who can get it in `Event.Partners`.
+
+*Areas* are the towns or districts a reseller works in (`SetAreas`, on *Results and targets*). They block nothing: they
+show when the distributor passes a shop lead on, and when a reseller registers a lead in an area that is only another's.
+
+*Registered leads* protect a reseller's lead from the distributor's other resellers (`ClaimLead`, for 60 days and at most
+50 at once unless the distributor changes its `ClaimRules` or switches them off):
+
+- With `AgentOptions.Leads`, an open lead has *Register with your distributor*. It needs a phone number or email address.
+- While it is protected, the other resellers of that distributor can't register, invite or create that business. The
+  refusal doesn't say who has it. A business that signs up by itself isn't stopped.
+- The distributor sees the name and the place, never the phone number or email address, nor who became a customer. It can
+  give more time (`ExtendClaim`) or let the lead go (`EndClaim`, which fires `EventLeadReleased`).
+- `partnerpanels.WinLead` ends it when the business becomes the reseller's customer (`WonClaims`).
 
 ## 9. Changing partner
 
@@ -944,6 +1037,71 @@ mux.Handle("GET /papers-whatsapp", r.Sales)
 - **A plan can come with a quote** as a line of text at the partner's own price. It isn't part of the total: the plan is billed as always.
 - A quote for a lead moves the lead on to *offer*, and the answer is written on it.
 - Call `partnerpanels.RunSales(ctx, m, engine, made)` every hour: it writes the repeating invoices of every partner whose day has come and catches up with the books. `made` gets the new drafts, to tell the partner.
+
+### Devices
+
+`AgentOptions.Devices` adds the equipment a reseller or distributor sells or lends (gofilament's `pkg/devices`), in the *My sales* menu. Agents don't get it, because they see no customers' names.
+
+```go
+engine, err := things.New(things.Options{Store: store}) // golaravel's pkg/devices
+opts.Devices = &devices.Config{Devices: engine}
+```
+
+- The owner is the partner's org (`TenantID`). Customers of a reseller and resellers of a distributor can be chosen, and any other name typed.
+- An employee who sees only their own customers sees the stock, the devices of those customers, and what they gave to a typed name.
+- No money is written: buying is in *My costs* and selling in *My sales*.
+
+### Costs and supplier bills
+
+`AgentOptions.Costs` adds what a partner spends (gofilament's `pkg/costs`), in a *My costs* menu.
+
+```go
+engine, err := spending.New(spending.Options{Store: store, Books: books, Currency: currencyOf}) // golaravel's pkg/costs
+opts.Costs = &costs.Config{Costs: engine, Disk: "private", OnClaim: tellThem}
+```
+
+- The owner is the partner's org (`TenantID`). Every cost and payment goes into the books of that org.
+- **Employees hand in what they paid themselves** in *Costs I paid*, and see only their own. It needs a `Team`, and no area: like payslips, everyone who works for the partner has it. Who may change the `costs` area says yes or no and pays them back.
+- `Disk` keeps the photos of receipts. Use a private one.
+- Call `partnerpanels.RunCosts(ctx, m, engine, made)` every hour: it writes the repeating costs of every partner as bills to pay, and catches up with the books. `made` gets the new bills, to tell the partner.
+
+### Goals and commission
+
+`AgentOptions.Goals` gives a partner's employees a goal for each month and works out their commission (gofilament's
+`pkg/goals`), in the *My team* menu. It needs a `Team`.
+
+```go
+engine, err := selling.New(selling.Options{Store: store, Sales: selling.WonLeads(leads, colombo)}) // golaravel's pkg/goals
+opts.Goals = &goals.Config{Goals: engine, Currency: currencyOf}
+pr, err := payroll.New(payroll.Options{Store: store, Earned: engine.Earned}) // the payroll of opts.Salaries
+```
+
+- A sale is a lead that was won, and counts for who looks after it. The screen says of each whether the customer signed up,
+  or somebody marked it as won by hand: the partner pays, so the partner should look.
+- The commission is on the payslip of the month by itself, when the employee is on the payroll with their sign-in. The
+  screen says so if not.
+- The area `salaries` decides who sees everyone's goals. Employees see only their own. AI apps don't have them.
+
+### Day plan and leave
+
+`AgentOptions.Plan` gives everyone in the partner's team a plan of their days, and their leave (gofilament's `pkg/planner`).
+
+```go
+engine, err := days.New(days.Options{Store: store, Location: colombo, Also: partnerpanels.PlanSources(m, leads)}) // golaravel's pkg/planner
+opts.Plan = &planner.Config{Planner: engine, OnLeave: tellThem, OnGiven: tellThem}
+pr, err := payroll.New(payroll.Options{Store: store, Unpaid: engine.UnpaidDays}) // the payroll of opts.Salaries
+```
+
+- *Day plan* has the tasks, visits and calls somebody planned, and the leads and customers (a distributor's: resellers) with
+  a follow-up day. What is written down about those is kept on the lead or in the customer's onboarding note.
+- **Everyone has it, whatever else they may use**, like *My leave*. A limited member sees only what they do themselves, and
+  leads and customers only with those areas. The owner, and users nobody limited, see everyone's and give tasks.
+- *Leave* is for the owner and who has the area `salaries`: say yes or no, write down leave that was agreed on, and choose
+  how many days there are in a year. The law is not checked.
+- *Hand over* on *My team* gives open tasks to someone else too.
+- Call `partnerpanels.RemindPlan(ctx, m, engine, send)` from the time in the morning when each one's day should go out. It
+  is given once a day, without leads and customers: those have reminders of their own.
+- AI apps have the plan (`plan_list`, `plan_add`, `plan_done`, `plan_move`), but not leave.
 
 ### Salaries
 

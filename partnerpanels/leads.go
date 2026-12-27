@@ -85,7 +85,7 @@ func leadMessages(m *partners.Manager, o AgentOptions) *leads.MessagesConfig {
 			var out []leads.Text
 			for _, r := range list {
 				if r.Kind == saleskit.KindMessage {
-					out = append(out, leads.Text{Title: r.Title, Text: r.Share})
+					out = append(out, leads.Text{Title: r.Name(), Text: r.Share})
 				}
 			}
 			return out, err
@@ -175,6 +175,7 @@ func leadScreens(m *partners.Manager, o AgentOptions, kind partners.Kind) *LeadS
 			}
 			return resellerOffers(ctx.GoContext(), m, pt)
 		}
+		cfg.Actions = append(slices.Clip(cfg.Actions), registerAction(m, o))
 	case partners.Distributor:
 		cfg.Group = cmp.Or(o.Leads.Group, o.NavigationGroup, "Resellers")
 		r := cfg
@@ -188,11 +189,15 @@ func leadScreens(m *partners.Manager, o AgentOptions, kind partners.Kind) *LeadS
 			if err != nil {
 				return nil, err
 			}
-			list, err := m.Resellers(ctx.GoContext(), pt.ID)
+			list, err := o.resellers(ctx, m, pt.ID)
 			var out []leads.User
 			for _, x := range list {
 				if x.TenantID != "" && (x.Status == partners.Active || x.Status == partners.Onboarding) {
-					out = append(out, leads.User{ID: x.TenantID, Name: x.Name})
+					name := x.Name
+					if len(x.Areas) > 0 {
+						name += " (" + strings.Join(x.Areas, ", ") + ")"
+					}
+					out = append(out, leads.User{ID: x.TenantID, Name: name})
 				}
 			}
 			return out, err
@@ -215,17 +220,12 @@ func addLeads(p *filament.Panel, m *partners.Manager, o AgentOptions, kind partn
 }
 
 func (t *Team) leadUsers(ctx *filament.Context) ([]leads.User, error) {
-	users, err := t.o.Users(ctx)
-	if err != nil {
-		return nil, err
+	list, err := t.people(ctx)
+	out := make([]leads.User, len(list))
+	for i, c := range list {
+		out[i] = leads.User{ID: c.UserID, Name: c.Name}
 	}
-	var out []leads.User
-	for _, u := range users {
-		if u.Active {
-			out = append(out, leads.User{ID: u.ID, Name: cmp.Or(u.Name, u.Email)})
-		}
-	}
-	return out, nil
+	return out, err
 }
 
 // leadMessage is what a WhatsApp message to a lead starts with.
@@ -285,7 +285,9 @@ func resellerOffers(ctx context.Context, m *partners.Manager, p *partners.Partne
 // for partners.EventAttributed (a customer signed up with the partner), and
 // for "partners.partner.onboarding" and "partners.partner.active" (a reseller
 // joined a distributor). It finds the lead by email address or phone number,
-// and returns nil when there is none.
+// and returns nil when there is none. What a reseller registered with its
+// distributor for them ends too. Who looked after the lead looks after
+// the customer from then on.
 func WinLead(ctx context.Context, m *partners.Manager, l *talks.Leads, e partners.Event) (*talks.Lead, error) {
 	p := e.Partner
 	if p == nil {
@@ -302,7 +304,17 @@ func WinLead(ctx context.Context, m *partners.Manager, l *talks.Leads, e partner
 			}
 			return nil, err
 		}
-		return l.Won(ctx, p.TenantID, a.TenantID, "", c.Email)
+		lead, err := l.Won(ctx, p.TenantID, a.TenantID, "", c.Email)
+		if err != nil {
+			return nil, err
+		}
+		if lead == nil {
+			return nil, m.WonClaims(ctx, p.ID, "", "", c.Email)
+		}
+		if err := m.WonClaims(ctx, p.ID, lead.ID, "", c.Email); err != nil {
+			return lead, err
+		}
+		return lead, m.PutFirstInCharge(ctx, p.ID, a.ID, partners.Carer{UserID: lead.UserID})
 	}
 	if p.ParentID == "" {
 		return nil, nil
@@ -311,7 +323,11 @@ func WinLead(ctx context.Context, m *partners.Manager, l *talks.Leads, e partner
 	if err != nil || d.TenantID == "" {
 		return nil, err
 	}
-	return l.Won(ctx, d.TenantID, p.ID, p.Phone, p.Email)
+	lead, err := l.Won(ctx, d.TenantID, p.ID, p.Phone, p.Email)
+	if err != nil || lead == nil {
+		return lead, err
+	}
+	return lead, m.PutFirstInCharge(ctx, d.ID, p.ID, partners.Carer{UserID: lead.UserID})
 }
 
 // RemindLeads gives send, once a partner, the leads whose follow-up day has
@@ -458,6 +474,7 @@ func leadTools(m *partners.Manager, o AgentOptions, to ToolOptions, group string
 				"worth":         mcp.String("What it is worth when they say yes, e.g. 5000.00, in the partner's currency"),
 				"follow_up":     mcp.String("Day to get back to them, YYYY-MM-DD"),
 				"follow_up_for": mcp.String("What for, e.g. Show the demo"),
+				"note":          mcp.String("What is known about them already"),
 			}), "name"),
 			Summary: func(a mcp.Args) string { return "Add the lead " + a.String("name") },
 			Handle: func(ctx context.Context, _ *mcp.Caller, a mcp.Args) (mcp.Result, error) {
@@ -466,7 +483,8 @@ func leadTools(m *partners.Manager, o AgentOptions, to ToolOptions, group string
 					return *bad, nil
 				}
 				l := talks.Lead{Name: a.String("name"), Contact: a.String("contact"), Phone: a.String("phone"), Email: a.String("email"), Place: a.String("place"),
-					Business: a.String("business"), Source: a.String("source"), NextAt: a.String("follow_up"), Next: a.String("follow_up_for")}
+					Business: a.String("business"), Source: a.String("source"), NextAt: a.String("follow_up"), Next: a.String("follow_up_for"),
+					Log: []talks.Entry{{Text: a.String("note")}}}
 				if w := strings.ReplaceAll(strings.TrimSpace(a.String("worth")), ",", ""); w != "" {
 					l.Currency = payment.Pick(o.Currency, "USD")
 					n, err := strconv.ParseFloat(w, 64)

@@ -2,9 +2,13 @@ package partnerpanels
 
 import (
 	"github.com/golaravel/gofilament/pkg/brandstudio"
+	"github.com/golaravel/gofilament/pkg/costs"
+	"github.com/golaravel/gofilament/pkg/devices"
 	"github.com/golaravel/gofilament/pkg/filament"
+	"github.com/golaravel/gofilament/pkg/goals"
 	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/planner"
 	"github.com/golaravel/gofilament/pkg/sales"
 	"github.com/golaravel/gofilament/pkg/support"
 )
@@ -44,6 +48,11 @@ func addProgram(m *filament.WorkflowMap, block *filament.WorkflowMapBlock, brand
 	m.Task(filament.MapScreen(TeamSlug, "program").Label("My team").Icon("user-group").Cell(0, 1).LeadsTo(payroll.SlugPayslips))
 	// there with AgentOptions.Salaries
 	m.Task(filament.MapScreen(payroll.SlugPayslips, "program").Label("Pay salaries").Icon("banknotes").Cell(0, 2))
+	// there with AgentOptions.Goals
+	m.Task(filament.MapScreen(goals.SlugGoals, "program").Label("Goals and commission").Icon("flag").Cell(0, 3).LeadsTo(payroll.SlugPayslips))
+	// there with AgentOptions.Plan
+	m.Task(filament.MapScreen(planner.SlugPlan, "program").Label("Day plan").Icon("calendar-days").Cell(1, 3))
+	m.Task(filament.MapScreen(planner.SlugLeave, "program").Label("Leave").Icon("sun").Cell(0, 4).LeadsTo(payroll.SlugPayslips))
 	// there with AgentOptions.Training
 	m.Task(filament.MapScreen(TrainingSlug, "program").Label("Training").Icon("academic-cap").Cell(1, 2))
 	if brand {
@@ -62,13 +71,25 @@ func marketingBlock(m *filament.WorkflowMap, row int) {
 		Task(filament.MapScreen(brandstudio.SlugMarketing, "marketing").Label("Leaflets & banners").Icon("photo").Cell(3, 0))
 }
 
-// salesBlock is what the partner sells itself: there with AgentOptions.Sales.
+// salesBlock is what the partner sells itself: there with AgentOptions.Sales
+// and Devices.
 func salesBlock(m *filament.WorkflowMap, row int) {
 	m.Block(filament.MapBlock("sales", "My sales").At(0, row).Span(3, 1).Icon("receipt")).
 		Task(filament.MapScreen(sales.SlugItems, "sales").Label("Price list").Icon("tag").Cell(0, 0).LeadsTo(sales.SlugQuotes)).
 		Task(filament.MapScreen(sales.SlugQuotes, "sales").Label("Quotes").Icon("document-text").Cell(1, 0).LeadsTo(sales.SlugInvoices)).
 		Task(filament.MapScreen(sales.SlugInvoices, "sales").Label("Invoices").Icon("receipt-tax").Cell(2, 0)).
-		Task(filament.MapScreen(sales.SlugRepeats, "sales").Label("Repeating invoices").Icon("arrow-path").Cell(3, 0))
+		Task(filament.MapScreen(sales.SlugRepeats, "sales").Label("Repeating invoices").Icon("arrow-path").Cell(3, 0)).
+		Task(filament.MapScreen(devices.SlugModels, "sales").Label("Devices in stock").Icon("cube").Cell(0, 1).LeadsTo(devices.SlugDevices)).
+		Task(filament.MapScreen(devices.SlugDevices, "sales").Label("Devices").Icon("printer").Cell(1, 1))
+}
+
+// costsBlock is what the partner spends: there with AgentOptions.Costs.
+func costsBlock(m *filament.WorkflowMap, row int) {
+	m.Block(filament.MapBlock("costs", "My costs").At(0, row).Span(3, 1).Icon("wallet")).
+		Task(filament.MapScreen(costs.SlugSuppliers, "costs").Label("Suppliers").Icon("truck").Cell(0, 0).LeadsTo(costs.SlugCosts)).
+		Task(filament.MapScreen(costs.SlugCosts, "costs").Label("Costs and bills").Icon("wallet").Cell(1, 0)).
+		Task(filament.MapScreen(costs.SlugRepeats, "costs").Label("Repeating costs").Icon("arrow-path").Cell(2, 0).LeadsTo(costs.SlugCosts)).
+		Task(filament.MapScreen(costs.SlugClaims, "costs").Label("Costs I paid").Icon("receipt").Cell(0, 0))
 }
 
 // AgentMap is the workflow map of the agent panel: every screen by its slug.
@@ -87,13 +108,15 @@ func AgentMap() *filament.WorkflowMap {
 		Task(filament.MapScreen("referral-codes", "customers").Label("Referral links").LeadsTo("referred-customers")).
 		Task(filament.MapScreen("referred-customers", "customers").Label("My customers").LeadsTo(CustomerOnboardingSlug)).
 		Task(filament.MapScreen(CustomerOnboardingSlug, "customers").Label("Onboarding").Icon("clipboard-document-check").
-			LeadsTo("partner-commissions")).
+			LeadsTo(HealthSlug, "partner-commissions")).
+		Task(filament.MapScreen(HealthSlug, "customers").Label("Customer health").Icon("heart")).
 		Task(filament.MapScreen("partner-commissions", "earnings").Label("Commissions").Cell(1, 0).LeadsTo("partner-payouts")).
 		Task(filament.MapScreen("partner-payouts", "earnings").Label("Payouts").Cell(2, 0).LeadsTo("partner-statement")).
 		Task(filament.MapScreen("partner-statement", "earnings").Label("Statement").Cell(2, 1)).
 		Task(filament.MapScreen("partner-payout-account", "earnings").Label("Where I'm paid").Cell(0, 0))
 	marketingBlock(m, 2)
 	salesBlock(m, 3)
+	costsBlock(m, 4)
 	addProgram(m, filament.MapBlock("program", "My program").At(3, 0).Span(1, 2), false)
 	return m
 }
@@ -114,11 +137,13 @@ func ResellerMap() *filament.WorkflowMap {
 		Task(filament.MapScreen(DemosSlug, "customers").Label("Demo shops").Icon("play").Cell(3, 1).LeadsTo("partner-customers")).
 		// for resellers with a distributor
 		Task(filament.MapScreen(DistributorNewsSlug, "customers").Label("From your distributor").Icon("megaphone").Cell(0, 2)).
+		Task(filament.MapScreen(RegisteredLeadsSlug, "customers").Label("Registered leads").Icon("shield-check").Cell(3, 2)).
 		Task(filament.MapScreen("customer-invitations", "customers").Label("Invite a customer").Opens(filament.MapCreate).Cell(0, 0).
 			LeadsTo("partner-customers")).
 		Task(filament.MapScreen("partner-customers", "customers").Label("My customers").Cell(1, 0).
 			LeadsTo(CustomerOnboardingSlug, "customer-prices", "customer-invoices", "partner-commissions")).
-		Task(filament.MapScreen(CustomerOnboardingSlug, "customers").Label("Onboarding").Icon("clipboard-document-check").Cell(1, 1)).
+		Task(filament.MapScreen(CustomerOnboardingSlug, "customers").Label("Onboarding").Icon("clipboard-document-check").Cell(1, 1).LeadsTo(HealthSlug)).
+		Task(filament.MapScreen(HealthSlug, "customers").Label("Customer health").Icon("heart").Cell(2, 2)).
 		Task(filament.MapScreen("partner-transfers", "customers").Label("Take over a customer").Cell(2, 0).
 			LeadsTo("partner-customers")).
 		Task(filament.MapScreen("partner-access", "customers").Label("Customer access").Cell(3, 0)).
@@ -136,9 +161,11 @@ func ResellerMap() *filament.WorkflowMap {
 		Task(filament.MapScreen("partner-commissions", "earnings").Label("Earnings").Cell(0, 0).LeadsTo("partner-payouts")).
 		Task(filament.MapScreen("partner-payouts", "earnings").Label("Payouts").Cell(1, 0).LeadsTo("partner-statement")).
 		Task(filament.MapScreen("partner-statement", "earnings").Label("Statement").Cell(2, 0)).
+		Task(filament.MapScreen(MyRewardsSlug, "earnings").Label("Extra rewards").Icon("gift").Cell(2, 1)).
 		Task(filament.MapScreen("partner-payout-account", "earnings").Label("Where I'm paid").Cell(1, 1).Feeds("partner-payouts"))
 	marketingBlock(m, 3)
 	salesBlock(m, 4)
+	costsBlock(m, 5)
 	addProgram(m, filament.MapBlock("program", "My program").At(3, 0).Span(1, 2), true)
 	return m
 }
@@ -160,6 +187,9 @@ func DistributorMap() *filament.WorkflowMap {
 		Task(filament.MapScreen("my-resellers", "resellers").Label("My resellers").LeadsTo(ResellerOnboardingSlug, ResellerResultsSlug, "reseller-statements", "partner-commissions")).
 		Task(filament.MapScreen(ResellerNewsSlug, "resellers").Label("Send news and material").Icon("megaphone").LeadsTo("my-resellers")).
 		Task(filament.MapScreen(ResellerResultsSlug, "resellers").Label("Results and targets").Icon("chart-bar")).
+		Task(filament.MapScreen(ResellerRewardsSlug, "resellers").Label("Extra rewards").Icon("gift").LeadsTo("my-resellers")).
+		Task(filament.MapScreen(LeadClaimsSlug, "resellers").Label("Registered leads").Icon("shield-check")).
+		Task(filament.MapScreen(HealthSlug, "resellers").Label("Customer health").Icon("heart")).
 		Task(filament.MapScreen(ResellerOnboardingSlug, "resellers").Label("Onboarding").Icon("clipboard-document-check")).
 		Task(filament.MapScreen("reseller-statements", "resellers").Label("Reseller statements").Icon("receipt")).
 		Task(filament.MapScreen("reseller-brands", "resellers").Label("Reseller brands").Icon("color-swatch")).
@@ -170,6 +200,7 @@ func DistributorMap() *filament.WorkflowMap {
 		Task(filament.MapScreen("partner-payment", "earnings").Label("How I pay").Cell(0, 1))
 	marketingBlock(m, 2)
 	salesBlock(m, 3)
+	costsBlock(m, 4)
 	addProgram(m, filament.MapBlock("program", "My program").At(3, 0).Span(1, 2), true)
 	return m
 }

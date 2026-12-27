@@ -1,6 +1,7 @@
 package partnerpanels
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,10 +12,14 @@ import (
 	"github.com/golaravel/gofilament-affiliates/billing"
 	"github.com/golaravel/gofilament-affiliates/partners"
 	"github.com/golaravel/gofilament/pkg/campaigns"
+	"github.com/golaravel/gofilament/pkg/costs"
+	"github.com/golaravel/gofilament/pkg/devices"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
+	"github.com/golaravel/gofilament/pkg/goals"
 	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/payroll"
+	"github.com/golaravel/gofilament/pkg/planner"
 	"github.com/golaravel/gofilament/pkg/sales"
 	"github.com/golaravel/gofilament/pkg/saleskit"
 	"github.com/golaravel/gofilament/pkg/tables"
@@ -490,7 +495,7 @@ func myCustomerInvoices(m *partners.Manager, o AgentOptions, group string) *fila
 		if err != nil {
 			return nil, 0, nil
 		}
-		list, n, err := m.CustomerInvoices(ctx.GoContext(), p.ID, page, perPage)
+		list, n, err := o.invoices(ctx, m, p.ID, page, perPage)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -536,6 +541,14 @@ type DistributorResources struct {
 	Leads *LeadScreens
 	// Sales is there with AgentOptions.Sales.
 	Sales *sales.Screens
+	// Costs is there with AgentOptions.Costs.
+	Costs *costs.Screens
+	// Devices is there with AgentOptions.Devices.
+	Devices *devices.Screens
+	// Goals is there with AgentOptions.Goals and Team.
+	Goals *goals.Screens
+	// Plan is there with AgentOptions.Plan.
+	Plan *planner.Screens
 	// SalesKit is there with AgentOptions.SalesKit.
 	SalesKit *saleskit.Screens
 	// Demos is there with SalesKitOptions.Demos.
@@ -548,11 +561,19 @@ type DistributorResources struct {
 	// list of the ones that need the distributor now.
 	Onboarding *filament.BaseResource[*OnboardingRow]
 	Waiting    *widgets.TableWidget
+	// Health is how the customers are doing, and Calls the dashboard's list
+	// of the ones who may leave.
+	Health *filament.BaseResource[*HealthRow]
+	Calls  *widgets.TableWidget
 	// Results is how each reseller does, with its target; Month and Attention
 	// are the dashboard's: the month's numbers, and who needs the distributor.
 	Results   *filament.BaseResource[*ResultRow]
 	Month     *widgets.StatsOverviewWidget
 	Attention *widgets.TableWidget
+	// Rewards are the extra rewards it offers them, Claims the leads they
+	// registered.
+	Rewards *filament.BaseResource[*RewardRow]
+	Claims  *filament.BaseResource[*ClaimRow]
 	// News is what it sent its resellers.
 	News *filament.BaseResource[*NewsRow]
 	// Team is there with AgentOptions.Team.
@@ -604,18 +625,24 @@ func Distributor(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) D
 	p.Resource(r.Brand).Resource(r.ResellerBrands).Resource(r.Program).Resource(r.Agreements).Resource(r.Resellers).Resource(r.PriceLists).Resource(r.Statements).
 		Resource(r.ResellerStatement).Resource(r.Payment).Resource(r.Earnings).Resource(r.Payouts).Resource(r.Account)
 	r.Onboarding, r.Waiting = onboardingScreen(m, o, group, partners.Distributor)
+	r.Health, r.Calls = healthScreen(m, o, group, partners.Distributor)
 	r.Results, r.Month, r.Attention = resultScreens(m, o, group)
 	r.News = sentNews(m, o, group)
-	p.Resource(r.Onboarding).Resource(r.Results).Resource(r.News)
+	r.Rewards, r.Claims = offeredRewards(m, o, group), leadClaims(m, o, group)
+	p.Resource(r.Onboarding).Resource(r.Health).Resource(r.Results).Resource(r.News).Resource(r.Rewards).Resource(r.Claims)
 	r.Themes = addThemes(p, m, o, partners.Distributor)
 	r.Team = addTeam(p, o, group, partners.Distributor)
 	r.Studio = addStudio(p, m, o)
 	r.Salaries = addSalaries(p, m, o)
 	gs, gp := gettingStarted(m, o)
-	p.Widgets(gs, gp, r.Stats, r.Month, r.Attention, r.Waiting)
+	p.Widgets(gs, gp, r.Stats, r.Month, r.Attention, r.Waiting, r.Calls)
 	r.Training = addTraining(p, m, o, partners.Distributor)
 	r.Leads = addLeads(p, m, o, partners.Distributor)
 	r.Sales = addSales(p, m, o, r.Leads)
+	r.Costs = addCosts(p, o)
+	r.Devices = addDevices(p, m, o)
+	r.Goals = addGoals(p, o)
+	r.Plan = addPlan(p, m, o, partners.Distributor)
 	r.SalesKit = addSalesKit(p, m, o)
 	r.Marketing = addMarketing(p, m, o)
 	r.Demos = addDemos(p, o)
@@ -639,7 +666,8 @@ func myResellers(m *partners.Manager, o AgentOptions, group string) *filament.Ba
 			tables.TextColumn[*PartnerRow]("email").Label("Email"),
 			tables.TextColumn[*PartnerRow]("tier_name").Label("Tier"),
 			tables.BadgeColumn[*PartnerRow]("status").Label("Status").Colors(partnerStatusColors),
-		).Actions(tables.ViewAction[*PartnerRow]())
+			tables.TextColumn[*PartnerRow]("owner").Label("In charge"),
+		).Actions(tables.ViewAction[*PartnerRow](), inChargeAction(m, o, func(r *PartnerRow) string { return r.ID }))
 	})
 	res.Form(func(f *forms.Form) *forms.Form {
 		return f.Schema(forms.Section("Invite a reseller").Description("They apply through the link; we review the application.").Columns(2).Schema(
@@ -663,23 +691,29 @@ func myResellers(m *partners.Manager, o AgentOptions, group string) *filament.Ba
 		if err != nil {
 			return errNoPartner
 		}
-		if _, _, err := m.InviteResellerAs(ctx.GoContext(), d.ID, str(data["email"]), str(data["name"]), billingMode(data["billing_mode"])); err != nil {
+		i, _, err := m.InviteResellerAs(ctx.GoContext(), d.ID, str(data["email"]), str(data["name"]), billingMode(data["billing_mode"]))
+		if err != nil {
 			return pFieldErr("email", err)
 		}
-		return nil
+		return pErr(m.PutFirstInCharge(ctx.GoContext(), d.ID, i.ID, o.Team.me(ctx)))
 	})
 	res.OnList(func(ctx *filament.Context, _, _, _ string, page, perPage int, _ map[string]string) ([]*PartnerRow, int, error) {
 		d, err := o.PartnerOf(ctx)
 		if err != nil {
 			return nil, 0, nil
 		}
-		list, err := m.Resellers(ctx.GoContext(), d.ID)
+		list, err := o.resellers(ctx, m, d.ID)
+		if err != nil {
+			return nil, 0, err
+		}
+		who, err := o.carers(ctx, m, d.ID)
 		if err != nil {
 			return nil, 0, err
 		}
 		rows := make([]*PartnerRow, len(list))
 		for i, p := range list {
 			rows[i] = partnerRow(ctx.GoContext(), m, p, false)
+			rows[i].Owner = cmp.Or(who[p.ID], who[p.InviteID])
 		}
 		return pageOf(rows, page, perPage), len(rows), nil
 	})
@@ -689,7 +723,7 @@ func myResellers(m *partners.Manager, o AgentOptions, group string) *filament.Ba
 			return nil, fmt.Errorf("record not found")
 		}
 		p, err := m.Partner(ctx.GoContext(), id)
-		if err != nil || p.ParentID != d.ID {
+		if err != nil || p.ParentID != d.ID || !o.care(ctx).Has(p.ID) {
 			return nil, fmt.Errorf("record not found")
 		}
 		return partnerRow(ctx.GoContext(), m, p, false), nil

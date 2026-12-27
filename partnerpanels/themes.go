@@ -89,9 +89,9 @@ func addThemes(p *filament.Panel, m *partners.Manager, o AgentOptions, kind part
 	}
 	switch kind {
 	case partners.Reseller:
-		cfg.Customers = themeCustomers(m, mine)
+		cfg.Customers = themeCustomers(m, o, mine)
 	case partners.Distributor:
-		cfg.Customers = themeResellers(m, mine)
+		cfg.Customers = themeResellers(m, o, mine)
 	}
 	s, err := panelthemes.NewScreens(cfg)
 	if err != nil {
@@ -108,7 +108,7 @@ func addThemes(p *filament.Panel, m *partners.Manager, o AgentOptions, kind part
 	}
 	accounts := cfg.Customers
 	if kind == partners.Distributor {
-		accounts = seasonAccounts(m, mine)
+		accounts = seasonAccounts(m, o, mine)
 	}
 	above := t.Above
 	if above == nil {
@@ -124,8 +124,8 @@ func addThemes(p *filament.Panel, m *partners.Manager, o AgentOptions, kind part
 
 // seasonAccounts are a distributor's resellers, each followed by its
 // customers.
-func seasonAccounts(m *partners.Manager, mine func(*filament.Context) *partners.Partner) *panelthemes.Customers {
-	resellers := themeResellers(m, mine)
+func seasonAccounts(m *partners.Manager, o AgentOptions, mine func(*filament.Context) *partners.Partner) *panelthemes.Customers {
+	resellers := themeResellers(m, o, mine)
 	return &panelthemes.Customers{
 		One: "Account", Many: "Accounts",
 		List: func(ctx *filament.Context, search string, page, perPage int) ([]panelthemes.Customer, int, error) {
@@ -133,7 +133,7 @@ func seasonAccounts(m *partners.Manager, mine func(*filament.Context) *partners.
 			if pt == nil {
 				return nil, 0, nil
 			}
-			list, err := m.Resellers(ctx.GoContext(), pt.ID)
+			list, err := o.resellers(ctx, m, pt.ID)
 			if err != nil {
 				return nil, 0, pErr(err)
 			}
@@ -171,7 +171,7 @@ func seasonAccounts(m *partners.Manager, mine func(*filament.Context) *partners.
 				return panelthemes.Customer{}, panelthemes.ErrNotFound
 			}
 			r, err := m.Partner(ctx.GoContext(), a.PartnerID)
-			if err != nil || r.Kind != partners.Reseller || r.ParentID != pt.ID {
+			if err != nil || r.Kind != partners.Reseller || r.ParentID != pt.ID || !o.care(ctx).Has(r.ID) {
 				return panelthemes.Customer{}, panelthemes.ErrNotFound
 			}
 			return themeCustomer(ctx, m, a), nil
@@ -190,14 +190,14 @@ func themeCustomer(ctx *filament.Context, m *partners.Manager, a *partners.Attri
 	return c
 }
 
-func themeCustomers(m *partners.Manager, mine func(*filament.Context) *partners.Partner) *panelthemes.Customers {
+func themeCustomers(m *partners.Manager, o AgentOptions, mine func(*filament.Context) *partners.Partner) *panelthemes.Customers {
 	return &panelthemes.Customers{
 		List: func(ctx *filament.Context, search string, page, perPage int) ([]panelthemes.Customer, int, error) {
 			pt := mine(ctx)
 			if pt == nil {
 				return nil, 0, nil
 			}
-			list, n, err := m.Attributions(ctx.GoContext(), partners.AttributionQuery{PartnerID: pt.ID, Live: true, Search: search, Page: page, PerPage: perPage})
+			list, n, err := o.attributions(ctx, m, partners.AttributionQuery{PartnerID: pt.ID, Live: true, Search: search, Page: page, PerPage: perPage})
 			if err != nil {
 				return nil, 0, pErr(err)
 			}
@@ -213,7 +213,7 @@ func themeCustomers(m *partners.Manager, mine func(*filament.Context) *partners.
 				return panelthemes.Customer{}, errNoPartner
 			}
 			a, err := m.AttributionFor(ctx.GoContext(), id)
-			if err != nil || a.PartnerID != pt.ID {
+			if err != nil || a.PartnerID != pt.ID || !o.care(ctx).Has(a.ID) {
 				return panelthemes.Customer{}, panelthemes.ErrNotFound
 			}
 			return themeCustomer(ctx, m, a), nil
@@ -221,7 +221,7 @@ func themeCustomers(m *partners.Manager, mine func(*filament.Context) *partners.
 	}
 }
 
-func themeResellers(m *partners.Manager, mine func(*filament.Context) *partners.Partner) *panelthemes.Customers {
+func themeResellers(m *partners.Manager, o AgentOptions, mine func(*filament.Context) *partners.Partner) *panelthemes.Customers {
 	return &panelthemes.Customers{
 		One: "Reseller", Many: "Resellers",
 		List: func(ctx *filament.Context, search string, page, perPage int) ([]panelthemes.Customer, int, error) {
@@ -229,7 +229,7 @@ func themeResellers(m *partners.Manager, mine func(*filament.Context) *partners.
 			if pt == nil {
 				return nil, 0, nil
 			}
-			list, err := m.Resellers(ctx.GoContext(), pt.ID)
+			list, err := o.resellers(ctx, m, pt.ID)
 			if err != nil {
 				return nil, 0, pErr(err)
 			}
@@ -247,7 +247,7 @@ func themeResellers(m *partners.Manager, mine func(*filament.Context) *partners.
 				return panelthemes.Customer{}, errNoPartner
 			}
 			r, err := m.PartnerByTenant(ctx.GoContext(), id)
-			if err != nil || r.ParentID != pt.ID {
+			if err != nil || r.ParentID != pt.ID || !o.care(ctx).Has(r.ID) {
 				return panelthemes.Customer{}, panelthemes.ErrNotFound
 			}
 			return panelthemes.Customer{ID: r.TenantID, Name: r.Name}, nil

@@ -42,6 +42,9 @@ type Member struct {
 	// teams.
 	Limited bool                 `json:"limited"`
 	Areas   map[string]AreaLevel `json:"areas,omitempty"`
+	// OwnOnly: a limited member sees only the customers (a distributor's: the
+	// resellers) they are in charge of (Manager.PutInCharge).
+	OwnOnly bool `json:"own_only,omitempty"`
 	// Off: they may not sign in any more; no access of theirs works.
 	Off       bool      `json:"off,omitempty"`
 	UpdatedBy string    `json:"updated_by,omitempty"`
@@ -68,6 +71,10 @@ func (t *Member) Level(area string) AreaLevel {
 	}
 	return t.Areas[area]
 }
+
+// SeesOwnOnly reports whether the member sees only the customers they are in
+// charge of.
+func (t *Member) SeesOwnOnly() bool { return t != nil && t.Limited && t.OwnOnly }
 
 func memberID(partnerID, userID string) string { return partnerID + ":" + userID }
 
@@ -149,9 +156,17 @@ func (m *Manager) SaveMember(ctx context.Context, partnerID, userID, by string, 
 	return nil, ErrConflict
 }
 
-// mayWorkInShops: a partner's user may open customers' panels unless the
-// partner decided otherwise. When that can't be read, they may not.
-func (m *Manager) mayWorkInShops(ctx context.Context, partnerID, userID string) bool {
-	t, err := m.Member(ctx, partnerID, userID)
-	return err == nil && t.Level(AreaShops).Changes()
+// mayWorkInShop: a partner's user may open a customer's panel unless the
+// partner decided otherwise, or gave them only customers of their own. When
+// that can't be read, they may not.
+func (m *Manager) mayWorkInShop(ctx context.Context, userID string, a *Attribution) bool {
+	t, err := m.Member(ctx, a.PartnerID, userID)
+	if err != nil || !t.Level(AreaShops).Changes() {
+		return false
+	}
+	if !t.SeesOwnOnly() {
+		return true
+	}
+	c, err := get[JourneyCard](ctx, m.store, kindJourney, a.ID)
+	return err == nil && c.PartnerID == a.PartnerID && c.UserID == userID
 }

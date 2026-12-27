@@ -41,7 +41,12 @@ func (a *teamApp) live(id, tenant, parent string) *partners.Partner {
 
 func (a *teamApp) tool(set mcp.Set, name string, args mcp.Args) string {
 	a.t.Helper()
-	fc := filamentContext(a.t, "1")
+	return a.toolAs("1", set, name, args)
+}
+
+func (a *teamApp) toolAs(user string, set mcp.Set, name string, args mcp.Args) string {
+	a.t.Helper()
+	fc := filamentContext(a.t, user)
 	filament.NewResource[struct{}]("any").SerializeList(fc, nil) // puts fc in its own context, as a request does
 	for _, tool := range set.Tools {
 		if tool.Name == name {

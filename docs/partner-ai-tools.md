@@ -38,6 +38,8 @@ Pass the same `AgentOptions` the screens got.
 | `AgentTools` | `referrals_list` | referred customers, with only what the partner may see |
 | | `commissions_summary` | balances (owed, on hold, in transit), customers, tier, next tier's criteria |
 | | `commissions_list`, `payouts_list` | the agent's commissions (`status`, `search`) and payouts, as its screens |
+| all three | `plan_list` | the day plan: tasks, visits, calls, and the leads and customers to get back to. A limited employee gets only their own |
+| all three | `plan_add`, `plan_done`, `plan_move` (change) | plan something for the user, say it is done and what came of it, or give it another day. Everyone has them |
 | all three | `leads_list` | who may become a customer (a distributor's `list`: `customers` or `resellers`), the stage, the follow-up and the last notes |
 | all three | `leads_add`, `leads_note` | writes down a lead, a talk, a follow-up or a new stage; sends nothing |
 | all three | `sales_kit_list` | messages, presentations and price sheets with the partner's own link and prices |
@@ -45,6 +47,7 @@ Pass the same `AgentOptions` the screens got.
 | all three | `demo_shops_list` | demo shops to show: which are ready, their address and sign-in |
 | all three | `demo_shops_make` | makes a demo shop, or makes it again; everything done in the old one goes |
 | all three | `onboarding_list` | the step each customer (a distributor's: reseller) is at, who needs attention and why |
+| all three | `health_list` | which customers (a distributor's: its resellers') may leave and why, by dates only, with a message to send; `attention` for the ones to call now |
 
 Lists take `limit` (1–50, default 20) and `cursor` and return `{items, next_cursor, total}`. Money is a decimal
 string next to its currency.

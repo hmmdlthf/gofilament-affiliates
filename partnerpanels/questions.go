@@ -250,7 +250,7 @@ func addQuestions(p *filament.Panel, m *partners.Manager, o AgentOptions, group 
 			}
 			return ""
 		},
-		Allow: q.theirs, Group: group, Sort: 4})
+		Allow: q.theirs, Sees: func(ctx *filament.Context, t *support.Ticket) bool { return o.care(ctx).Has(t.TenantID) }, Group: group, Sort: 4})
 	if err != nil {
 		panic(err) // NewQuestions checked what it needs
 	}

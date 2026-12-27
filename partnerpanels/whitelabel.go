@@ -189,7 +189,7 @@ func resellerBrands(m *partners.Manager, o AgentOptions, group string) *filament
 			if err != nil || d.Kind != partners.Distributor || !d.Status.Live() {
 				return nil, nil
 			}
-			return m.Resellers(ctx.GoContext(), d.ID)
+			return o.resellers(ctx, m, d.ID)
 		},
 		extra: []tables.ColumnRenderer[*BrandRow]{tables.TextColumn[*BrandRow]("partner_name").Label("Reseller").Weight("bold")}})
 }
