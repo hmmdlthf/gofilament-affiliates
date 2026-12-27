@@ -84,7 +84,7 @@ func dayMenu() *filament.NavigationGroupDef {
 // teamMenu holds the screens of AgentOptions.Team, Goals, Plan and Salaries.
 func teamMenu() *filament.NavigationGroupDef {
 	return filament.NavGroup("My team", TeamSlug, planner.SlugLeave, goals.SlugGoals, payroll.SlugPeople, payroll.SlugPayslips, payroll.SlugAdvances, payroll.SlugDues,
-		goals.SlugMine, payroll.SlugMine).Icon("user-group")
+		payroll.SlugPapers, payroll.SlugGratuity, goals.SlugMine, payroll.SlugMine).Icon("user-group")
 }
 
 // salesMenu holds the screens of AgentOptions.Sales.

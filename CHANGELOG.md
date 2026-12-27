@@ -5,6 +5,9 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Lists for the funds and the tax office, and gratuity** among the salaries of `AgentOptions.Salaries`: who is in each
+  month's contributions and tax, half-yearly and yearly lists, and what employees get when they leave. They are in the
+  team area `salaries` and on *My team* in the side menu.
 - **Day plan and leave** (`AgentOptions.Plan`, gofilament's `pkg/planner`): tasks, visits and calls for everyone in the
   team, on one list and a board of seven days with the leads and customers to get back to (`PlanSources`), and on the
   dashboard. Employees ask for leave; the owner says yes, and unpaid leave is off the salary. Everyone has their own plan

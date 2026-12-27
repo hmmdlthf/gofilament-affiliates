@@ -293,7 +293,7 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 | `program` | details, agreements, brand, themes |
 | `sales` (with `Sales`) | the partner's own quotes, invoices, payments and price list |
 | `costs` (with `Costs`) | what the partner spends, its suppliers and their bills; everyone else has only *Costs I paid* |
-| `salaries` (with `Salaries`, `Goals` or `Plan`) | goals and commission, leave, salaries, payslips, advances, contributions and tax |
+| `salaries` (with `Salaries`, `Goals` or `Plan`) | goals and commission, leave, salaries, payslips, advances, contributions and tax, yearly lists, gratuity |
 | `papers` (with `Studio`) | business papers and the details on them |
 | `seals` (with `Studio`) | seals and stamps |
 | `marketing` (with `Marketing` or `Studio.Items`) | the page and campaigns, leaflets, posters, posts and banners |
