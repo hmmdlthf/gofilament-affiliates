@@ -219,9 +219,12 @@ func resellerRows(m *partners.Manager, o AgentOptions, ctx *filament.Context, mo
 	if err != nil {
 		return nil, err
 	}
-	rows := make([]*ResultRow, len(list))
-	for i, r := range list {
-		rows[i] = resultRow(r, m.Now())
+	care := o.care(ctx)
+	rows := make([]*ResultRow, 0, len(list))
+	for _, r := range list {
+		if row := resultRow(r, m.Now()); care.Has(row.ID) {
+			rows = append(rows, row)
+		}
 	}
 	if month.IsZero() {
 		ctx.Set(ctxResults, rows)
@@ -327,6 +330,9 @@ func resultScreens(m *partners.Manager, o AgentOptions, group string) (*filament
 		if err != nil {
 			return nil, filament.ErrRecordNotFound
 		}
+		if !o.care(ctx).Has(id) {
+			return nil, filament.ErrRecordNotFound
+		}
 		r, err := m.ResellerResult(ctx.GoContext(), p.ID, id, time.Time{})
 		if errors.Is(err, partners.ErrNotFound) {
 			return nil, filament.ErrRecordNotFound
@@ -341,6 +347,9 @@ func resultScreens(m *partners.Manager, o AgentOptions, group string) (*filament
 		p, err := o.PartnerOf(ctx)
 		if err != nil {
 			return errNoPartner
+		}
+		if !o.care(ctx).Has(id) {
+			return errNoRecord
 		}
 		t, err := readTarget(c, m, str(data["target_customers"]), str(data["target_sales"]), str(data["target_currency"]))
 		if err != nil {
@@ -491,7 +500,7 @@ func resultTools(m *partners.Manager, o AgentOptions, to ToolOptions, group stri
 			var items []map[string]any
 			for _, x := range list {
 				r := resultRow(x, m.Now())
-				if a.Bool("attention") && r.Why == "" {
+				if a.Bool("attention") && r.Why == "" || !o.careFor(ctx).Has(r.ID) {
 					continue
 				}
 				items = append(items, map[string]any{"id": r.ID, "name": r.Name, "month": x.Month().Month, "new_customers": r.New, "lost_customers": r.Lost,
@@ -518,6 +527,9 @@ func resultTools(m *partners.Manager, o AgentOptions, to ToolOptions, group stri
 			d, bad := partnerOfKind(ctx, o, partners.Distributor)
 			if bad != nil {
 				return *bad, nil
+			}
+			if !o.careFor(ctx).Has(a.String("id")) {
+				return mcp.Error(fmt.Sprintf("%q is not one of your resellers.", a.String("id")), "call resellers_list for their ids"), nil
 			}
 			customers := ""
 			if n, ok := a.Int64("customers"); ok {

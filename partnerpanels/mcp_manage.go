@@ -70,7 +70,7 @@ func customerManageTools(m *partners.Manager, o AgentOptions, to ToolOptions, gr
 			return nil, "", bad
 		}
 		id := strings.TrimSpace(a.String("workspace"))
-		if at, err := m.AttributionFor(ctx, id); id == "" || err != nil || at.PartnerID != p.ID {
+		if at, err := m.AttributionFor(ctx, id); id == "" || err != nil || at.PartnerID != p.ID || !o.careFor(ctx).Has(at.ID) {
 			r := mcp.Error(fmt.Sprintf("%q is not one of your customers.", id), "call customers_list for their keys")
 			return nil, "", &r
 		}
@@ -149,7 +149,7 @@ func customerManageTools(m *partners.Manager, o AgentOptions, to ToolOptions, gr
 					return *bad, nil
 				}
 				_, at, err := m.CreateCustomer(ctx, p.ID, partners.NewCustomer{Name: a.String("name"), Email: a.String("email"),
-					Country: a.String("country"), Currency: a.String("currency"), TaxID: a.String("tax_id"), Address: a.String("address")})
+					Country: a.String("country"), Currency: a.String("currency"), TaxID: a.String("tax_id"), Address: a.String("address"), By: o.toolMe(ctx)})
 				if err != nil {
 					return toolErr(err), nil
 				}
@@ -184,7 +184,7 @@ func customerManageTools(m *partners.Manager, o AgentOptions, to ToolOptions, gr
 					return *bad, nil
 				}
 				i, err := m.InviteCustomer(ctx, p.ID, partners.CustomerInviteRequest{Email: a.String("email"), Name: a.String("name"),
-					Message: a.String("message")})
+					Message: a.String("message"), By: o.toolMe(ctx)})
 				if err != nil {
 					return toolErr(err), nil
 				}
@@ -206,7 +206,7 @@ func customerManageTools(m *partners.Manager, o AgentOptions, to ToolOptions, gr
 				if bad != nil {
 					return *bad, nil
 				}
-				list, n, err := m.CustomerInvites(ctx, p.ID, page, limit)
+				list, n, err := o.customerInvites(toolCtx(ctx), m, p.ID, page, limit)
 				if err != nil {
 					return mcp.Result{}, err
 				}
@@ -227,6 +227,9 @@ func customerManageTools(m *partners.Manager, o AgentOptions, to ToolOptions, gr
 				p, bad := partnerOfKind(ctx, o, partners.Reseller)
 				if bad != nil {
 					return *bad, nil
+				}
+				if i, err := m.CustomerInvite(ctx, a.String("id")); err == nil && !o.sentIt(toolCtx(ctx), i) {
+					return mcp.Error("Not one of your invitations.", "call customers_invitations_list for the ids"), nil
 				}
 				if _, err := m.CancelCustomerInvite(ctx, p.ID, a.String("id")); err != nil {
 					return toolErr(err, "call customers_invitations_list for the ids"), nil
@@ -560,7 +563,8 @@ func resellerManageTools(m *partners.Manager, o AgentOptions, to ToolOptions, gr
 		if err != nil {
 			return nil, err
 		}
-		return slices.DeleteFunc(all, func(i *partners.Invite) bool { return i.ParentID != d.ID }), nil
+		care := o.careFor(ctx)
+		return slices.DeleteFunc(all, func(i *partners.Invite) bool { return i.ParentID != d.ID || !care.Has(i.ID, i.PartnerID) }), nil
 	}
 	return []mcp.Tool{
 		{
@@ -584,6 +588,9 @@ func resellerManageTools(m *partners.Manager, o AgentOptions, to ToolOptions, gr
 					return *bad, nil
 				}
 				i, _, err := m.InviteResellerAs(ctx, d.ID, a.String("email"), a.String("name"), billingMode(a.String("billing")))
+				if err == nil {
+					err = m.PutFirstInCharge(ctx, d.ID, i.ID, o.toolMe(ctx))
+				}
 				if err != nil {
 					return toolErr(err), nil
 				}

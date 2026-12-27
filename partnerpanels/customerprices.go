@@ -92,7 +92,7 @@ func priceCustomerOptions(m *partners.Manager, o AgentOptions) forms.OptionsFunc
 		attrs, _, _ := m.Attributions(ctx, partners.AttributionQuery{PartnerID: p.ID, Live: true, PerPage: 100000})
 		var out []forms.Option
 		for _, a := range attrs {
-			if a.Mode == partners.PartnerPrice {
+			if a.Mode == partners.PartnerPrice && o.care(fc).Has(a.ID) {
 				out = append(out, forms.Option{Value: a.TenantID, Label: payment.Pick(a.CustomerLabel, a.TenantID)})
 			}
 		}
@@ -114,6 +114,9 @@ func customerPrices(m *partners.Manager, o AgentOptions, group string) *filament
 		}
 		out := make([]*CustomerPriceRow, 0, len(list))
 		for _, x := range list {
+			if !o.care(ctx).Has(x.TenantID) {
+				continue
+			}
 			c, cur := x.Price.Currency, x.Current
 			r := &CustomerPriceRow{ID: customerPriceID(x.TenantID, x.Price.ID), Customer: payment.Pick(x.CustomerLabel, x.TenantID),
 				Name: x.Price.Label(), Price: "Your default", Setup: "Your default", Since: day(cur.At),
@@ -132,6 +135,9 @@ func customerPrices(m *partners.Manager, o AgentOptions, group string) *filament
 		p, err := o.PartnerOf(ctx)
 		if err != nil {
 			return errNoPartner
+		}
+		if !o.care(ctx).Has(tenantID) {
+			return pFieldErr("tenant_id", errors.New("choose a customer"))
 		}
 		pr, err := m.Billing().Price(ctx.GoContext(), priceID)
 		if err != nil {

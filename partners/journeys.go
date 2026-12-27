@@ -119,8 +119,11 @@ type JourneyCard struct {
 	Note string               `json:"note,omitempty"`
 	// NextAt is the day to follow up; until then the customer isn't stuck.
 	NextAt time.Time `json:"next_at,omitzero"`
-	// Owner is who in the partner's team looks after the customer.
-	Owner string `json:"owner,omitempty"`
+	// Owner is who in the partner's team looks after the customer, and
+	// UserID their user ("" for a name typed by hand). With a UserID the app
+	// may know a newer name.
+	Owner  string `json:"owner,omitempty"`
+	UserID string `json:"user_id,omitempty"`
 	// Closed ends the journey by hand: StageFinished or StageStopped.
 	Closed   string    `json:"closed,omitempty"`
 	ClosedAt time.Time `json:"closed_at,omitzero"`
@@ -741,23 +744,4 @@ func (m *Manager) RemindJourneys(ctx context.Context) (int, error) {
 		return nil
 	})
 	return sent, err
-}
-
-// JourneyOwners are the names put in charge of a partner's customers.
-func (m *Manager) JourneyOwners(ctx context.Context, partnerID string) ([]string, error) {
-	if partnerID == "" {
-		return nil, ErrNotFound
-	}
-	cards, _, err := find[JourneyCard](ctx, m.store, kindJourney, Filter{K1: partnerID})
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, c := range cards {
-		if c.Owner != "" && !slices.Contains(out, c.Owner) {
-			out = append(out, c.Owner)
-		}
-	}
-	slices.Sort(out)
-	return out, nil
 }

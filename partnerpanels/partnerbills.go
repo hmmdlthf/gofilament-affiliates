@@ -1,6 +1,7 @@
 package partnerpanels
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -492,7 +493,7 @@ func myCustomerInvoices(m *partners.Manager, o AgentOptions, group string) *fila
 		if err != nil {
 			return nil, 0, nil
 		}
-		list, n, err := m.CustomerInvoices(ctx.GoContext(), p.ID, page, perPage)
+		list, n, err := o.invoices(ctx, m, p.ID, page, perPage)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -652,7 +653,8 @@ func myResellers(m *partners.Manager, o AgentOptions, group string) *filament.Ba
 			tables.TextColumn[*PartnerRow]("email").Label("Email"),
 			tables.TextColumn[*PartnerRow]("tier_name").Label("Tier"),
 			tables.BadgeColumn[*PartnerRow]("status").Label("Status").Colors(partnerStatusColors),
-		).Actions(tables.ViewAction[*PartnerRow]())
+			tables.TextColumn[*PartnerRow]("owner").Label("In charge"),
+		).Actions(tables.ViewAction[*PartnerRow](), inChargeAction(m, o, func(r *PartnerRow) string { return r.ID }))
 	})
 	res.Form(func(f *forms.Form) *forms.Form {
 		return f.Schema(forms.Section("Invite a reseller").Description("They apply through the link; we review the application.").Columns(2).Schema(
@@ -676,23 +678,29 @@ func myResellers(m *partners.Manager, o AgentOptions, group string) *filament.Ba
 		if err != nil {
 			return errNoPartner
 		}
-		if _, _, err := m.InviteResellerAs(ctx.GoContext(), d.ID, str(data["email"]), str(data["name"]), billingMode(data["billing_mode"])); err != nil {
+		i, _, err := m.InviteResellerAs(ctx.GoContext(), d.ID, str(data["email"]), str(data["name"]), billingMode(data["billing_mode"]))
+		if err != nil {
 			return pFieldErr("email", err)
 		}
-		return nil
+		return pErr(m.PutFirstInCharge(ctx.GoContext(), d.ID, i.ID, o.Team.me(ctx)))
 	})
 	res.OnList(func(ctx *filament.Context, _, _, _ string, page, perPage int, _ map[string]string) ([]*PartnerRow, int, error) {
 		d, err := o.PartnerOf(ctx)
 		if err != nil {
 			return nil, 0, nil
 		}
-		list, err := m.Resellers(ctx.GoContext(), d.ID)
+		list, err := o.resellers(ctx, m, d.ID)
+		if err != nil {
+			return nil, 0, err
+		}
+		who, err := o.carers(ctx, m, d.ID)
 		if err != nil {
 			return nil, 0, err
 		}
 		rows := make([]*PartnerRow, len(list))
 		for i, p := range list {
 			rows[i] = partnerRow(ctx.GoContext(), m, p, false)
+			rows[i].Owner = cmp.Or(who[p.ID], who[p.InviteID])
 		}
 		return pageOf(rows, page, perPage), len(rows), nil
 	})
@@ -702,7 +710,7 @@ func myResellers(m *partners.Manager, o AgentOptions, group string) *filament.Ba
 			return nil, fmt.Errorf("record not found")
 		}
 		p, err := m.Partner(ctx.GoContext(), id)
-		if err != nil || p.ParentID != d.ID {
+		if err != nil || p.ParentID != d.ID || !o.care(ctx).Has(p.ID) {
 			return nil, fmt.Errorf("record not found")
 		}
 		return partnerRow(ctx.GoContext(), m, p, false), nil

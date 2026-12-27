@@ -291,6 +291,9 @@ func (t *Team) screenLevel(areas []TeamArea) func(ctx *filament.Context, slug st
 			}
 			return filament.ScreenHidden
 		}
+		if wholeSlugs[slug] && t.ownOnly(ctx) {
+			return filament.ScreenHidden
+		}
 		if !t.Limited(ctx) && (!private[slug] || t.access(ctx).owner) {
 			return filament.ScreenFull
 		}
@@ -329,7 +332,7 @@ func addTeam(p *filament.Panel, o AgentOptions, group string, kind partners.Kind
 		return nil
 	}
 	areas := o.Team.areas(kind, o)
-	res := o.Team.screen(areas, group, o)
+	res := o.Team.screen(areas, group, o, kind)
 	p.Resource(res)
 	p.ScreenAccess(o.Team.screenLevel(areas))
 	return res
@@ -374,6 +377,9 @@ func (o AgentOptions) limitTools(s mcp.Set) mcp.Provider {
 				return false
 			}
 			if o.Team.Limited(fc) {
+				if wholeTools[tool.Name] && o.Team.ownOnly(fc) {
+					return false
+				}
 				if l := o.Team.Level(fc, area); area == "" || !l.Sees() || change && !l.Changes() {
 					return false
 				}
@@ -397,9 +403,11 @@ type TeamRow struct {
 	State  string `json:"state"`
 	// Training is how far they are with AgentOptions.Training.
 	Training string `json:"training,omitempty"`
-	owner    bool
-	active   bool
-	levels   map[string]partners.AreaLevel
+	// OwnOnly is which customers they see: careAll or careOwn.
+	OwnOnly string `json:"own_only"`
+	owner   bool
+	active  bool
+	levels  map[string]partners.AreaLevel
 }
 
 // MarshalJSON adds the level of each area, which the form fills in.
@@ -413,6 +421,8 @@ func (r *TeamRow) MarshalJSON() ([]byte, error) {
 }
 
 const (
+	careAll     = "all"
+	careOwn     = "own"
 	teamActive  = "Active"
 	teamStopped = "No longer here"
 )
@@ -430,8 +440,8 @@ func levelOf(v string) partners.AreaLevel {
 	return partners.AreaNone
 }
 
-func teamRow(u TeamUser, t *partners.Member, areas []TeamArea) *TeamRow {
-	r := &TeamRow{ID: u.ID, Name: u.Name, Email: u.Email, State: teamActive, owner: u.Owner, active: u.Active,
+func teamRow(u TeamUser, t *partners.Member, areas []TeamArea, whom string) *TeamRow {
+	r := &TeamRow{ID: u.ID, Name: u.Name, Email: u.Email, State: teamActive, OwnOnly: careAll, owner: u.Owner, active: u.Active,
 		levels: map[string]partners.AreaLevel{}}
 	if !u.Active {
 		r.State = teamStopped
@@ -466,6 +476,12 @@ func teamRow(u TeamUser, t *partners.Member, areas []TeamArea) *TeamRow {
 	default:
 		r.Access = strings.Join(parts, ", ")
 	}
+	if limited && t.OwnOnly {
+		r.OwnOnly = careOwn
+		if len(parts) > 0 {
+			r.Access += ". Only their own " + whom
+		}
+	}
 	return r
 }
 
@@ -486,7 +502,7 @@ func (t *Team) rows(ctx *filament.Context, areas []TeamArea) (*partners.Partner,
 	}
 	out := make([]*TeamRow, len(users))
 	for i, u := range users {
-		out[i] = teamRow(u, members[u.ID], areas)
+		out[i] = teamRow(u, members[u.ID], areas, whom(p.Kind))
 	}
 	rank := func(r *TeamRow) int {
 		switch {
@@ -506,27 +522,7 @@ func (t *Team) rows(ctx *filament.Context, areas []TeamArea) (*partners.Partner,
 	return p, out, nil
 }
 
-// names are the people who can be put in charge of something.
-func (t *Team) names(ctx context.Context) []string {
-	fc := filament.FromContext(ctx)
-	if t == nil || fc == nil {
-		return nil
-	}
-	users, err := t.o.Users(fc)
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, u := range users {
-		if n := payment.Pick(u.Name, u.Email); u.Active && !slices.Contains(out, n) {
-			out = append(out, n)
-		}
-	}
-	slices.Sort(out)
-	return out
-}
-
-func (t *Team) screen(areas []TeamArea, group string, o AgentOptions) *filament.BaseResource[*TeamRow] {
+func (t *Team) screen(areas []TeamArea, group string, o AgentOptions, kind partners.Kind) *filament.BaseResource[*TeamRow] {
 	all := func(ctx *filament.Context) (*partners.Partner, []*TeamRow, error) {
 		p, rows, err := t.rows(ctx, areas)
 		if err != nil {
@@ -630,6 +626,7 @@ func (t *Team) screen(areas []TeamArea, group string, o AgentOptions) *filament.
 					}
 					return t.o.SendLink(ctx, r.ID)
 				}).SuccessMessage("Link sent"),
+			t.handOver(o, kind, member),
 			tables.Action[*TeamRow]("stop").Label("Stop access").Icon("heroicon-x-circle").Color("danger").
 				Visible(func(r *TeamRow) bool { return r.active && !r.owner }).
 				RequiresConfirmation().ModalHeading("Stop their access?").
@@ -654,6 +651,10 @@ func (t *Team) screen(areas []TeamArea, group string, o AgentOptions) *filament.
 			forms.TextInput("phone").Label("Phone").MaxLength(40),
 			forms.TextInput("password").Label("Password").Password().MinLength(8).HiddenOnEdit().HelperText(password),
 		}
+		who, ownHelp := whom(kind), "Also for prices, questions and the customers' own panels."
+		if kind != partners.Reseller {
+			ownHelp = ""
+		}
 		var levels []forms.Component
 		for _, a := range areas {
 			opts := []forms.Option{{Value: "none", Label: "Not shown"}, {Value: string(partners.AreaSee), Label: "Can see"},
@@ -672,6 +673,11 @@ func (t *Team) screen(areas []TeamArea, group string, o AgentOptions) *filament.
 		}
 		return f.Schema(
 			forms.Section("Who").Columns(2).Schema(person...),
+			forms.Section("Which "+who).Description("Their own are the "+who+" they are in charge of: the ones they add, the ones their leads become, and the ones you choose with Put in charge in your list. Earnings and your own quotes, invoices and accounting always show everyone.").Schema(
+				help(forms.Select("own_only").Label("They see").Default(careAll).OptionsUsing(func(context.Context) []forms.Option {
+					return []forms.Option{{Value: careAll, Label: "All " + who}, {Value: careOwn, Label: "Only their own " + who}}
+				}), ownHelp),
+			),
 			forms.Section("What they may use").Description("Choose for each part of your panel. Only you, the owner, see this list and change it.").
 				Columns(2).Schema(levels...),
 		)
@@ -711,6 +717,9 @@ func (t *Team) screen(areas []TeamArea, group string, o AgentOptions) *filament.
 	decide := func(data map[string]any) func(x *partners.Member) error {
 		return func(x *partners.Member) error {
 			x.Title, x.Phone, x.Limited = str(data["title"]), str(data["phone"]), true
+			if v := str(data["own_only"]); v == careAll || v == careOwn {
+				x.OwnOnly = v == careOwn
+			}
 			for _, a := range areas {
 				if v, ok := data[areaField(a.Key)]; ok {
 					l := levelOf(str(v))
@@ -741,6 +750,9 @@ func (t *Team) screen(areas []TeamArea, group string, o AgentOptions) *filament.
 			// without the owner's choices they could do everything
 			return errors.Join(pErr(err), t.o.SetActive(ctx, id, false))
 		}
+		if err := t.claim(ctx, p.ID, id, data); err != nil {
+			return err
+		}
 		if password == "" {
 			if err := t.o.SendLink(ctx, id); err != nil {
 				return fmt.Errorf("%s was added, but the email couldn't be sent: use \"Email a password link\" in the list", str(data["name"]))
@@ -759,8 +771,10 @@ func (t *Team) screen(areas []TeamArea, group string, o AgentOptions) *filament.
 			}
 		}
 		c := ctx.GoContext()
-		_, err = t.m.SaveMember(c, p.ID, id, actor(c), decide(data))
-		return pErr(err)
+		if _, err = t.m.SaveMember(c, p.ID, id, actor(c), decide(data)); err != nil {
+			return pErr(err)
+		}
+		return t.claim(ctx, p.ID, id, data)
 	})
 	return res
 }

@@ -84,6 +84,9 @@ type CustomerInviteRequest struct {
 	// TenantID, when the reseller knows the customer's tenant.
 	TenantID string
 	Message  string
+	// By is who in the reseller's team invites them: they look after the
+	// customer once it accepts, unless someone does already.
+	By Carer
 }
 
 // InviteCustomer asks a customer to make the reseller its partner. It fires
@@ -124,7 +127,7 @@ func (m *Manager) InviteCustomer(ctx context.Context, partnerID string, req Cust
 		}
 	}
 	inv := &CustomerInvite{ID: newID("cinv"), PartnerID: p.ID, TenantID: req.TenantID, Email: email, Name: strings.TrimSpace(req.Name),
-		Message: strings.TrimSpace(req.Message), Status: InvitePending, ExpiresAt: now.Add(m.inviteTTL), CreatedAt: now}
+		Message: strings.TrimSpace(req.Message), UserID: req.By.UserID, UserName: req.By.Name, Status: InvitePending, ExpiresAt: now.Add(m.inviteTTL), CreatedAt: now}
 	if err := m.create(ctx, inv); err != nil {
 		return nil, err
 	}
@@ -219,6 +222,9 @@ func (m *Manager) AcceptCustomerInvite(ctx context.Context, inviteID, tenantID, 
 	if err != nil {
 		return nil, err
 	}
+	if err := m.PutFirstInCharge(ctx, p.ID, a.ID, Carer{inv.UserID, inv.UserName}); err != nil {
+		m.log.Error("partners: who looks after a new customer", "tenant", tenantID, "error", err)
+	}
 	// a partner-billed reseller pays for the subscription from its next renewal
 	if p.Mode() == PartnerBills {
 		if s, err := m.billing.LiveSubscription(ctx, tenantID); err == nil && s.BilledTo == "" && s.Collection != billing.CollectGateway {
@@ -272,6 +278,9 @@ type NewCustomer struct {
 	Address  string
 	TaxID    string
 	Currency string
+	// By is who in the reseller's team creates it: they look after the
+	// customer, unless it was someone's lead.
+	By Carer
 }
 
 // CreateCustomer makes a new customer for a reseller: Options.
@@ -312,6 +321,9 @@ func (m *Manager) CreateCustomer(ctx context.Context, partnerID string, req NewC
 		CustomerLabel: req.Name})
 	if err != nil {
 		return nil, nil, err
+	}
+	if err := m.PutFirstInCharge(ctx, p.ID, a.ID, req.By); err != nil {
+		m.log.Error("partners: who looks after a new customer", "tenant", tenantID, "error", err)
 	}
 	if m.newAccess != nil {
 		// the customer exists: without this the reseller asks for access

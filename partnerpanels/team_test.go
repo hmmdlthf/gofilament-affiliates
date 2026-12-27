@@ -51,6 +51,10 @@ func (noBilling) UsePricer(billing.PriceFunc)                                {}
 func (noBilling) Plans(context.Context) ([]*billing.Plan, error)             { return nil, nil }
 func (noBilling) Prices(context.Context, string) ([]*billing.Price, error)   { return nil, nil }
 
+func (noBilling) LiveSubscription(context.Context, string) (*billing.Subscription, error) {
+	return nil, billing.ErrNotFound
+}
+
 // noDesigns is an empty brand studio.
 type noDesigns struct{ brandstudio.Store }
 

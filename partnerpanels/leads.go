@@ -188,7 +188,7 @@ func leadScreens(m *partners.Manager, o AgentOptions, kind partners.Kind) *LeadS
 			if err != nil {
 				return nil, err
 			}
-			list, err := m.Resellers(ctx.GoContext(), pt.ID)
+			list, err := o.resellers(ctx, m, pt.ID)
 			var out []leads.User
 			for _, x := range list {
 				if x.TenantID != "" && (x.Status == partners.Active || x.Status == partners.Onboarding) {
@@ -215,17 +215,12 @@ func addLeads(p *filament.Panel, m *partners.Manager, o AgentOptions, kind partn
 }
 
 func (t *Team) leadUsers(ctx *filament.Context) ([]leads.User, error) {
-	users, err := t.o.Users(ctx)
-	if err != nil {
-		return nil, err
+	list, err := t.people(ctx)
+	out := make([]leads.User, len(list))
+	for i, c := range list {
+		out[i] = leads.User{ID: c.UserID, Name: c.Name}
 	}
-	var out []leads.User
-	for _, u := range users {
-		if u.Active {
-			out = append(out, leads.User{ID: u.ID, Name: cmp.Or(u.Name, u.Email)})
-		}
-	}
-	return out, nil
+	return out, err
 }
 
 // leadMessage is what a WhatsApp message to a lead starts with.
@@ -285,7 +280,8 @@ func resellerOffers(ctx context.Context, m *partners.Manager, p *partners.Partne
 // for partners.EventAttributed (a customer signed up with the partner), and
 // for "partners.partner.onboarding" and "partners.partner.active" (a reseller
 // joined a distributor). It finds the lead by email address or phone number,
-// and returns nil when there is none.
+// and returns nil when there is none. Who looked after the lead looks after
+// the customer from then on.
 func WinLead(ctx context.Context, m *partners.Manager, l *talks.Leads, e partners.Event) (*talks.Lead, error) {
 	p := e.Partner
 	if p == nil {
@@ -302,7 +298,11 @@ func WinLead(ctx context.Context, m *partners.Manager, l *talks.Leads, e partner
 			}
 			return nil, err
 		}
-		return l.Won(ctx, p.TenantID, a.TenantID, "", c.Email)
+		lead, err := l.Won(ctx, p.TenantID, a.TenantID, "", c.Email)
+		if err != nil || lead == nil {
+			return lead, err
+		}
+		return lead, m.PutFirstInCharge(ctx, p.ID, a.ID, partners.Carer{UserID: lead.UserID})
 	}
 	if p.ParentID == "" {
 		return nil, nil
@@ -311,7 +311,11 @@ func WinLead(ctx context.Context, m *partners.Manager, l *talks.Leads, e partner
 	if err != nil || d.TenantID == "" {
 		return nil, err
 	}
-	return l.Won(ctx, d.TenantID, p.ID, p.Phone, p.Email)
+	lead, err := l.Won(ctx, d.TenantID, p.ID, p.Phone, p.Email)
+	if err != nil || lead == nil {
+		return lead, err
+	}
+	return lead, m.PutFirstInCharge(ctx, d.ID, p.ID, partners.Carer{UserID: lead.UserID})
 }
 
 // RemindLeads gives send, once a partner, the leads whose follow-up day has

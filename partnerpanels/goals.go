@@ -28,17 +28,12 @@ func addGoals(p *filament.Panel, o AgentOptions) *goals.Screens {
 	cfg.CanEdit = func(ctx *filament.Context) bool { return t.Private(ctx, AreaSalaries).Changes() }
 	if cfg.Users == nil {
 		cfg.Users = func(ctx *filament.Context) ([]goals.User, error) {
-			users, err := t.o.Users(ctx)
-			if err != nil {
-				return nil, err
+			list, err := t.people(ctx)
+			out := make([]goals.User, len(list))
+			for i, c := range list {
+				out[i] = goals.User{ID: c.UserID, Name: c.Name}
 			}
-			var out []goals.User
-			for _, u := range users {
-				if u.Active {
-					out = append(out, goals.User{ID: u.ID, Name: cmp.Or(u.Name, u.Email)})
-				}
-			}
-			return out, nil
+			return out, err
 		}
 	}
 	if s := o.Salaries; cfg.OnPayroll == nil && s != nil {

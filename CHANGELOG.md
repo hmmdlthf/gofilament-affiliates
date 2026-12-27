@@ -5,6 +5,13 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Employees who see only their own customers**: on *My team* the owner chooses, for each one, all customers (a
+  distributor's: resellers) or only those they are in charge of. It holds on every screen, for AI apps and for the
+  customers' own panels. Who adds or invites a customer, or won its lead, is in charge of it; *Put in charge* on the
+  lists changes that, and *Hand over customers* on *My team* gives everything to someone else. New: `Manager.CareOf`,
+  `InCharge`, `PutInCharge`, `PutFirstInCharge`, `HandOver`, `Claim`, `Carers`, `Member.OwnOnly`, `JourneyCard.UserID`,
+  `NewCustomer.By`, `CustomerInviteRequest.By`. Removed: `Manager.JourneyOwners`. No migration. See
+  [docs/partners.md](docs/partners.md#only-their-own-customers).
 - **Goals and commission for employees** (`AgentOptions.Goals`, gofilament's `pkg/goals`): how many customers each one
   should win in a month, and what they get for it: an amount, a percentage of what the lead is worth, a bonus for the
   goal. It counts won leads, and is on the payslip by itself. Employees see their own on *My goal* and the dashboard; the

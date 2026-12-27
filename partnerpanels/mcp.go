@@ -274,7 +274,7 @@ func statementsTool(m *partners.Manager, o AgentOptions, to ToolOptions, group s
 			if status != "" && status != partners.StatementOpen && status != partners.StatementPaid && status != partners.StatementVoid {
 				return mcp.Error(fmt.Sprintf("status %q is not one of open, paid, void", status)), nil
 			}
-			if issued && a.Bool("issued") && !o.Team.Level(toolCtx(ctx), AreaPrices).Sees() {
+			if issued && a.Bool("issued") && (!o.Team.Level(toolCtx(ctx), AreaPrices).Sees() || o.Team.ownOnly(toolCtx(ctx))) {
 				return mcp.Error("you may not see the statements sent to resellers; the owner decides this on My team"), nil
 			}
 			q := partners.StatementQuery{BuyerID: p.ID, Status: status, Page: page, PerPage: limit}
@@ -375,6 +375,9 @@ func ResellerTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) mcp
 				q := strings.ToLower(strings.TrimSpace(a.String("search")))
 				var items []map[string]any
 				for _, rc := range list {
+					if !o.careFor(ctx).Has(rc.Attribution.ID) {
+						continue
+					}
 					it := customer(ctx, p.ID, rc)
 					if q == "" || strings.Contains(strings.ToLower(fmt.Sprint(it["name"])), q) {
 						items = append(items, it)
@@ -397,7 +400,7 @@ func ResellerTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) mcp
 				}
 				id := strings.TrimSpace(a.String("workspace"))
 				at, err := m.AttributionFor(ctx, id)
-				if err != nil || at.PartnerID != p.ID {
+				if err != nil || at.PartnerID != p.ID || !o.careFor(ctx).Has(at.ID) {
 					return mcp.Error(fmt.Sprintf("%q is not one of your customers.", id), "call customers_list for their keys"), nil
 				}
 				rc := partners.ResellerCustomer{Attribution: at}
@@ -497,7 +500,7 @@ func DistributorTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) 
 				if res != nil {
 					return *res, nil
 				}
-				list, err := m.Resellers(ctx, d.ID)
+				list, err := o.resellers(toolCtx(ctx), m, d.ID)
 				if err != nil {
 					return mcp.Result{}, err
 				}
@@ -520,7 +523,7 @@ func DistributorTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) 
 					return *res, nil
 				}
 				p, err := m.Partner(ctx, a.String("id"))
-				if err != nil || p.ParentID != d.ID {
+				if err != nil || p.ParentID != d.ID || !o.careFor(ctx).Has(p.ID) {
 					return mcp.Error(fmt.Sprintf("%q is not one of your resellers.", a.String("id")), "call resellers_list for their ids"), nil
 				}
 				out := item(ctx, p)
@@ -563,7 +566,7 @@ func AgentTools(m *partners.Manager, o AgentOptions, opts ...ToolOptions) mcp.Pr
 				if err != nil {
 					return mcp.Error(err.Error()), nil
 				}
-				list, n, err := m.Attributions(ctx, partners.AttributionQuery{PartnerID: p.ID, Page: page, PerPage: limit})
+				list, n, err := o.attributions(toolCtx(ctx), m, partners.AttributionQuery{PartnerID: p.ID, Page: page, PerPage: limit})
 				if err != nil {
 					return mcp.Result{}, err
 				}

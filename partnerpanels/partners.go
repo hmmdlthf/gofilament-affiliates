@@ -224,7 +224,9 @@ func programOptions(m *partners.Manager) forms.OptionsFunc {
 // PartnerRow is a partner as the panels show it.
 type PartnerRow struct {
 	*partners.Partner
-	KindLabel     string            `json:"kind_label"`
+	KindLabel string `json:"kind_label"`
+	// Owner is who in its distributor's team looks after it.
+	Owner         string            `json:"owner,omitempty"`
 	TierName      string            `json:"tier_name"`
 	Applied       string            `json:"applied"`
 	ChecklistText string            `json:"checklist_text"`

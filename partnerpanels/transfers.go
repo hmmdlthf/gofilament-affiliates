@@ -316,6 +316,9 @@ func myAccess(m *partners.Manager, o AgentOptions, group string) *filament.BaseR
 					if err != nil {
 						return errNoPartner
 					}
+					if !o.care(fc).Has(r.TenantID) {
+						return errNoRecord
+					}
 					_, err = m.RevokeAccess(ctx, r.ID, "", p.ID, actor(ctx), "given up by the partner")
 					return pErr(err)
 				}).SuccessMessage("Access ended"),
@@ -326,7 +329,7 @@ func myAccess(m *partners.Manager, o AgentOptions, group string) *filament.BaseR
 		if err != nil {
 			return nil, 0, nil
 		}
-		list, n, err := m.AccessGrants(ctx.GoContext(), partners.AccessQuery{PartnerID: p.ID, Page: page, PerPage: perPage})
+		list, n, err := o.grants(ctx, m, p.ID, page, perPage)
 		if err != nil {
 			return nil, 0, err
 		}

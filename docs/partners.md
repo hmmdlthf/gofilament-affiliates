@@ -311,6 +311,28 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 - With a team, *In charge* on the onboarding screen is a list of its people.
 - Nothing needs a migration.
 
+### Only their own customers
+
+*They see* on *My team* is *All customers* or *Only their own customers*: those they are in charge of (`Member.OwnOnly`); for a
+distributor it is resellers, and their customers with them.
+
+- **Who is in charge** is on the customer's card (`JourneyCard.UserID`). Who adds or invites a customer, or won its lead,
+  is, unless someone was chosen before (`PutFirstInCharge`). People who see everyone change it with *Put in charge* on the
+  lists or on the onboarding screen; an employee who sees only their own can't.
+- **Where it holds:** customers or resellers, onboarding, health, results, invitations (the ones they sent, or for
+  resellers the ones they are in charge of), prices, invoices to customers, themes, questions, access and the
+  customers' own panels, the choices in quotes and leads, and all AI tools. Screens about everyone at once are hidden:
+  transfers, news for resellers, resellers' statements and price lists.
+- **Where it doesn't:** earnings, and the partner's own quotes, invoices, costs and books. Leave those areas out for
+  someone who shouldn't see them. Leads are always only their own for an employee with limits.
+- **When someone leaves or is away:** *Hand over customers* gives all theirs, and their open leads, to someone else.
+- Customers used to have only a name in *In charge*. When *Only their own* is switched on, those with exactly that
+  person's name become theirs, unless two people in the team share it (`Claim`).
+
+A new screen or tool that shows customers must ask too: `AgentOptions.care(ctx).Has(id)` inside the package,
+`Manager.CareOf(ctx, partnerID, userID)` outside. It takes an attribution, a tenant, a reseller or its invitation, and
+is nil, which has everyone, for whoever sees all.
+
 ## 4. Agreements
 
 - **Versions.** Each kind has its documents (`key`: `partner` is the one needed for onboarding; add `dpa`, `brand` ... as you like). Publishing makes a new version, and versions are never edited.

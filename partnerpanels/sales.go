@@ -57,7 +57,7 @@ func addSales(p *filament.Panel, m *partners.Manager, o AgentOptions, l *LeadScr
 			if err != nil {
 				return nil, err
 			}
-			return saleCustomers(ctx, m, pt, l)
+			return saleCustomers(ctx, m, o, pt, l)
 		}
 	}
 	if cfg.Offers == nil {
@@ -116,15 +116,16 @@ func (t *Team) nameOf(ctx *filament.Context) string {
 // saleCustomers are who a partner can choose on a paper: a reseller's
 // customers, a distributor's resellers, and the leads the user sees. An
 // agent's customers aren't there, because an agent sees no names.
-func saleCustomers(ctx *filament.Context, m *partners.Manager, p *partners.Partner, l *LeadScreens) ([]sales.Customer, error) {
+func saleCustomers(ctx *filament.Context, m *partners.Manager, o AgentOptions, p *partners.Partner, l *LeadScreens) ([]sales.Customer, error) {
 	var out []sales.Customer
 	var errs []error
+	care := o.care(ctx)
 	switch p.Kind {
 	case partners.Reseller:
 		for page := 1; ; page++ {
 			list, _, err := m.ResellerCustomers(ctx.GoContext(), p.ID, page, 200)
 			for _, x := range list {
-				if c := x.Customer; c != nil {
+				if c := x.Customer; c != nil && care.Has(x.Attribution.ID) {
 					out = append(out, sales.Customer{Group: "Customer", Customer: papers.Customer{ID: saleCustomer + c.TenantID, Name: c.Name, Email: c.Email,
 						Address: c.Address, TaxID: c.TaxID}})
 				}
@@ -134,7 +135,7 @@ func saleCustomers(ctx *filament.Context, m *partners.Manager, p *partners.Partn
 			}
 		}
 	case partners.Distributor:
-		list, err := m.Resellers(ctx.GoContext(), p.ID)
+		list, err := o.resellers(ctx, m, p.ID)
 		errs = append(errs, err)
 		for _, x := range list {
 			out = append(out, sales.Customer{Group: "Reseller", Customer: papers.Customer{ID: saleReseller + x.ID, Name: x.Name, Email: x.Email, Phone: x.Phone,

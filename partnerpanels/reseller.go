@@ -172,11 +172,14 @@ type ResellerCustomerRow struct {
 	OpenLink     string `json:"open_link,omitempty"`
 	PayLink      string `json:"pay_link"`
 	EndsAtPeriod bool   `json:"cancel_at_period_end"`
+	// Owner is who in the team looks after them.
+	Owner   string `json:"owner"`
+	journey string
 }
 
 func resellerCustomerRow(ctx context.Context, b billing.Service, rc partners.ResellerCustomer) *ResellerCustomerRow {
 	a := rc.Attribution
-	r := &ResellerCustomerRow{ID: a.TenantID, Name: a.CustomerLabel, Since: day(a.StartedAt), Source: string(a.Source), Status: "No plan"}
+	r := &ResellerCustomerRow{ID: a.TenantID, journey: a.ID, Name: a.CustomerLabel, Since: day(a.StartedAt), Source: string(a.Source), Status: "No plan"}
 	if c := rc.Customer; c != nil {
 		r.Name, r.Email, r.Country = c.Name, c.Email, c.Country
 	}
@@ -225,6 +228,7 @@ func resellerCustomers(m *partners.Manager, o AgentOptions, group string) *filam
 				Colors(map[string]string{"Active": "success", "Trial": "info", "Past due": "warning", "Incomplete": "warning", "No plan": "gray"}),
 			tables.TextColumn[*ResellerCustomerRow]("renews").Label("Renews"),
 			tables.TextColumn[*ResellerCustomerRow]("since").Label("Your customer since"),
+			tables.TextColumn[*ResellerCustomerRow]("owner").Label("In charge"),
 		).Actions(
 			tables.ViewAction[*ResellerCustomerRow](),
 			tables.Action[*ResellerCustomerRow]("order").Label("Order").Icon("heroicon-shopping-cart").Color("success").
@@ -321,6 +325,7 @@ func resellerCustomers(m *partners.Manager, o AgentOptions, group string) *filam
 				Visible(func(r *ResellerCustomerRow) bool { return r.PayLink != "" }).
 				URL(func(r *ResellerCustomerRow) string { return r.PayLink }),
 			requestAccessAction(m, o),
+			inChargeAction(m, o, func(r *ResellerCustomerRow) string { return r.journey }),
 			tables.Action[*ResellerCustomerRow]("open").Label("Open their panel").Icon("heroicon-arrow-top-right-on-square").
 				Visible(func(r *ResellerCustomerRow) bool { return r.OpenLink != "" }).
 				URL(func(r *ResellerCustomerRow) string { return r.OpenLink }).
@@ -344,6 +349,7 @@ func resellerCustomers(m *partners.Manager, o AgentOptions, group string) *filam
 			infolists.TextEntry("country").Label("Country"), infolists.TextEntry("plan").Label("Plan"),
 			infolists.TextEntry("price").Label("Price"), infolists.TextEntry("status").Label("Status"),
 			infolists.TextEntry("renews").Label("Renews"), infolists.TextEntry("since").Label("Your customer since"),
+			infolists.TextEntry("owner").Label("In charge"),
 			infolists.TextEntry("pay_link").Label("Pay link").Copyable(),
 		))
 	})
@@ -353,7 +359,7 @@ func resellerCustomers(m *partners.Manager, o AgentOptions, group string) *filam
 			return errNoPartner
 		}
 		_, _, err = m.CreateCustomer(ctx.GoContext(), p.ID, partners.NewCustomer{Name: str(data["name"]), Email: str(data["email"]),
-			Country: str(data["country"]), Currency: str(data["currency"]), TaxID: str(data["tax_id"]), Address: str(data["address"])})
+			Country: str(data["country"]), Currency: str(data["currency"]), TaxID: str(data["tax_id"]), Address: str(data["address"]), By: o.Team.me(ctx)})
 		if err != nil {
 			return pFieldErr("email", err)
 		}
@@ -368,12 +374,21 @@ func resellerCustomers(m *partners.Manager, o AgentOptions, group string) *filam
 		if err != nil {
 			return nil, 0, err
 		}
+		who, err := o.carers(ctx, m, p.ID)
+		if err != nil {
+			return nil, 0, err
+		}
+		care := o.care(ctx)
 		var rows []*ResellerCustomerRow
 		q := strings.ToLower(strings.TrimSpace(search))
 		for _, rc := range list {
+			if !care.Has(rc.Attribution.ID) {
+				continue
+			}
 			r := resellerCustomerRow(ctx.GoContext(), b, rc)
+			r.Owner = who[r.journey]
 			r.OpenLink = openLink(ctx, m, o, p.ID, r.ID)
-			if q == "" || strings.Contains(strings.ToLower(r.Name+" "+r.Email), q) {
+			if q == "" || strings.Contains(strings.ToLower(r.Name+" "+r.Email+" "+r.Owner), q) {
 				rows = append(rows, r)
 			}
 		}
@@ -385,14 +400,18 @@ func resellerCustomers(m *partners.Manager, o AgentOptions, group string) *filam
 			return nil, fmt.Errorf("record not found")
 		}
 		a, err := m.AttributionFor(ctx.GoContext(), id)
-		if err != nil || a.PartnerID != p.ID {
+		if err != nil || a.PartnerID != p.ID || !o.care(ctx).Has(a.ID) {
 			return nil, fmt.Errorf("record not found")
 		}
 		rc := partners.ResellerCustomer{Attribution: a}
 		rc.Customer, _ = b.CustomerByTenant(ctx.GoContext(), id)
 		rc.Subscription, _ = b.LiveSubscription(ctx.GoContext(), id)
 		r := resellerCustomerRow(ctx.GoContext(), b, rc)
-		r.OpenLink = openLink(ctx, m, o, p.ID, id)
+		who, err := o.carers(ctx, m, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		r.Owner, r.OpenLink = who[a.ID], openLink(ctx, m, o, p.ID, id)
 		return r, nil
 	})
 	return res
@@ -447,6 +466,9 @@ func customerInvitations(m *partners.Manager, o AgentOptions, group string) *fil
 					if err != nil {
 						return errNoPartner
 					}
+					if !o.sentIt(fc, r.CustomerInvite) {
+						return errNoRecord
+					}
 					_, err = m.CancelCustomerInvite(ctx, p.ID, r.ID)
 					return pErr(err)
 				}).SuccessMessage("Withdrawn"),
@@ -466,7 +488,7 @@ func customerInvitations(m *partners.Manager, o AgentOptions, group string) *fil
 			return errNoPartner
 		}
 		_, err = m.InviteCustomer(ctx.GoContext(), p.ID, partners.CustomerInviteRequest{Email: str(data["email"]), Name: str(data["name"]),
-			Message: str(data["message"])})
+			Message: str(data["message"]), By: o.Team.me(ctx)})
 		if err != nil {
 			return pFieldErr("email", err)
 		}
@@ -477,7 +499,7 @@ func customerInvitations(m *partners.Manager, o AgentOptions, group string) *fil
 		if err != nil {
 			return nil, 0, nil
 		}
-		list, n, err := m.CustomerInvites(ctx.GoContext(), p.ID, page, perPage)
+		list, n, err := o.customerInvites(ctx, m, p.ID, page, perPage)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -493,7 +515,7 @@ func customerInvitations(m *partners.Manager, o AgentOptions, group string) *fil
 			return nil, fmt.Errorf("record not found")
 		}
 		i, err := m.CustomerInvite(ctx.GoContext(), id)
-		if err != nil || i.PartnerID != p.ID {
+		if err != nil || i.PartnerID != p.ID || !o.sentIt(ctx, i) {
 			return nil, fmt.Errorf("record not found")
 		}
 		return customerInviteRow(m, i), nil

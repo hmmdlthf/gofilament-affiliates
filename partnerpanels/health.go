@@ -46,9 +46,9 @@ var healthLabels = map[partners.HealthState]string{partners.HealthLate: "Bill no
 var healthColors = map[string]string{"Bill not paid": "danger", "Not using it": "warning", "Canceled": "danger", "Trial ends": "warning",
 	"Plan ended": "gray", "Renews soon": "info", "Doing well": "success", "Setting up": "gray"}
 
-func healthRow(h *partners.Health) *HealthRow {
+func healthRow(h *partners.Health, name func(partners.Carer) string) *HealthRow {
 	r := &HealthRow{ID: h.ID, Name: h.Name, State: healthLabels[h.State], Why: h.Why, Used: day(h.UsedAt), Ends: day(h.EndsAt),
-		Again: day(h.Card.HealthAt), Owner: h.Card.Owner, Note: h.Card.Note, Message: h.Message, attention: h.Attention, kind: h.State}
+		Again: day(h.Card.HealthAt), Owner: name(partners.Carer{UserID: h.Card.UserID, Name: h.Card.Owner}), Note: h.Card.Note, Message: h.Message, attention: h.Attention, kind: h.State}
 	if h.Reseller != nil {
 		r.Reseller = h.Reseller.Name
 	}
@@ -72,12 +72,24 @@ func healthRows(ctx *filament.Context, m *partners.Manager, o AgentOptions, kind
 	if err != nil {
 		return nil, err
 	}
-	rows := make([]*HealthRow, len(list))
-	for i, h := range list {
-		rows[i] = healthRow(h)
+	care := o.care(ctx)
+	var rows []*HealthRow
+	for _, h := range list {
+		if care.Has(healthOwner(h)) {
+			rows = append(rows, healthRow(h, func(c partners.Carer) string { return o.carerName(ctx, c) }))
+		}
 	}
 	ctx.Set(key, rows)
 	return rows, nil
+}
+
+// healthOwner is who somebody is in charge of: the customer, or for a
+// distributor its reseller.
+func healthOwner(h *partners.Health) string {
+	if h.Reseller != nil {
+		return h.Reseller.ID
+	}
+	return h.ID
 }
 
 // healthScreen is the list of a partner's customers by how they are doing (a
@@ -155,6 +167,9 @@ func healthScreen(m *partners.Manager, o AgentOptions, group string, kind partne
 					days, err := strconv.Atoi(str(data["days"]))
 					if err != nil || days < 1 || days > 365 {
 						return pFieldErr("days", errors.New("choose when to look again"))
+					}
+					if !o.care(fc).Has(r.ID) {
+						return errNoRecord
 					}
 					return pErr(m.LookAgain(ctx, p.ID, r.ID, m.Now().AddDate(0, 0, days), str(data["note"])))
 				}).SuccessMessage("Noted"))
@@ -279,12 +294,13 @@ func healthTool(m *partners.Manager, o AgentOptions, to ToolOptions, group strin
 			if err != nil {
 				return mcp.Result{}, err
 			}
+			care := o.careFor(ctx)
 			var items []map[string]any
 			for _, h := range list {
-				if a.Bool("attention") && !h.Attention {
+				if a.Bool("attention") && !h.Attention || !care.Has(healthOwner(h)) {
 					continue
 				}
-				r := healthRow(h)
+				r := healthRow(h, func(c partners.Carer) string { return o.carerName(toolCtx(ctx), c) })
 				item := map[string]any{"name": r.Name, "status": r.State, "why": r.Why, "call_now": r.attention, "last_used": r.Used,
 					"ends_or_renews": r.Ends, "message": r.Message}
 				if h.Reseller != nil {

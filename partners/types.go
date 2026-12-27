@@ -915,10 +915,13 @@ type CustomerInvite struct {
 	PartnerID string `json:"partner_id"`
 	// TenantID is the customer's tenant, when the reseller knows it;
 	// otherwise the invitation matches by Email.
-	TenantID    string               `json:"tenant_id,omitempty"`
-	Email       string               `json:"email"`
-	Name        string               `json:"name,omitempty"`
-	Message     string               `json:"message,omitempty"`
+	TenantID string `json:"tenant_id,omitempty"`
+	Email    string `json:"email"`
+	Name     string `json:"name,omitempty"`
+	Message  string `json:"message,omitempty"`
+	// UserID and UserName are who in the reseller's team sent it.
+	UserID      string               `json:"user_id,omitempty"`
+	UserName    string               `json:"user_name,omitempty"`
 	Status      CustomerInviteStatus `json:"status"`
 	ExpiresAt   time.Time            `json:"expires_at"`
 	RespondedAt time.Time            `json:"responded_at,omitzero"`

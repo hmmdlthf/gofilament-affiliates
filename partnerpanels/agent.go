@@ -406,6 +406,8 @@ func readOnly[T any](res *filament.BaseResource[T]) *filament.BaseResource[T] {
 
 var errNoPartner = errors.New("this organisation is not in the partner program")
 
+var errNoRecord = errors.New("record not found")
+
 // myProgram is the partner's own record: status, tier, checklist, profile.
 func myProgram(m *partners.Manager, o AgentOptions, group string) *filament.BaseResource[*PartnerRow] {
 	res := filament.NewResource[*PartnerRow]("partner-program").
@@ -750,10 +752,13 @@ type ReferredRow struct {
 	Source   string `json:"source"`
 	Plan     string `json:"plan"`
 	Status   string `json:"status"`
+	// Owner is who in the team looks after them.
+	Owner string `json:"owner"`
+	live  bool
 }
 
 func referredRow(ctx context.Context, m *partners.Manager, a *partners.Attribution) *ReferredRow {
-	r := &ReferredRow{ID: a.ID, Customer: a.CustomerLabel, Since: day(a.StartedAt), Until: day(a.EndedAt), Source: string(a.Source),
+	r := &ReferredRow{ID: a.ID, live: a.Live(), Customer: a.CustomerLabel, Since: day(a.StartedAt), Until: day(a.EndedAt), Source: string(a.Source),
 		Status: "No subscription"}
 	if !a.Live() {
 		r.Status = "No longer yours"
@@ -795,20 +800,31 @@ func myCustomers(m *partners.Manager, o AgentOptions, group string) *filament.Ba
 				Colors(map[string]string{"Paying": "success", "Trial": "info", "Payment late": "warning", "No longer yours": "gray"}),
 			tables.TextColumn[*ReferredRow]("since").Label("Since"),
 			tables.TextColumn[*ReferredRow]("source").Label("Via"),
-		)
+			tables.TextColumn[*ReferredRow]("owner").Label("In charge"),
+		).Actions(inChargeAction(m, o, func(r *ReferredRow) string {
+			if !r.live {
+				return ""
+			}
+			return r.ID
+		}))
 	})
 	res.OnList(func(ctx *filament.Context, _, _, _ string, page, perPage int, _ map[string]string) ([]*ReferredRow, int, error) {
 		p, err := o.PartnerOf(ctx)
 		if err != nil {
 			return nil, 0, nil
 		}
-		list, n, err := m.Attributions(ctx.GoContext(), partners.AttributionQuery{PartnerID: p.ID, Page: page, PerPage: perPage})
+		list, n, err := o.attributions(ctx, m, partners.AttributionQuery{PartnerID: p.ID, Page: page, PerPage: perPage})
+		if err != nil {
+			return nil, 0, err
+		}
+		who, err := o.carers(ctx, m, p.ID)
 		if err != nil {
 			return nil, 0, err
 		}
 		rows := make([]*ReferredRow, len(list))
 		for i, a := range list {
 			rows[i] = referredRow(ctx.GoContext(), m, a)
+			rows[i].Owner = who[a.ID]
 		}
 		return rows, n, nil
 	})
@@ -818,7 +834,7 @@ func myCustomers(m *partners.Manager, o AgentOptions, group string) *filament.Ba
 			return nil, fmt.Errorf("record not found")
 		}
 		a, err := m.Attribution(ctx.GoContext(), id)
-		if err != nil || a.PartnerID != p.ID {
+		if err != nil || a.PartnerID != p.ID || !o.care(ctx).Has(a.ID) {
 			return nil, fmt.Errorf("record not found")
 		}
 		return referredRow(ctx.GoContext(), m, a), nil
