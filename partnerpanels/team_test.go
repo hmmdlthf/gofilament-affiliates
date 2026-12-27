@@ -75,7 +75,7 @@ type teamApp struct {
 	asks  *partnerpanels.Questions
 	told  []string
 	links *campaigns.Campaigns
-	later *time.Duration // how far the leads' clock is ahead
+	later *time.Duration // how far the clock is ahead
 }
 
 func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
@@ -87,7 +87,7 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 	ctx := context.Background()
 	var err error
 	a.m, err = partners.New(partners.Options{Store: partners.NewMemoryStore(), LinkKey: []byte("k"), BaseURL: "https://app.test",
-		Billing: noBilling{}, Ledger: ledger.New(ledger.Options{}),
+		Billing: noBilling{}, Ledger: ledger.New(ledger.Options{}), Now: func() time.Time { return time.Now().Add(*a.later) },
 		Config: partners.Config{Agents: true, Resellers: true, Distributors: true}})
 	if err != nil {
 		t.Fatal(err)
@@ -187,7 +187,7 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 		Store: noDesigns{}, Key: []byte("k"), FilesURL: "/files", Seals: only, Papers: only, BusinessDetails: only, Marketing: only,
 		Items:        partnerpanels.SellingItems(a.m, partnerpanels.SellingOptions{}),
 		SaveBusiness: func(*filament.Context, string, brandkit.Business) error { return nil }},
-		Leads: &leads.Config{Leads: a.leads}, Marketing: marketing, LeadMessages: &partnerpanels.LeadMessageOptions{},
+		Leads: &leads.Config{Leads: a.leads}, Marketing: marketing, Weekly: true, LeadMessages: &partnerpanels.LeadMessageOptions{},
 		SalesKit: &partnerpanels.SalesKitOptions{Demos: &a.demos, Kit: texts.New(&records.MemoryStore{}),
 			Ready: func(_ context.Context, s partnerpanels.Seller) ([]saleskit.Item, error) {
 				return []saleskit.Item{{ID: "hello", Kind: saleskit.KindMessage, Title: "First hello", Text: "{name} sells {app}.\n{link}"},

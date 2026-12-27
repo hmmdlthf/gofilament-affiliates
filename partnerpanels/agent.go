@@ -123,6 +123,9 @@ type AgentOptions struct {
 	// LeadMessages lets partners write one message to many leads. The app
 	// sends the emails with SendLeadMessages. nil: no such screen.
 	LeadMessages *LeadMessageOptions
+	// Weekly says that the app calls RunWeekly: partners can switch their
+	// summary off in their profile.
+	Weekly bool
 	// Training adds short lessons about the product and how to sell it, for
 	// everyone in the partner's team. The first who finishes them completes
 	// the partner's training step. nil: no such screen.
@@ -459,9 +462,13 @@ func myProgram(m *partners.Manager, o AgentOptions, group string) *filament.Base
 			forms.TextInput("tax_id").Label("Tax ID"),
 			forms.Textarea("address").Label("Address").Required(),
 		}
+		var weekly []forms.Component
+		if o.Weekly {
+			weekly = append(weekly, forms.Toggle("weekly").Label("Email me a summary every Monday"))
+		}
 		section := forms.Section("Your details").Description("Needed for onboarding and on your statements.").Columns(2)
 		if o.agent { // bills nobody: no gateway and no tax
-			return f.Schema(section.Schema(details...))
+			return f.Schema(section.Schema(append(details, weekly...)...))
 		}
 		details = append(details,
 			help(forms.Select("gateway_id").Label("Payment gateway for your customers").OptionsUsing(func(ctx context.Context) []forms.Option {
@@ -480,7 +487,7 @@ func myProgram(m *partners.Manager, o AgentOptions, group string) *filament.Base
 				}
 				return out
 			}), "Partner-billed resellers: your customers pay your invoices through it."))
-		return f.Schema(section.Schema(details...),
+		return f.Schema(section.Schema(append(details, weekly...)...),
 			forms.Section("Tax on your invoices").Description("Partner-billed resellers and distributors: added to the invoices you issue.").
 				Columns(3).Schema(taxFields()...))
 	})
@@ -537,6 +544,9 @@ func myProgram(m *partners.Manager, o AgentOptions, group string) *filament.Base
 			if taxSent {
 				p.Tax = tax
 			}
+			if on, ok := data["weekly"]; ok && o.Weekly {
+				p.NoWeekly = !truthy(on)
+			}
 			return nil
 		})
 		if err != nil {
@@ -558,6 +568,7 @@ func myProgram(m *partners.Manager, o AgentOptions, group string) *filament.Base
 		}
 		row := partnerRow(ctx.GoContext(), m, p, true)
 		row.Duplicates, row.LogText, row.ReviewNote = "", "", "" // staff only
+		row.Weekly = !p.NoWeekly
 		return row, nil
 	})
 	return res

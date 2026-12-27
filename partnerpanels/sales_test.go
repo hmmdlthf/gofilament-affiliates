@@ -18,9 +18,9 @@ import (
 
 func (a *teamApp) salesConfig() *sales.Config {
 	a.t.Helper()
-	engine, err := papers.New(papers.Options{Store: &papers.MemoryStore{}, Invoices: invoice.New(invoice.Options{Store: invoice.NewMemoryStore(), Tenancy: true}),
+	engine, err := papers.New(papers.Options{Store: &papers.MemoryStore{}, Invoices: invoice.New(invoice.Options{Store: invoice.NewMemoryStore(), Tenancy: true, Now: a.m.Now}),
 		Business: func(context.Context, string) (brandkit.Business, error) { return brandkit.Business{Name: "Rita"}, nil },
-		Currency: func(context.Context, string) (string, error) { return "LKR", nil }})
+		Currency: func(context.Context, string) (string, error) { return "LKR", nil }, Now: a.m.Now})
 	if err != nil {
 		a.t.Fatal(err)
 	}

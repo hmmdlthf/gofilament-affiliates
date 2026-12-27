@@ -263,6 +263,21 @@ Without it nobody is *Not using it*. As with onboarding, give dates only, and te
   for agents and resellers, once per customer and reason; the app writes the email. `Reminders.Off` stops it.
 - On the dashboard: *Customers to call*. For AI apps: `health_list`. In *My team*: the area `customers`.
 
+## 3b. The weekly summary
+
+`partnerpanels.RunWeekly` gives the app, once a week per partner, a `Week`: what changed last week (customers, earnings,
+leads, payments on the partner's own invoices, a distributor's resellers) and what to do now, each line with the slug of
+its screen. Call it every few minutes and write the email from it:
+
+```go
+partnerpanels.RunWeekly(ctx, m, partnerpanels.WeeklyOptions{Leads: leads, Sales: sales, Location: loc, Hour: 7}, func(w *partnerpanels.Week) { email(w) })
+```
+
+It goes out from Monday at `Hour`, until Wednesday when the app was down. Nobody gets an empty one. Names are masked as on the
+screens, and a distributor gets only numbers of its resellers' customers. Send it to the partner itself, not to employees: its
+earnings are in it. With `AgentOptions.Weekly`, partners can switch theirs off in their profile (`Partner.NoWeekly`);
+`Reminders.Off` stops them all.
+
 ## 3b. My team
 
 A partner's own employees sign in to its panel with their own account, and the owner decides what each may use. The app

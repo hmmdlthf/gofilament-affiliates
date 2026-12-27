@@ -30,6 +30,9 @@ type SalesKitOptions struct {
 	// partner's link) and {name} (the partner). Placeholders explains them.
 	Values       func(ctx context.Context, s Seller) map[string]string
 	Placeholders []saleskit.Placeholder
+	// Languages are the other languages the material is in
+	// (saleskit.Item.Language), each with a tab.
+	Languages []string
 	// Kit keeps the messages partners write themselves, by their org
 	// (TenantID). nil: only the ready ones.
 	Kit *texts.Kit
@@ -67,7 +70,7 @@ func salesKitScreen(m *partners.Manager, o AgentOptions) *saleskit.Screens {
 		}
 		return s, err
 	}
-	cfg := saleskit.Config{Slug: SalesKitSlug, Group: cmp.Or(o.NavigationGroup, "Customers"), Kit: k.Kit,
+	cfg := saleskit.Config{Slug: SalesKitSlug, Group: cmp.Or(o.NavigationGroup, "Customers"), Kit: k.Kit, Languages: k.Languages,
 		Owner: func(ctx *filament.Context) string {
 			p, err := o.PartnerOf(ctx)
 			if err != nil || !p.Status.Live() {
@@ -130,6 +133,9 @@ func salesKitTools(m *partners.Manager, o AgentOptions, to ToolOptions, group st
 	}
 	item := func(r *saleskit.Row) map[string]any {
 		it := map[string]any{"id": r.ID, "kind": r.Kind, "title": r.Title, "when_to_use": r.Note, "send": r.Share, "own": r.Own}
+		if r.Language != "" {
+			it["language"] = r.Language
+		}
 		if r.Link != "" {
 			it["link"] = r.Link
 		} else {
@@ -141,7 +147,7 @@ func salesKitTools(m *partners.Manager, o AgentOptions, to ToolOptions, group st
 		Name: "sales_kit_list", Title: "List your sales kit", Group: group, Ability: to.ability(SalesKitSlug + ".viewAny"), Allow: allow, Annotations: readOnlyTool,
 		Description: "What you sell with: messages, presentations and price sheets with your own link and today's prices. " +
 			"send is the text as it goes to a customer. Returns {items, next_cursor, total}. It sends nothing.",
-		Input: pagingProps(map[string]mcp.Schema{"search": mcp.String("Words in the title, kind, use or text")}),
+		Input: pagingProps(map[string]mcp.Schema{"search": mcp.String("Words in the title, kind, use, language or text")}),
 		Handle: func(ctx context.Context, _ *mcp.Caller, a mcp.Args) (mcp.Result, error) {
 			page, limit, bad := toolPage(a)
 			if bad == nil {
@@ -156,7 +162,7 @@ func salesKitTools(m *partners.Manager, o AgentOptions, to ToolOptions, group st
 			}
 			q := strings.ToLower(strings.TrimSpace(a.String("search")))
 			list = slices.DeleteFunc(list, func(r *saleskit.Row) bool {
-				return !strings.Contains(strings.ToLower(r.Title+" "+r.Kind+" "+r.Note+" "+r.Share), q)
+				return !strings.Contains(strings.ToLower(r.Name()+" "+r.Kind+" "+r.Note+" "+r.Share), q)
 			})
 			var items []map[string]any
 			for _, r := range pageOf(list, page, limit) {

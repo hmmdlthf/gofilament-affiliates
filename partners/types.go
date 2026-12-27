@@ -155,6 +155,11 @@ type Partner struct {
 	Reminded map[string]time.Time `json:"reminded,omitempty"`
 	// PayoutAccountID is the golaravel payout account (pkg/payment).
 	PayoutAccountID string `json:"payout_account_id,omitempty"`
+
+	// NoWeekly switches off the partner's weekly summary, and WeeklyAt is the
+	// Monday of the last one (TakeWeek).
+	NoWeekly bool   `json:"no_weekly,omitempty"`
+	WeeklyAt string `json:"weekly_at,omitempty"`
 	// AnswersFirst: the reseller answers its customers' help chat before the
 	// platform does.
 	AnswersFirst bool `json:"answers_first,omitempty"`

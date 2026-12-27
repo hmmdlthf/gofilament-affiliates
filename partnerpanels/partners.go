@@ -261,6 +261,8 @@ type PartnerRow struct {
 	TypeText string `json:"type_text"`
 	// AreasText is where its distributor lets it work.
 	AreasText string `json:"areas_text"`
+	// Weekly says that the partner gets its summary every Monday.
+	Weekly bool `json:"weekly"`
 }
 
 // saveTerms applies the Rates section of the partner form, when sent.

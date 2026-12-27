@@ -85,7 +85,7 @@ func leadMessages(m *partners.Manager, o AgentOptions) *leads.MessagesConfig {
 			var out []leads.Text
 			for _, r := range list {
 				if r.Kind == saleskit.KindMessage {
-					out = append(out, leads.Text{Title: r.Title, Text: r.Share})
+					out = append(out, leads.Text{Title: r.Name(), Text: r.Share})
 				}
 			}
 			return out, err
