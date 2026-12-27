@@ -2,12 +2,12 @@ module github.com/golaravel/gofilament-affiliates
 
 go 1.26.0
 
-replace github.com/golaravel/gofilament => github.com/hmmdlthf/gofilament v1.95.1-0.20261227055416-f7ecf12ac8e4
+replace github.com/golaravel/gofilament => github.com/hmmdlthf/gofilament v1.95.1-0.20261227065215-d00bf7f72d47
 
 require (
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/golaravel/gofilament v1.95.0
-	github.com/hmmdlthf/golaravel v1.45.1-0.20261227054900-6e4fc1a4fa13
+	github.com/hmmdlthf/golaravel v1.45.1-0.20261227065116-23bae5365e4a
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/mattn/go-sqlite3 v1.14.52
 )

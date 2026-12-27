@@ -41,6 +41,8 @@ All notable changes to **gofilament-affiliates** are documented here. The format
   team* it is the new area `costs`; everyone in the team can hand in what they paid. `RunCosts` writes the repeating ones
   for all partners. The side menu and the workflow map have a *My costs* group. See
   [docs/partners.md](docs/partners.md#costs-and-supplier-bills).
+- **Arabic** for the screens of partners, resellers, distributors and affiliates. The words are in `words/`; a gofilament panel with `Locales("en", "ar")` uses them by
+  itself.
 - **Quotes and invoices** partners write for their own work, such as setup and training (`AgentOptions.Sales`,
   gofilament's `pkg/sales`): quotes the customer answers on a page of their own, invoices, repeating invoices, a price
   list, and who still has to pay on the dashboard. Customers, resellers and leads can be chosen, and `QuoteOnLead` writes
