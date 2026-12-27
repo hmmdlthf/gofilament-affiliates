@@ -10,6 +10,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/sales"
 	"github.com/hmmdlthf/golaravel/pkg/brandkit"
+	"github.com/hmmdlthf/golaravel/pkg/invoice"
 	talks "github.com/hmmdlthf/golaravel/pkg/leads"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
 	papers "github.com/hmmdlthf/golaravel/pkg/sales"
@@ -185,4 +186,19 @@ func QuoteOnLead(ctx context.Context, l *talks.Leads, owner string, q *papers.Qu
 		}
 		_, _ = l.Note(ctx, owner, id, cmp.Or(q.AnswerBy, q.By), "Quote", text, "")
 	}
+}
+
+// RunSales writes the invoices that repeat and are due, for every partner,
+// and brings their books up to date. made gets a partner's new drafts, such as
+// to tell it to send them. Call it every hour or so.
+func RunSales(ctx context.Context, m *partners.Manager, s *papers.Sales, made func(p *partners.Partner, drafts []*invoice.Invoice)) error {
+	var failed error
+	err := eachPartner(ctx, m, func(p *partners.Partner) {
+		drafts, err := s.Run(ctx, p.TenantID)
+		failed = errors.Join(failed, err) // one partner's trouble must not stop the others'
+		if len(drafts) > 0 && made != nil {
+			made(p, drafts)
+		}
+	})
+	return errors.Join(err, failed)
 }

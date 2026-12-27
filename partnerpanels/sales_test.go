@@ -115,3 +115,34 @@ func TestSaleCustomers(t *testing.T) {
 		t.Fatalf("the choice is wrong: %s", form)
 	}
 }
+
+// A partner's repeating invoice is written once on its day.
+func TestRunSales(t *testing.T) {
+	ctx := context.Background()
+	a := newTeamApp(t, partners.Reseller)
+	engine := a.opts.Sales.Sales
+	if _, err := a.m.Approve(ctx, a.p.ID, partners.ApproveRequest{By: "staff"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.m.UpdatePartner(ctx, a.p.ID, "", func(p *partners.Partner) error { p.TenantID = "org"; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.SaveRepeat(ctx, "org", papers.Repeat{Paper: papers.Paper{Customer: papers.Customer{Name: "Galle Books"},
+		Lines: []papers.Line{{Name: "Support", Quantity: 1, Price: 3000_00}}}, Months: 1, Next: engine.Today()}); err != nil {
+		t.Fatal(err)
+	}
+	made := 0
+	for range 2 {
+		if err := partnerpanels.RunSales(ctx, a.m, engine, func(p *partners.Partner, drafts []*invoice.Invoice) {
+			if p.ID != a.p.ID || len(drafts) != 1 || drafts[0].Customer.Name != "Galle Books" {
+				t.Errorf("%s got %+v", p.Name, drafts)
+			}
+			made++
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if made != 1 {
+		t.Errorf("written %d times", made)
+	}
+}

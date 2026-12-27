@@ -943,7 +943,7 @@ mux.Handle("GET /papers-whatsapp", r.Sales)
 - **Who can be chosen:** a reseller's customers, a distributor's resellers, and open leads. An agent's customers aren't there, because an agent doesn't see their names. Anyone can be typed.
 - **A plan can come with a quote** as a line of text at the partner's own price. It isn't part of the total: the plan is billed as always.
 - A quote for a lead moves the lead on to *offer*, and the answer is written on it.
-- Call `engine.Run(ctx, org)` every hour for each partner, so that repeating invoices are written.
+- Call `partnerpanels.RunSales(ctx, m, engine, made)` every hour: it writes the repeating invoices of every partner whose day has come and catches up with the books. `made` gets the new drafts, to tell the partner.
 
 ### Salaries
 

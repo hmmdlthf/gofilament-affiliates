@@ -8,7 +8,7 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 -- **Quotes and invoices** partners write for their own work, such as setup and training (`AgentOptions.Sales`,
   gofilament's `pkg/sales`): quotes the customer answers on a page of their own, invoices, repeating invoices, a price
   list, and who still has to pay on the dashboard. Customers, resellers and leads can be chosen, and `QuoteOnLead` writes
-  on a lead what became of its quote. In *My team* it is the new area `sales`; the side menu and the workflow map have a
+  on a lead what became of its quote; `RunSales` writes the repeating ones for all partners. In *My team* it is the new area `sales`; the side menu and the workflow map have a
   *My sales* group. See [docs/partners.md](docs/partners.md#quotes-and-invoices).
  **Agents who set their price.** A second type of agent, *custom*, chooses what its customers pay, from the platform's
   price up. The platform keeps its price less the regular commission, and the agent earns the rest up to a cap that staff
