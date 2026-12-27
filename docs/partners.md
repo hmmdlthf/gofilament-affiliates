@@ -942,6 +942,22 @@ lead, isNew, err := marketing.Wrote(ctx, v, leads.Lead{Name: name, Phone: phone}
 - golaravel's `pkg/landing` draws the page and checks its form.
 - The page is off until the partner switches it on or makes its first campaign, and gone while the partner is suspended.
 - A lead knows its campaign. A customer counts when the lead is won. An agent's campaign also has a referral code of its own (`Visit.Start`), so a customer who signs up without leaving details counts too, once.
+- `MarketingOptions.Pages` adds looks to choose from, photos and languages to *My page*, and the screen *Pages from my AI*:
+
+```go
+Pages: &partnerpanels.PageOptions{
+	Brief:     briefOf,    // what the prompts say about a partner (golaravel's landing.Brief)
+	Look:      signedLook, // an address to look at a page nobody else sees; serve it with marketing.Preview
+	Picture:   pictureOf,  // of a look, for the choice
+	Languages: languages, PromptLanguages: languages, Disk: "public", Directory: "partner-pages",
+	Front:     ownDomainOf, // "" without a domain of its own; serve "/" there with marketing.Front
+	TakenDown: tellThePartner,
+}
+```
+
+  `Visit.Own` is then the HTML to show instead of the ready-made page (run it through `landing.Check`), and `Visit.Usual` says that the partner's own words belong to this visit. The partner's own page is for its page and for campaigns about the same thing. A distributor doesn't get the look with the prices.
+- `marketing.Review(canSee, canEdit)` is the staff's list of partners' own pages. Put it in your platform's panel.
+- A connected AI app can read the rules (`own_pages_prompt`), put a draft in place (`own_pages_draft`) and list the pages (`own_pages_list`). It can't publish.
 - A subject with `Resellers` is for companies that may become resellers: who writes there goes to the distributor's *Future resellers*.
 
 ### Messages to many leads

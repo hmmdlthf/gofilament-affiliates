@@ -196,7 +196,7 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 			Slugs: []string{"partner-program", "partner-agreements", "partner-brand", "panel-themes", "customer-themes", "seasonal-looks"}})
 	if o.Marketing != nil || o.Studio != nil && o.Studio.Items.Find != nil {
 		all = append(all, TeamArea{Key: AreaMarketing, Label: "Marketing", Help: "Your page and campaigns, leaflets, posters, posts and banners.",
-			Slugs: []string{CampaignsSlug, MyPageSlug, brandstudio.SlugMarketing}})
+			Slugs: []string{CampaignsSlug, MyPageSlug, OwnPagesSlug, brandstudio.SlugMarketing}})
 	}
 	if o.Studio != nil {
 		all = append(all,
@@ -377,6 +377,7 @@ var teamToolAreas = map[string]string{
 	"resellers_results": AreaCustomers, "resellers_set_target": AreaCustomers, "reseller_news_list": AreaCustomers, "reseller_news_send": AreaCustomers,
 	"leads_list": AreaLeads, "leads_add": AreaLeads, "leads_note": AreaLeads, "leads_message": AreaLeads,
 	"campaigns_list": AreaMarketing, "campaigns_add": AreaMarketing,
+	"own_pages_list": AreaMarketing, "own_pages_prompt": AreaMarketing, "own_pages_draft": AreaMarketing,
 	"sales_kit_list": AreaSalesKit, "sales_kit_save": AreaSalesKit,
 	"demo_shops_list": AreaSalesKit, "demo_shops_make": AreaSalesKit,
 	"commissions_list": AreaEarnings, "commissions_summary": AreaEarnings, "payouts_list": AreaEarnings, "statements_list": AreaEarnings,

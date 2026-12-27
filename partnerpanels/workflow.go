@@ -66,6 +66,7 @@ func addProgram(m *filament.WorkflowMap, block *filament.WorkflowMapBlock, brand
 func marketingBlock(m *filament.WorkflowMap, row int) {
 	m.Block(filament.MapBlock("marketing", "Marketing").At(0, row).Span(3, 1).Icon("megaphone")).
 		Task(filament.MapScreen(MyPageSlug, "marketing").Label("My page").Icon("globe-alt").Cell(0, 0).LeadsTo(CampaignsSlug)).
+		Task(filament.MapScreen(OwnPagesSlug, "marketing").Label("Pages from my AI").Icon("sparkles").Cell(0, 1).LeadsTo(MyPageSlug)).
 		Task(filament.MapScreen(CampaignsSlug, "marketing").Label("Campaigns").Icon("megaphone").Cell(1, 0).LeadsTo(LeadsSlug)).
 		Task(filament.MapScreen(leads.MessagesSlug, "marketing").Label("Messages to leads").Icon("envelope").Cell(2, 0)).
 		Task(filament.MapScreen(brandstudio.SlugMarketing, "marketing").Label("Leaflets & banners").Icon("photo").Cell(3, 0))
