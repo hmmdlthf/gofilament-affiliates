@@ -13,6 +13,7 @@ import (
 	"github.com/golaravel/gofilament-affiliates/partners"
 	"github.com/golaravel/gofilament/pkg/brandstudio"
 	"github.com/golaravel/gofilament/pkg/campaigns"
+	"github.com/golaravel/gofilament/pkg/costs"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
@@ -78,6 +79,12 @@ type AgentOptions struct {
 	// partner's org, and who can be chosen as a customer comes from the
 	// partner. Call QuoteOnLead when a customer answers. nil: no such screens.
 	Sales *sales.Config
+	// Costs adds what the partner spends: costs, suppliers and their bills,
+	// costs that repeat, and what employees paid themselves (gofilament's
+	// pkg/costs). Only Costs is required, and a private Disk for the
+	// receipts. The owner is the partner's org. With a Team, everyone but the
+	// owner can hand in what they paid. nil: no such screens.
+	Costs *costs.Config
 	// SalesKit adds messages, presentations and price sheets to sell with,
 	// with the partner's own link and prices in them. nil: no such screen.
 	SalesKit *SalesKitOptions
@@ -137,6 +144,8 @@ type AgentResources struct {
 	Leads *LeadScreens
 	// Sales is there with AgentOptions.Sales.
 	Sales *sales.Screens
+	// Costs is there with AgentOptions.Costs.
+	Costs *costs.Screens
 	// SalesKit is there with AgentOptions.SalesKit.
 	SalesKit *saleskit.Screens
 	// Demos is there with SalesKitOptions.Demos.
@@ -181,6 +190,7 @@ func Agent(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) AgentRe
 	r.Training = addTraining(p, m, o, partners.Agent)
 	r.Leads = addLeads(p, m, o, partners.Agent)
 	r.Sales = addSales(p, m, o, r.Leads)
+	r.Costs = addCosts(p, o)
 	r.SalesKit = addSalesKit(p, m, o)
 	r.Marketing = addMarketing(p, m, o)
 	r.Demos = addDemos(p, o)

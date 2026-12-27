@@ -2,6 +2,7 @@ package partnerpanels
 
 import (
 	"github.com/golaravel/gofilament/pkg/brandstudio"
+	"github.com/golaravel/gofilament/pkg/costs"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
@@ -71,6 +72,15 @@ func salesBlock(m *filament.WorkflowMap, row int) {
 		Task(filament.MapScreen(sales.SlugRepeats, "sales").Label("Repeating invoices").Icon("arrow-path").Cell(3, 0))
 }
 
+// costsBlock is what the partner spends: there with AgentOptions.Costs.
+func costsBlock(m *filament.WorkflowMap, row int) {
+	m.Block(filament.MapBlock("costs", "My costs").At(0, row).Span(3, 1).Icon("wallet")).
+		Task(filament.MapScreen(costs.SlugSuppliers, "costs").Label("Suppliers").Icon("truck").Cell(0, 0).LeadsTo(costs.SlugCosts)).
+		Task(filament.MapScreen(costs.SlugCosts, "costs").Label("Costs and bills").Icon("wallet").Cell(1, 0)).
+		Task(filament.MapScreen(costs.SlugRepeats, "costs").Label("Repeating costs").Icon("arrow-path").Cell(2, 0).LeadsTo(costs.SlugCosts)).
+		Task(filament.MapScreen(costs.SlugClaims, "costs").Label("Costs I paid").Icon("receipt").Cell(0, 0))
+}
+
 // AgentMap is the workflow map of the agent panel: every screen by its slug.
 func AgentMap() *filament.WorkflowMap {
 	m := newPartnerMap().
@@ -94,6 +104,7 @@ func AgentMap() *filament.WorkflowMap {
 		Task(filament.MapScreen("partner-payout-account", "earnings").Label("Where I'm paid").Cell(0, 0))
 	marketingBlock(m, 2)
 	salesBlock(m, 3)
+	costsBlock(m, 4)
 	addProgram(m, filament.MapBlock("program", "My program").At(3, 0).Span(1, 2), false)
 	return m
 }
@@ -139,6 +150,7 @@ func ResellerMap() *filament.WorkflowMap {
 		Task(filament.MapScreen("partner-payout-account", "earnings").Label("Where I'm paid").Cell(1, 1).Feeds("partner-payouts"))
 	marketingBlock(m, 3)
 	salesBlock(m, 4)
+	costsBlock(m, 5)
 	addProgram(m, filament.MapBlock("program", "My program").At(3, 0).Span(1, 2), true)
 	return m
 }
@@ -170,6 +182,7 @@ func DistributorMap() *filament.WorkflowMap {
 		Task(filament.MapScreen("partner-payment", "earnings").Label("How I pay").Cell(0, 1))
 	marketingBlock(m, 2)
 	salesBlock(m, 3)
+	costsBlock(m, 4)
 	addProgram(m, filament.MapBlock("program", "My program").At(3, 0).Span(1, 2), true)
 	return m
 }

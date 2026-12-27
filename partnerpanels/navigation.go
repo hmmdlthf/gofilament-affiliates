@@ -2,6 +2,7 @@ package partnerpanels
 
 import (
 	"github.com/golaravel/gofilament/pkg/brandstudio"
+	"github.com/golaravel/gofilament/pkg/costs"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/leads"
 	"github.com/golaravel/gofilament/pkg/payroll"
@@ -27,6 +28,7 @@ func AgentMenu() []*filament.NavigationGroupDef {
 	return []*filament.NavigationGroupDef{
 		filament.NavGroup("Customers", LeadsSlug, SalesKitSlug, DemosSlug, "referral-codes", "your-prices", "referred-customers", CustomerOnboardingSlug).Icon("users"),
 		salesMenu(),
+		costsMenu(),
 		filament.NavGroup("Earnings", "partner-commissions", "partner-payouts", "partner-statement",
 			"partner-payout-account").Icon("banknotes"),
 		marketingMenu(),
@@ -42,6 +44,7 @@ func ResellerMenu() []*filament.NavigationGroupDef {
 		filament.NavGroup("Customers", LeadsSlug, SalesKitSlug, DemosSlug, DistributorNewsSlug, "partner-customers", support.InboxSlug, CustomerOnboardingSlug, "customer-invitations", "partner-transfers", "partner-access").Icon("users"),
 		filament.NavGroup("Prices & invoices", "your-prices", "customer-prices", "customer-invoices", "my-prices").Icon("tag"),
 		salesMenu(),
+		costsMenu(),
 		filament.NavGroup("Earnings & bills", "partner-commissions", "partner-payouts", "partner-statement",
 			"partner-money", "partner-statements", "partner-payment", "partner-payout-account").Icon("banknotes"),
 		marketingMenu(),
@@ -57,6 +60,7 @@ func DistributorMenu() []*filament.NavigationGroupDef {
 	return []*filament.NavigationGroupDef{
 		filament.NavGroup("Resellers", ResellerLeadsSlug, LeadsSlug, SalesKitSlug, DemosSlug, "my-resellers", ResellerOnboardingSlug, ResellerResultsSlug, ResellerNewsSlug, "reseller-brands", "partner-price-lists", "reseller-statements").Icon("office-building"),
 		salesMenu(),
+		costsMenu(),
 		filament.NavGroup("Earnings & bills", "partner-commissions", "partner-payouts", "partner-statements",
 			"partner-payment", "partner-payout-account").Icon("banknotes"),
 		marketingMenu(),
@@ -76,6 +80,11 @@ func teamMenu() *filament.NavigationGroupDef {
 // salesMenu holds the screens of AgentOptions.Sales.
 func salesMenu() *filament.NavigationGroupDef {
 	return filament.NavGroup("My sales", sales.SlugQuotes, sales.SlugInvoices, sales.SlugRepeats, sales.SlugItems).Icon("receipt")
+}
+
+// costsMenu holds the screens of AgentOptions.Costs.
+func costsMenu() *filament.NavigationGroupDef {
+	return filament.NavGroup("My costs", costs.SlugCosts, costs.SlugRepeats, costs.SlugSuppliers, costs.SlugClaims).Icon("wallet")
 }
 
 // marketingMenu holds the screens of AgentOptions.Marketing, LeadMessages and

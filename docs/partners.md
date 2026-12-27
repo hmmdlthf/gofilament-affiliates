@@ -262,6 +262,7 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 | `earnings` | commissions, payouts, statements, bills, payment details |
 | `program` | details, agreements, brand, themes |
 | `sales` (with `Sales`) | the partner's own quotes, invoices, payments and price list |
+| `costs` (with `Costs`) | what the partner spends, its suppliers and their bills; everyone else has only *Costs I paid* |
 | `salaries` (with `Salaries`) | salaries, payslips, advances, contributions and tax |
 | `papers` (with `Studio`) | business papers and the details on them |
 | `seals` (with `Studio`) | seals and stamps |
@@ -944,6 +945,20 @@ mux.Handle("GET /papers-whatsapp", r.Sales)
 - **A plan can come with a quote** as a line of text at the partner's own price. It isn't part of the total: the plan is billed as always.
 - A quote for a lead moves the lead on to *offer*, and the answer is written on it.
 - Call `partnerpanels.RunSales(ctx, m, engine, made)` every hour: it writes the repeating invoices of every partner whose day has come and catches up with the books. `made` gets the new drafts, to tell the partner.
+
+### Costs and supplier bills
+
+`AgentOptions.Costs` adds what a partner spends (gofilament's `pkg/costs`), in a *My costs* menu.
+
+```go
+engine, err := spending.New(spending.Options{Store: store, Books: books, Currency: currencyOf}) // golaravel's pkg/costs
+opts.Costs = &costs.Config{Costs: engine, Disk: "private", OnClaim: tellThem}
+```
+
+- The owner is the partner's org (`TenantID`). Every cost and payment goes into the books of that org.
+- **Employees hand in what they paid themselves** in *Costs I paid*, and see only their own. It needs a `Team`, and no area: like payslips, everyone who works for the partner has it. Who may change the `costs` area says yes or no and pays them back.
+- `Disk` keeps the photos of receipts. Use a private one.
+- Call `partnerpanels.RunCosts(ctx, m, engine, made)` every hour: it writes the repeating costs of every partner as bills to pay, and catches up with the books. `made` gets the new bills, to tell the partner.
 
 ### Salaries
 

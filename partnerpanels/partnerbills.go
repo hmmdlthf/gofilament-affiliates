@@ -11,6 +11,7 @@ import (
 	"github.com/golaravel/gofilament-affiliates/billing"
 	"github.com/golaravel/gofilament-affiliates/partners"
 	"github.com/golaravel/gofilament/pkg/campaigns"
+	"github.com/golaravel/gofilament/pkg/costs"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
@@ -536,6 +537,8 @@ type DistributorResources struct {
 	Leads *LeadScreens
 	// Sales is there with AgentOptions.Sales.
 	Sales *sales.Screens
+	// Costs is there with AgentOptions.Costs.
+	Costs *costs.Screens
 	// SalesKit is there with AgentOptions.SalesKit.
 	SalesKit *saleskit.Screens
 	// Demos is there with SalesKitOptions.Demos.
@@ -616,6 +619,7 @@ func Distributor(p *filament.Panel, m *partners.Manager, opts ...AgentOptions) D
 	r.Training = addTraining(p, m, o, partners.Distributor)
 	r.Leads = addLeads(p, m, o, partners.Distributor)
 	r.Sales = addSales(p, m, o, r.Leads)
+	r.Costs = addCosts(p, o)
 	r.SalesKit = addSalesKit(p, m, o)
 	r.Marketing = addMarketing(p, m, o)
 	r.Demos = addDemos(p, o)

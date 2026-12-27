@@ -9,6 +9,7 @@ import (
 
 	"github.com/golaravel/gofilament-affiliates/partners"
 	"github.com/golaravel/gofilament/pkg/brandstudio"
+	"github.com/golaravel/gofilament/pkg/costs"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/infolists"
@@ -43,6 +44,7 @@ const (
 	AreaSalesKit  = "sales-kit" // with AgentOptions.SalesKit
 	AreaQuestions = "questions" // with AgentOptions.Questions
 	AreaSales     = "sales"     // with AgentOptions.Sales
+	AreaCosts     = "costs"     // with AgentOptions.Costs
 	AreaMarketing = "marketing" // with AgentOptions.Marketing or Studio.Items
 )
 
@@ -162,6 +164,10 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 		all = append(all, TeamArea{Key: AreaSales, Label: "Quotes and invoices", Help: "What you sell yourself, such as setup and training: quotes, invoices, payments and the price list.",
 			Slugs: sales.Slugs()})
 	}
+	if o.Costs != nil {
+		all = append(all, TeamArea{Key: AreaCosts, Label: "Costs and suppliers", Help: "What you spend, supplier bills, and paying back what employees paid. Everyone can hand in what they paid themselves, whatever you choose here.",
+			Slugs: []string{costs.SlugCosts, costs.SlugRepeats, costs.SlugSuppliers}})
+	}
 	if o.Salaries != nil {
 		all = append(all, TeamArea{Key: AreaSalaries, Label: "Salaries", Help: "What everyone in your team earns, and paying them.",
 			Slugs: payroll.Slugs(), Private: true})
@@ -280,8 +286,8 @@ func (t *Team) screenLevel(areas []TeamArea) func(ctx *filament.Context, slug st
 		if !t.Limited(ctx) && (!private[slug] || t.access(ctx).owner) {
 			return filament.ScreenFull
 		}
-		if (slug == payroll.SlugMine || slug == TrainingSlug) && !t.access(ctx).failed {
-			return filament.ScreenFull // their own payslips and lessons, whatever else they may use
+		if (slug == payroll.SlugMine || slug == costs.SlugClaims || slug == TrainingSlug) && !t.access(ctx).failed {
+			return filament.ScreenFull // their own payslips, costs and lessons, whatever else they may use
 		}
 		area, ok := bySlug[slug]
 		if !ok {
