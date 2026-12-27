@@ -203,6 +203,7 @@ func newTeamApp(t *testing.T, kind partners.Kind) *teamApp {
 		Salaries: &payroll.Config{Payroll: pr, Key: []byte("k"), FilesURL: "/payslips"},
 		Sales:    a.salesConfig(),
 		Costs:    a.costsConfig(),
+		Devices:  a.devicesConfig(),
 		Goals:    a.goalsConfig(),
 		Plan:     a.planConfig(),
 		Themes:   &partnerpanels.ThemeOptions{Themes: panelthemes.New(nil), Seasons: &panelthemes.Seasons{}}}
@@ -259,7 +260,7 @@ func TestTeamScreen(t *testing.T) {
 	}
 
 	// a new employee, who gets a link to choose a password
-	sam := map[string]any{"name": "Sam", "email": "sam@partner.test", "title": "Sales", "area_customers": "change", "area_questions": "none", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_sales-kit": "none", "area_marketing": "none", "area_salaries": "none", "area_sales": "none", "area_costs": "none", "area_seals": "none",
+	sam := map[string]any{"name": "Sam", "email": "sam@partner.test", "title": "Sales", "area_customers": "change", "area_questions": "none", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_sales-kit": "none", "area_marketing": "none", "area_salaries": "none", "area_sales": "none", "area_costs": "none", "area_devices": "none", "area_seals": "none",
 		"area_prices": "none", "area_earnings": "see", "area_program": "none", "area_books": "none"}
 	if code, out := a.do("1", "POST", team, sam); code >= 300 {
 		t.Fatal(code, out)
@@ -287,7 +288,7 @@ func TestTeamScreen(t *testing.T) {
 	}
 
 	// refused input reaches the field, and nothing is saved
-	if code, out := a.do("1", "POST", team, map[string]any{"name": "Two", "email": "ed@partner.test", "area_customers": "none", "area_questions": "none", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_sales-kit": "none", "area_marketing": "none", "area_salaries": "none", "area_sales": "none", "area_costs": "none", "area_seals": "none",
+	if code, out := a.do("1", "POST", team, map[string]any{"name": "Two", "email": "ed@partner.test", "area_customers": "none", "area_questions": "none", "area_shops": "none", "area_papers": "see", "area_leads": "none", "area_sales-kit": "none", "area_marketing": "none", "area_salaries": "none", "area_sales": "none", "area_costs": "none", "area_devices": "none", "area_seals": "none",
 		"area_prices": "none", "area_earnings": "none", "area_program": "none", "area_books": "none"}); code != 422 || !strings.Contains(out, "already used") {
 		t.Fatal(code, out)
 	}
@@ -324,7 +325,7 @@ func TestTeamAreasCoverScreens(t *testing.T) {
 		if _, err := a.m.SaveMember(context.Background(), a.p.ID, "2", "1", func(x *partners.Member) error {
 			x.Limited = true
 			for _, k := range []string{partnerpanels.AreaCustomers, partnerpanels.AreaPrices, partnerpanels.AreaEarnings, partnerpanels.AreaProgram,
-				partnerpanels.AreaPapers, partnerpanels.AreaSeals, partnerpanels.AreaSalaries, partnerpanels.AreaSales, partnerpanels.AreaCosts, partnerpanels.AreaLeads, partnerpanels.AreaSalesKit, partnerpanels.AreaMarketing, partnerpanels.AreaQuestions, partners.AreaShops, "books"} {
+				partnerpanels.AreaPapers, partnerpanels.AreaSeals, partnerpanels.AreaSalaries, partnerpanels.AreaSales, partnerpanels.AreaCosts, partnerpanels.AreaDevices, partnerpanels.AreaLeads, partnerpanels.AreaSalesKit, partnerpanels.AreaMarketing, partnerpanels.AreaQuestions, partners.AreaShops, "books"} {
 				x.Areas[k] = partners.AreaChange
 			}
 			return nil

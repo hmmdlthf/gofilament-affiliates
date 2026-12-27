@@ -292,6 +292,7 @@ partnerpanels.Reseller(panel, m, partnerpanels.AgentOptions{Team: team})
 | `earnings` | commissions, payouts, statements, bills, payment details |
 | `program` | details, agreements, brand, themes |
 | `sales` (with `Sales`) | the partner's own quotes, invoices, payments and price list |
+| `devices` (with `Devices`, resellers and distributors) | printers, scanners and tills: in stock, at which customer, warranties |
 | `costs` (with `Costs`) | what the partner spends, its suppliers and their bills; everyone else has only *Costs I paid* |
 | `salaries` (with `Salaries`, `Goals` or `Plan`) | goals and commission, leave, salaries, payslips, advances, contributions and tax, yearly lists, gratuity |
 | `papers` (with `Studio`) | business papers and the details on them |
@@ -999,6 +1000,19 @@ mux.Handle("GET /papers-whatsapp", r.Sales)
 - **A plan can come with a quote** as a line of text at the partner's own price. It isn't part of the total: the plan is billed as always.
 - A quote for a lead moves the lead on to *offer*, and the answer is written on it.
 - Call `partnerpanels.RunSales(ctx, m, engine, made)` every hour: it writes the repeating invoices of every partner whose day has come and catches up with the books. `made` gets the new drafts, to tell the partner.
+
+### Devices
+
+`AgentOptions.Devices` adds the equipment a reseller or distributor sells or lends (gofilament's `pkg/devices`), in the *My sales* menu. Agents don't get it, because they see no customers' names.
+
+```go
+engine, err := things.New(things.Options{Store: store}) // golaravel's pkg/devices
+opts.Devices = &devices.Config{Devices: engine}
+```
+
+- The owner is the partner's org (`TenantID`). Customers of a reseller and resellers of a distributor can be chosen, and any other name typed.
+- An employee who sees only their own customers sees the stock, the devices of those customers, and what they gave to a typed name.
+- No money is written: buying is in *My costs* and selling in *My sales*.
 
 ### Costs and supplier bills
 

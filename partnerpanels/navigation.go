@@ -3,6 +3,7 @@ package partnerpanels
 import (
 	"github.com/golaravel/gofilament/pkg/brandstudio"
 	"github.com/golaravel/gofilament/pkg/costs"
+	"github.com/golaravel/gofilament/pkg/devices"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/goals"
 	"github.com/golaravel/gofilament/pkg/leads"
@@ -87,9 +88,9 @@ func teamMenu() *filament.NavigationGroupDef {
 		payroll.SlugPapers, payroll.SlugGratuity, goals.SlugMine, payroll.SlugMine).Icon("user-group")
 }
 
-// salesMenu holds the screens of AgentOptions.Sales.
+// salesMenu holds the screens of AgentOptions.Sales and Devices.
 func salesMenu() *filament.NavigationGroupDef {
-	return filament.NavGroup("My sales", sales.SlugQuotes, sales.SlugInvoices, sales.SlugRepeats, sales.SlugItems).Icon("receipt")
+	return filament.NavGroup("My sales", sales.SlugQuotes, sales.SlugInvoices, sales.SlugRepeats, sales.SlugItems, devices.SlugDevices, devices.SlugModels).Icon("receipt")
 }
 
 // costsMenu holds the screens of AgentOptions.Costs.

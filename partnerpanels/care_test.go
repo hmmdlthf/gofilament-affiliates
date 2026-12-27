@@ -16,7 +16,7 @@ import (
 // customers.
 func everything(which string) map[string]any {
 	data := map[string]any{"name": "Ed", "email": "ed@partner.test", "own_only": which}
-	for _, k := range []string{"customers", "questions", "shops", "papers", "leads", "sales-kit", "marketing", "salaries", "sales", "costs", "seals",
+	for _, k := range []string{"customers", "questions", "shops", "papers", "leads", "sales-kit", "marketing", "salaries", "sales", "costs", "devices", "seals",
 		"prices", "earnings", "program", "books"} {
 		data["area_"+k] = "change"
 	}

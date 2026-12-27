@@ -3,6 +3,7 @@ package partnerpanels
 import (
 	"github.com/golaravel/gofilament/pkg/brandstudio"
 	"github.com/golaravel/gofilament/pkg/costs"
+	"github.com/golaravel/gofilament/pkg/devices"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/goals"
 	"github.com/golaravel/gofilament/pkg/leads"
@@ -70,13 +71,16 @@ func marketingBlock(m *filament.WorkflowMap, row int) {
 		Task(filament.MapScreen(brandstudio.SlugMarketing, "marketing").Label("Leaflets & banners").Icon("photo").Cell(3, 0))
 }
 
-// salesBlock is what the partner sells itself: there with AgentOptions.Sales.
+// salesBlock is what the partner sells itself: there with AgentOptions.Sales
+// and Devices.
 func salesBlock(m *filament.WorkflowMap, row int) {
 	m.Block(filament.MapBlock("sales", "My sales").At(0, row).Span(3, 1).Icon("receipt")).
 		Task(filament.MapScreen(sales.SlugItems, "sales").Label("Price list").Icon("tag").Cell(0, 0).LeadsTo(sales.SlugQuotes)).
 		Task(filament.MapScreen(sales.SlugQuotes, "sales").Label("Quotes").Icon("document-text").Cell(1, 0).LeadsTo(sales.SlugInvoices)).
 		Task(filament.MapScreen(sales.SlugInvoices, "sales").Label("Invoices").Icon("receipt-tax").Cell(2, 0)).
-		Task(filament.MapScreen(sales.SlugRepeats, "sales").Label("Repeating invoices").Icon("arrow-path").Cell(3, 0))
+		Task(filament.MapScreen(sales.SlugRepeats, "sales").Label("Repeating invoices").Icon("arrow-path").Cell(3, 0)).
+		Task(filament.MapScreen(devices.SlugModels, "sales").Label("Devices in stock").Icon("cube").Cell(0, 1).LeadsTo(devices.SlugDevices)).
+		Task(filament.MapScreen(devices.SlugDevices, "sales").Label("Devices").Icon("printer").Cell(1, 1))
 }
 
 // costsBlock is what the partner spends: there with AgentOptions.Costs.

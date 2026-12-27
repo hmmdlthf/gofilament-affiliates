@@ -10,6 +10,7 @@ import (
 	"github.com/golaravel/gofilament-affiliates/partners"
 	"github.com/golaravel/gofilament/pkg/brandstudio"
 	"github.com/golaravel/gofilament/pkg/costs"
+	"github.com/golaravel/gofilament/pkg/devices"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/goals"
@@ -47,6 +48,7 @@ const (
 	AreaQuestions = "questions" // with AgentOptions.Questions
 	AreaSales     = "sales"     // with AgentOptions.Sales
 	AreaCosts     = "costs"     // with AgentOptions.Costs
+	AreaDevices   = "devices"   // with AgentOptions.Devices
 	AreaMarketing = "marketing" // with AgentOptions.Marketing or Studio.Items
 )
 
@@ -165,6 +167,10 @@ func (t *Team) areas(kind partners.Kind, o AgentOptions) []TeamArea {
 	if o.Sales != nil {
 		all = append(all, TeamArea{Key: AreaSales, Label: "Quotes and invoices", Help: "What you sell yourself, such as setup and training: quotes, invoices, payments and the price list.",
 			Slugs: sales.Slugs()})
+	}
+	if o.Devices != nil {
+		all = append(all, TeamArea{Key: AreaDevices, Label: "Devices", Help: "Printers, scanners and tills in stock, which customer has which, and warranties.",
+			Kinds: []partners.Kind{partners.Reseller, partners.Distributor}, Slugs: devices.Slugs()})
 	}
 	if o.Costs != nil {
 		all = append(all, TeamArea{Key: AreaCosts, Label: "Costs and suppliers", Help: "What you spend, supplier bills, and paying back what employees paid. Everyone can hand in what they paid themselves, whatever you choose here.",

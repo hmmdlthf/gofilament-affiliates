@@ -5,6 +5,9 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Devices** (`AgentOptions.Devices`, gofilament's `pkg/devices`) for resellers and distributors: printers, scanners and
+  tills in stock, which customer (a distributor's: reseller) has which, repairs, and until when the warranty runs. In *My
+  team* it is the new area `devices`. See [docs/partners.md](docs/partners.md#devices).
 - **Ready-made setups for new customers** (`AgentOptions.Setups`): *New customer* and the AI tool `customers_create` ask
   what kind of shop it is, and your `ProvisionCustomer` gets it as `NewCustomer.Setup`.
 - **A list of leads from Excel or CSV** with *Import* on Leads (gofilament's `pkg/leads`), and `note` in `leads_add`.

@@ -14,6 +14,7 @@ import (
 	"github.com/golaravel/gofilament/pkg/brandstudio"
 	"github.com/golaravel/gofilament/pkg/campaigns"
 	"github.com/golaravel/gofilament/pkg/costs"
+	"github.com/golaravel/gofilament/pkg/devices"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/goals"
@@ -104,6 +105,12 @@ type AgentOptions struct {
 	// Unpaid: engine.UnpaidDays, and unpaid leave is off the salary. nil: no
 	// such screens.
 	Plan *planner.Config
+	// Devices adds the printers, scanners and tills a reseller or distributor
+	// sells or lends, and which customer has which (gofilament's pkg/devices).
+	// Agents have no such screens. Only Devices is required: the owner is the
+	// partner's org, and the customers come from the partner. nil: no such
+	// screens.
+	Devices *devices.Config
 	// SalesKit adds messages, presentations and price sheets to sell with,
 	// with the partner's own link and prices in them. nil: no such screen.
 	SalesKit *SalesKitOptions
