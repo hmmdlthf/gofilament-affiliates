@@ -5,6 +5,9 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ## [Unreleased]
 
 ### Added
+- **Ready-made setups for new customers** (`AgentOptions.Setups`): *New customer* and the AI tool `customers_create` ask
+  what kind of shop it is, and your `ProvisionCustomer` gets it as `NewCustomer.Setup`.
+- **A list of leads from Excel or CSV** with *Import* on Leads (gofilament's `pkg/leads`), and `note` in `leads_add`.
 - **Lists for the funds and the tax office, and gratuity** among the salaries of `AgentOptions.Salaries`: who is in each
   month's contributions and tax, half-yearly and yearly lists, and what employees get when they leave. They are in the
   team area `salaries` and on *My team* in the side menu.

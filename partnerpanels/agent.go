@@ -50,6 +50,10 @@ type AgentOptions struct {
 	// Currency is the currency offered first when a partner sets up how it
 	// is paid (default USD).
 	Currency string
+	// Setups are the ready-made setups a reseller's new customer can start
+	// with, such as one for each kind of shop. The app's ProvisionCustomer
+	// gets the Key as NewCustomer.Setup. nil: it isn't asked.
+	Setups []Setup
 	// Themes lets partners choose how their panel looks, and resellers and
 	// distributors how their customers' and resellers' panels look. nil:
 	// no such screens.
@@ -126,6 +130,9 @@ type AgentOptions struct {
 	// agent: the panel is an agent's, who bills nobody.
 	agent bool
 }
+
+// Setup is a ready-made setup for a new customer.
+type Setup struct{ Key, Name string }
 
 // AgentResources are an agent's (or any partner's) own screens.
 type AgentResources struct {

@@ -122,20 +122,28 @@ func customerManageTools(m *partners.Manager, o AgentOptions, to ToolOptions, gr
 		return int(n), nil
 	}
 
+	create := map[string]mcp.Schema{
+		"name":     mcp.String("The company's name"),
+		"email":    mcp.String("The owner's email address, as the user gave it"),
+		"country":  mcp.String("Two-letter country code, e.g. LK"),
+		"currency": mcp.String("Three-letter billing currency, e.g. LKR"),
+		"tax_id":   mcp.String("Tax number for invoices"),
+		"address":  mcp.String("Address for invoices"),
+	}
+	if len(o.Setups) > 0 {
+		var kinds []string
+		for _, x := range o.Setups {
+			kinds = append(kinds, x.Key+" ("+x.Name+")")
+		}
+		create["setup"] = mcp.String("What kind of shop it is, so it starts with the product categories and settings of one: " + strings.Join(kinds, ", "))
+	}
 	return []mcp.Tool{
 		{
 			Name: "customers_create", Title: "Create a customer", Group: group, Ability: to.change("partner-customers.create"), Allow: reseller,
 			Description: "Creates a new customer's workspace, with you as their partner, and emails the owner a link to choose a password. " +
 				"It has no plan yet: order one with customers_order. For a company that already has a workspace use customers_invite. " +
 				"Returns the workspace key.",
-			Input: mcp.Object(map[string]mcp.Schema{
-				"name":     mcp.String("The company's name"),
-				"email":    mcp.String("The owner's email address, as the user gave it"),
-				"country":  mcp.String("Two-letter country code, e.g. LK"),
-				"currency": mcp.String("Three-letter billing currency, e.g. LKR"),
-				"tax_id":   mcp.String("Tax number for invoices"),
-				"address":  mcp.String("Address for invoices"),
-			}, "name", "email"),
+			Input:       mcp.Object(create, "name", "email"),
 			Annotations: changeTool,
 			Summary: func(a mcp.Args) string {
 				return fmt.Sprintf("Create a workspace for %s and email %s", a.String("name"), a.String("email"))
@@ -148,8 +156,12 @@ func customerManageTools(m *partners.Manager, o AgentOptions, to ToolOptions, gr
 				if bad != nil {
 					return *bad, nil
 				}
+				if x := a.String("setup"); x != "" && !slices.ContainsFunc(o.Setups, func(s Setup) bool { return s.Key == x }) {
+					return mcp.Error("There is no setup \"" + x + "\"."), nil
+				}
 				_, at, err := m.CreateCustomer(ctx, p.ID, partners.NewCustomer{Name: a.String("name"), Email: a.String("email"),
-					Country: a.String("country"), Currency: a.String("currency"), TaxID: a.String("tax_id"), Address: a.String("address"), By: o.toolMe(ctx)})
+					Country: a.String("country"), Currency: a.String("currency"), TaxID: a.String("tax_id"), Address: a.String("address"),
+					Setup: a.String("setup"), By: o.toolMe(ctx)})
 				if err != nil {
 					return toolErr(err), nil
 				}

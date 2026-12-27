@@ -526,7 +526,8 @@ The platform bills the customer at list price. The reseller manages the customer
   - Until it accepts, the reseller can't see the customer or order for it.
   - Accepting makes the reseller its partner of record. A reseller replaces an agent, and a customer that already has a reseller is refused. To take over another reseller's customer, use a transfer (section 9).
 - **Creating a customer** (*Customers → New*, `CreateCustomer`):
-  - Your `Options.ProvisionCustomer` makes the tenant and its first user.
+  - Your `Options.ProvisionCustomer` makes the tenant and its first user. With `partnerpanels.AgentOptions.Setups` the
+    form also asks for a ready-made setup, such as the kind of shop, and passes its key as `NewCustomer.Setup`.
   - The module adds the billing customer, and the reseller becomes its partner right away.
 
 ### Ordering

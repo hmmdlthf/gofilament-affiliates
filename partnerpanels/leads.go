@@ -462,6 +462,7 @@ func leadTools(m *partners.Manager, o AgentOptions, to ToolOptions, group string
 				"worth":         mcp.String("What it is worth when they say yes, e.g. 5000.00, in the partner's currency"),
 				"follow_up":     mcp.String("Day to get back to them, YYYY-MM-DD"),
 				"follow_up_for": mcp.String("What for, e.g. Show the demo"),
+				"note":          mcp.String("What is known about them already"),
 			}), "name"),
 			Summary: func(a mcp.Args) string { return "Add the lead " + a.String("name") },
 			Handle: func(ctx context.Context, _ *mcp.Caller, a mcp.Args) (mcp.Result, error) {
@@ -470,7 +471,8 @@ func leadTools(m *partners.Manager, o AgentOptions, to ToolOptions, group string
 					return *bad, nil
 				}
 				l := talks.Lead{Name: a.String("name"), Contact: a.String("contact"), Phone: a.String("phone"), Email: a.String("email"), Place: a.String("place"),
-					Business: a.String("business"), Source: a.String("source"), NextAt: a.String("follow_up"), Next: a.String("follow_up_for")}
+					Business: a.String("business"), Source: a.String("source"), NextAt: a.String("follow_up"), Next: a.String("follow_up_for"),
+					Log: []talks.Entry{{Text: a.String("note")}}}
 				if w := strings.ReplaceAll(strings.TrimSpace(a.String("worth")), ",", ""); w != "" {
 					l.Currency = payment.Pick(o.Currency, "USD")
 					n, err := strconv.ParseFloat(w, 64)

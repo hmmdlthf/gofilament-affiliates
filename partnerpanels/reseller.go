@@ -338,13 +338,13 @@ func resellerCustomers(m *partners.Manager, o AgentOptions, group string) *filam
 	})
 	res.Form(func(f *forms.Form) *forms.Form {
 		return f.Schema(forms.Section("New customer").Description("Creates the customer's account. You become their partner and can order for them.").
-			Columns(2).Schema(
+			Columns(2).Schema(append([]forms.Component{
 			forms.TextInput("name").Label("Company").Required(),
-			forms.TextInput("email").Label("Admin email").Email().Required(),
+			forms.TextInput("email").Label("Admin email").Email().Required()}, append(o.setupField(),
 			forms.TextInput("country").Label("Country (2 letters)"),
 			forms.TextInput("currency").Label("Currency").Default("USD"),
 			forms.TextInput("tax_id").Label("Tax ID"),
-			forms.Textarea("address").Label("Address"),
+			forms.Textarea("address").Label("Address"))...)...,
 		))
 	})
 	res.Infolist(func(i *infolists.Infolist) *infolists.Infolist {
@@ -363,7 +363,8 @@ func resellerCustomers(m *partners.Manager, o AgentOptions, group string) *filam
 			return errNoPartner
 		}
 		_, _, err = m.CreateCustomer(ctx.GoContext(), p.ID, partners.NewCustomer{Name: str(data["name"]), Email: str(data["email"]),
-			Country: str(data["country"]), Currency: str(data["currency"]), TaxID: str(data["tax_id"]), Address: str(data["address"]), By: o.Team.me(ctx)})
+			Country: str(data["country"]), Currency: str(data["currency"]), TaxID: str(data["tax_id"]), Address: str(data["address"]),
+			Setup: str(data["setup"]), By: o.Team.me(ctx)})
 		if err != nil {
 			return pFieldErr("email", err)
 		}
@@ -419,6 +420,19 @@ func resellerCustomers(m *partners.Manager, o AgentOptions, group string) *filam
 		return r, nil
 	})
 	return res
+}
+
+// setupField asks what kind of shop a new customer has.
+func (o AgentOptions) setupField() []forms.Component {
+	if len(o.Setups) == 0 {
+		return nil
+	}
+	list := make([]forms.Option, len(o.Setups))
+	for i, x := range o.Setups {
+		list[i] = forms.Option{Value: x.Key, Label: x.Name}
+	}
+	return []forms.Component{help(forms.Select("setup").Label("Kind of shop").OptionList(list...),
+		"It starts with the product categories and settings of such a shop. They can change everything.")}
 }
 
 // CustomerInviteRow is a reseller's invitation to a customer.

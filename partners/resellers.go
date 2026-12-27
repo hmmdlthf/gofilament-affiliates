@@ -278,6 +278,9 @@ type NewCustomer struct {
 	Address  string
 	TaxID    string
 	Currency string
+	// Setup is the ready-made setup the customer starts with, one of the
+	// app's (partnerpanels.AgentOptions.Setups). "": none.
+	Setup string
 	// By is who in the reseller's team creates it: they look after the
 	// customer, unless it was someone's lead.
 	By Carer
