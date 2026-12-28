@@ -296,10 +296,13 @@ func validMode(m BillingMode) bool {
 type SellPrice struct {
 	// Amount per unit and period, and the setup fee, in minor units of the
 	// price's currency, before tax.
-	Amount   int64     `json:"amount"`
-	SetupFee int64     `json:"setup_fee"`
-	At       time.Time `json:"at"`
-	By       string    `json:"by,omitempty"`
+	Amount   int64 `json:"amount"`
+	SetupFee int64 `json:"setup_fee"`
+	// OwnSetupFee: a custom agent set the setup fee itself. Otherwise its
+	// customers pay the platform's, whatever SetupFee says.
+	OwnSetupFee bool      `json:"own_setup_fee,omitempty"`
+	At          time.Time `json:"at"`
+	By          string    `json:"by,omitempty"`
 }
 
 // CustomerPrice is a step in a reseller's prices for one customer. Each

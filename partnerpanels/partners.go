@@ -773,7 +773,8 @@ func partnersResource(m *partners.Manager) *filament.BaseResource[*PartnerRow] {
 			),
 			forms.Section("Rates").Description("Fixed rates replace the tier's and the program's, and don't change with the tier. A partner that has signed an agreement is asked to accept the new rates (and is restricted if it hasn't by the deadline); they apply to invoices issued after it accepts. Otherwise they apply at once.").Columns(3).Schema(
 				forms.Toggle("terms_fixed").Label("Fixed rates"),
-				forms.TextInput("terms_setup_rate_pct").Label("Setup fee rate (%)"),
+				forms.TextInput("terms_setup_rate_pct").Label("Setup fee rate (%)").
+					HelperText("A custom partner at 100 keeps the whole setup fee and sets it itself."),
 				forms.TextInput("terms_monthly_rate_pct").Label("Monthly rate (%)"),
 			),
 			forms.Section("Tax on its own invoices").Description("Partner-billed resellers and distributors.").Columns(3).Schema(taxFields()...),
@@ -909,7 +910,7 @@ func offerFields(m *partners.Manager, asOffered bool) []forms.Component {
 		maxRateField(),
 		termsSel,
 		help(forms.Select("tier_id").Label("Tier"), "Blank: the kind's lowest tier."+blank).OptionsUsing(tierOptions(m, "")),
-		forms.TextInput("setup_rate_pct").Label("Setup fee rate (%)").HelperText("Fixed rates only." + blank),
+		forms.TextInput("setup_rate_pct").Label("Setup fee rate (%)").HelperText("Fixed rates only. A custom partner at 100 keeps the whole setup fee and sets it itself." + blank),
 		forms.TextInput("monthly_rate_pct").Label("Monthly rate (%)").HelperText("Fixed rates only." + blank),
 		help(forms.Select("billing_mode").Label("Billing (resellers)").Options(billingModes), "Blank: we bill the customer."+blank),
 		help(forms.Select("program_id").Label("Commission program (agents)"), "Blank: the default program."+blank).

@@ -22,6 +22,9 @@ import (
 // 2,000 is kept, so selling at 10,000 earns 8,000, or 6,500 with a cap of
 // 65%. At the platform's own price both kinds earn the same.
 //
+// An agent whose rate on setup fees is 100% keeps them whole, so it sets them
+// too (SetAgentPrice): any amount, below the platform's as well.
+//
 // What is kept is the platform's business: it is never part of what a
 // partner is shown, and callers must not send it to one.
 
@@ -94,6 +97,43 @@ func errBelowList(price *billing.Price) error {
 	return fmt.Errorf("%w: the price can't be below our price of %s", ErrInvalid, payment.FormatMoney(price.Amount, price.Currency))
 }
 
+// allSetup reports whether the rates leave the platform nothing of a setup fee.
+func (r Rates) allSetup() bool { return !r.Flat && r.Setup == 10000 }
+
+// SetsSetupFee reports whether p is a custom agent that sets the setup fee of
+// price: it does while it earns all of it.
+func (m *Manager) SetsSetupFee(ctx context.Context, p *Partner, price *billing.Price) bool {
+	if !p.OwnPrices() || price.Collection == billing.CollectGateway {
+		return false
+	}
+	prog, _ := m.programOf(ctx, p)
+	r, ok := m.ratesFor(ctx, p, prog, price.PlanID, m.now())
+	return ok && r.allSetup()
+}
+
+// AgentSetupFee is the setup fee a new customer that comes by agent p's link
+// or code pays for price now, and whether p set it (else it is the platform's).
+func (m *Manager) AgentSetupFee(ctx context.Context, p *Partner, price *billing.Price) (fee int64, own bool) {
+	if h := p.SellPrices[price.ID]; len(h) > 0 && h[len(h)-1].OwnSetupFee && m.SetsSetupFee(ctx, p, price) {
+		return h[len(h)-1].SetupFee, true
+	}
+	return price.SetupFee, false
+}
+
+// setupFeeFor is the setup fee agent p had set for price when s began. A
+// customer never owes one that was set or raised after it signed up.
+func setupFeeFor(p *Partner, s *billing.Subscription, price *billing.Price, at time.Time) (fee int64, own bool) {
+	if !s.CreatedAt.IsZero() {
+		at = s.CreatedAt
+	}
+	for _, st := range p.SellPrices[price.ID] {
+		if !st.At.After(at) {
+			fee, own = st.SetupFee, st.OwnSetupFee
+		}
+	}
+	return fee, own
+}
+
 // on is what the rates earn on a monthly amount.
 func (r Rates) on(amount int64, currency string) int64 {
 	if !r.Flat {
@@ -118,13 +158,18 @@ func ownPriceEarns(amount, kept, regular int64, maxRate int) int64 {
 // customAgentPricer bills a customer that came by a custom agent's link or
 // code at the agent's price. What it hasn't priced above the platform's is
 // billed as for anyone, offers included, and an offer the customer holds
-// runs its months first. The setup fee stays the platform's.
+// runs its months first. The setup fee stays the platform's unless the agent
+// earns all of it and set its own.
 func (m *Manager) customAgentPricer(ctx context.Context, p *Partner, a *Attribution, s *billing.Subscription, price *billing.Price, at time.Time) (billing.PriceOverride, bool) {
 	if _, held := s.Offer.PriceAt(price.ID, at); held {
 		return billing.PriceOverride{}, false
 	}
-	sp, ok := m.SellPriceAt(ctx, p, s, price, at)
-	if !ok || sp.Amount <= price.Amount {
+	amount, fee := price.Amount, price.SetupFee
+	if sp, ok := m.SellPriceAt(ctx, p, s, price, at); ok {
+		amount = max(amount, sp.Amount)
+	}
+	own, ownFee := setupFeeFor(p, s, price, at)
+	if amount == price.Amount && !ownFee {
 		return billing.PriceOverride{}, false
 	}
 	prog, err := m.Program(ctx, a.ProgramID)
@@ -135,7 +180,12 @@ func (m *Manager) customAgentPricer(ctx context.Context, p *Partner, a *Attribut
 	if !ok {
 		return billing.PriceOverride{}, false // the plan earns it nothing
 	}
-	return billing.PriceOverride{Amount: sp.Amount, SetupFee: price.SetupFee, Cost: price.Amount - r.on(price.Amount, price.Currency),
+	if ownFee && r.allSetup() {
+		fee = own
+	} else if amount == price.Amount {
+		return billing.PriceOverride{}, false
+	}
+	return billing.PriceOverride{Amount: amount, SetupFee: fee, Cost: price.Amount - r.on(price.Amount, price.Currency),
 		Note: "Price agreed with your partner, " + p.Name + "."}, true
 }
 
@@ -183,8 +233,23 @@ func (m *Manager) AgentPrice(p *Partner, price *billing.Price) int64 {
 	return price.Amount
 }
 
-// setAgentPrice is SetSellPrice for a custom agent.
-func (m *Manager) setAgentPrice(ctx context.Context, p *Partner, price *billing.Price, amount int64, by string) (*Partner, error) {
+// SetAgentPrice sets what the customers of custom agent partnerID pay for a
+// price: amount per period, not below the platform's, and the one-time setup
+// fee, before tax. A nil setupFee is the platform's; only an agent that earns
+// all of a setup fee sets its own (SetsSetupFee), and it is for customers who
+// sign up from now on.
+func (m *Manager) SetAgentPrice(ctx context.Context, partnerID, priceID string, amount int64, setupFee *int64, by string) (*Partner, error) {
+	p, price, err := m.sellable(ctx, partnerID, priceID)
+	if err != nil {
+		return nil, err
+	}
+	if p.Kind != Agent {
+		return nil, fmt.Errorf("%w: only agents have these prices", ErrInvalid)
+	}
+	return m.setAgentPrice(ctx, p, price, amount, setupFee, by)
+}
+
+func (m *Manager) setAgentPrice(ctx context.Context, p *Partner, price *billing.Price, amount int64, setupFee *int64, by string) (*Partner, error) {
 	prog, _ := m.programOf(ctx, p)
 	if _, ok := m.ratesFor(ctx, p, prog, price.PlanID, m.now()); !ok {
 		return nil, fmt.Errorf("%w: your program doesn't pay on this plan", ErrInvalid)
@@ -192,7 +257,17 @@ func (m *Manager) setAgentPrice(ctx context.Context, p *Partner, price *billing.
 	if amount < price.Amount {
 		return nil, errBelowList(price)
 	}
-	return m.addSellPrice(ctx, p, price, SellPrice{Amount: amount, SetupFee: price.SetupFee, At: m.now(), By: by})
+	step := SellPrice{Amount: amount, SetupFee: price.SetupFee, At: m.now(), By: by}
+	if setupFee != nil {
+		if *setupFee < 0 {
+			return nil, fmt.Errorf("%w: a setup fee can't be negative", ErrInvalid)
+		}
+		if !m.SetsSetupFee(ctx, p, price) {
+			return nil, fmt.Errorf("%w: the setup fee is ours", ErrInvalid)
+		}
+		step.SetupFee, step.OwnSetupFee = *setupFee, true
+	}
+	return m.addSellPrice(ctx, p, price, step)
 }
 
 // SetAgentMaxRate sets the most of its price agent partnerID earns when it
@@ -218,6 +293,9 @@ func (m *Manager) SetAgentMaxRate(ctx context.Context, partnerID string, maxRate
 		return nil
 	})
 }
+
+// ownSetupText says that a custom agent sets the setup fee.
+const ownSetupText = " You also set the one-time setup fee and keep all of it."
 
 // ownPriceText says what a custom agent earns, without how it is worked out.
 func ownPriceText(maxRate int) string {

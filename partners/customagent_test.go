@@ -407,3 +407,149 @@ func TestReferralKnownOnTheFirstPage(t *testing.T) {
 		t.Error("another cookie was lost")
 	}
 }
+
+// keepsSetup is a custom agent approved on fixed rates of 100% of setup fees
+// and 10% of the rest, as staff do it in the approval form.
+func (w *world) keepsSetup(setupRate int) *partners.Partner {
+	w.t.Helper()
+	ctx, m := context.Background(), w.m
+	p := w.custom("Nimal", 0)
+	p, err := m.SetTerms(ctx, p.ID, &partners.Terms{SetupRate: setupRate, MonthlyRate: 1000}, "staff")
+	w.ok(err)
+	if p.Proposal != nil {
+		_, err = m.Accept(ctx, p.ID, p.Proposal.AgreementID, partners.AcceptInfo{UserID: "u1"})
+		w.ok(err)
+	}
+	p, err = m.SetAgentMaxRate(ctx, p.ID, 10000, "staff")
+	w.ok(err)
+	return p
+}
+
+func TestCustomAgentSetsTheSetupFee(t *testing.T) {
+	w := newWorld(t)
+	ctx, m := context.Background(), w.m
+	price, err := w.b.Price(ctx, "pro_usd")
+	w.ok(err)
+	price.SetupFee = 700 // ours
+	p := w.keepsSetup(10000)
+	fee := func(s *billing.Subscription) int64 {
+		t.Helper()
+		if o, ok := w.b.pricer(ctx, s, price, w.now); ok {
+			return o.SetupFee
+		}
+		return price.SetupFee
+	}
+	set := func(amount int64, setup *int64) {
+		t.Helper()
+		w.now = w.now.Add(time.Hour)
+		var err error
+		p, err = m.SetAgentPrice(ctx, p.ID, "pro_usd", amount, setup, "partner")
+		w.ok(err)
+		w.now = w.now.Add(time.Hour)
+	}
+	if !m.SetsSetupFee(ctx, p, price) {
+		t.Fatal("earns all of the setup fee and can't set it")
+	}
+	if n, own := m.AgentSetupFee(ctx, p, price); n != 700 || own {
+		t.Fatalf("before it sets one: %d %v", n, own)
+	}
+	before := w.shop(p, "before", partners.SourceLink)
+	n := int64(5000)
+	set(10000, &n) // at our monthly price, with a setup fee
+	if got, own := m.AgentSetupFee(ctx, p, price); got != 5000 || !own {
+		t.Fatalf("shows %d %v", got, own)
+	}
+	if got := fee(before); got != 700 {
+		t.Errorf("a customer from before the fee owes %d", got)
+	}
+	s := w.shop(p, "cafe", partners.SourceLink)
+	o, ok := w.b.pricer(ctx, s, price, w.now)
+	if !ok || o.Amount != 10000 || o.SetupFee != 5000 {
+		t.Fatalf("billed %+v", o)
+	}
+	// a price change on its own keeps the fee
+	w.now = w.now.Add(time.Hour)
+	p, err = m.SetSellPrice(ctx, p.ID, "pro_usd", 40000, 0, "partner")
+	w.ok(err)
+	if got, own := m.AgentSetupFee(ctx, p, price); got != 5000 || !own {
+		t.Errorf("a new price changed the setup fee to %d", got)
+	}
+	offers, err := m.PlanOffers(ctx, p)
+	w.ok(err)
+	if len(offers) != 1 || offers[0].Amount != 40000 || offers[0].SetupFee != 5000 {
+		t.Errorf("offers %+v", offers)
+	}
+	// a raise is for new customers, with no end to it
+	n = 9000
+	set(40000, &n)
+	w.now = w.now.AddDate(0, 6, 0)
+	if got := fee(s); got != 5000 {
+		t.Errorf("a customer from before the raise owes %d", got)
+	}
+	if got := fee(w.shop(p, "late", partners.SourceCode)); got != 9000 {
+		t.Errorf("a new customer owes %d", got)
+	}
+	n = 0 // below ours: all of it is the agent's to give away
+	set(40000, &n)
+	if got := fee(w.shop(p, "free", partners.SourceCode)); got != 0 {
+		t.Errorf("a free setup costs %d", got)
+	}
+	set(40000, nil)
+	if got := fee(w.shop(p, "ours", partners.SourceCode)); got != 700 {
+		t.Errorf("back to our setup fee: %d", got)
+	}
+	n = -1
+	if _, err := m.SetAgentPrice(ctx, p.ID, "pro_usd", 40000, &n, "partner"); err == nil {
+		t.Error("took a negative fee")
+	}
+
+	// once we take part of it, the fee is ours again
+	n = 5000
+	set(40000, &n)
+	s = w.shop(p, "shared", partners.SourceLink)
+	if got := fee(s); got != 5000 {
+		t.Fatalf("owes %d", got)
+	}
+	p, err = m.SetTerms(ctx, p.ID, &partners.Terms{SetupRate: 2000, MonthlyRate: 1000}, "staff")
+	w.ok(err)
+	if p.Proposal != nil {
+		_, err = m.Accept(ctx, p.ID, p.Proposal.AgreementID, partners.AcceptInfo{UserID: "u1"})
+		w.ok(err)
+		p, err = m.Partner(ctx, p.ID)
+		w.ok(err)
+	}
+	if got, own := m.AgentSetupFee(ctx, p, price); own || got != 700 || fee(s) != 700 {
+		t.Errorf("shows %d and bills %d on a 20%% share", got, fee(s))
+	}
+	if _, err := m.SetAgentPrice(ctx, p.ID, "pro_usd", 40000, &n, "partner"); err == nil {
+		t.Error("an agent on a 20% share set the fee")
+	}
+}
+
+// The whole setup fee is the agent's, next to what it earns of its price.
+func TestCustomAgentEarnsItsSetupFee(t *testing.T) {
+	w := newWorld(t)
+	ctx, m := context.Background(), w.m
+	p := w.keepsSetup(10000)
+	s := w.shop(p, "cafe", partners.SourceLink)
+	ictx := invoice.ForPlatform(ctx)
+	inv, err := w.b.inv.CreateDraft(ictx, invoice.Invoice{IssuerID: w.b.issuer, Currency: "USD", Customer: invoice.Party{Name: "C"},
+		Lines: []invoice.Line{{Description: "Pro", Amount: 40000, Meta: map[string]string{billing.LineCost: "9000"}},
+			{Description: "Setup fee", Amount: 5000, Meta: map[string]string{"fee": billing.FeeSetup}}},
+		Meta: map[string]string{billing.MetaCustomer: s.CustomerID, billing.MetaSubscription: s.ID}})
+	w.ok(err)
+	inv, err = w.b.inv.Finalize(ictx, inv.ID)
+	w.ok(err)
+	w.payInvoice(inv.ID)
+	if got := w.earned(p, "cafe"); got.SetupAmount != 5000 || got.Amount != 31000+5000 {
+		t.Errorf("earned %d, of it %d on the setup fee", got.Amount, got.SetupAmount)
+	}
+	offer := &partners.Offer{BillingMode: partners.PartnerPrice, Terms: &partners.Terms{SetupRate: 10000, MonthlyRate: 1000}}
+	if text := m.OfferText(ctx, partners.Agent, offer); !strings.Contains(text, "set the one-time setup fee and keep all of it") {
+		t.Errorf("offer: %s", text)
+	}
+	offer.Terms.SetupRate = 2000
+	if text := m.OfferText(ctx, partners.Agent, offer); strings.Contains(text, "setup fee") {
+		t.Errorf("offer: %s", text)
+	}
+}
