@@ -32,6 +32,10 @@ type ProgramRow struct {
 	// Terms are the affiliate terms (Markdown); TermsVersion their version.
 	Terms        string `json:"terms"`
 	TermsVersion int    `json:"terms_version"`
+	// SignInURL is where affiliates sign in; JoinURL is the application page
+	// (empty while the program is by invitation only).
+	SignInURL string `json:"sign_in_url,omitempty"`
+	JoinURL   string `json:"join_url,omitempty"`
 }
 
 // PlanRow is a commission plan, as the screen shows it.
@@ -49,7 +53,10 @@ func programResource(m *affiliates.Manager, o Options) *filament.BaseResource[*P
 	row := func(p *affiliates.Program) *ProgramRow {
 		r := &ProgramRow{ID: "program", Name: p.Name, Currency: p.Currency, JoinMode: string(p.JoinMode), HoldDays: p.HoldDays, Mask: p.MaskCustomerNames,
 			EarnOn: string(p.EarnOn), Touch: string(p.Touch), Window: p.WindowDays, Coupon: string(p.Coupon.Type), Saved: "Yes",
-			Notify: strings.Join(p.NotifyEmails, ", "), Terms: p.Terms, TermsVersion: p.TermsVersion}
+			Notify: strings.Join(p.NotifyEmails, ", "), Terms: p.Terms, TermsVersion: p.TermsVersion, SignInURL: m.SignInURL(p.TenantID)}
+		if p.JoinMode != affiliates.JoinInvite {
+			r.JoinURL = m.JoinURL(p.TenantID)
+		}
 		if !p.Saved {
 			r.Saved = "Not yet: these are the defaults"
 		}
@@ -74,6 +81,8 @@ func programResource(m *affiliates.Manager, o Options) *filament.BaseResource[*P
 	res.Table(func(t *tables.Table[*ProgramRow]) *tables.Table[*ProgramRow] {
 		return t.Columns(
 			tables.TextColumn[*ProgramRow]("name").Label("Program").Weight("bold"),
+			tables.TextColumn[*ProgramRow]("sign_in_url").Label("Affiliates sign in at").Copyable(),
+			tables.TextColumn[*ProgramRow]("join_url").Label("Application page").Copyable(),
 			tables.TextColumn[*ProgramRow]("currency").Label("Currency"),
 			tables.TextColumn[*ProgramRow]("join_mode").Label("Joining"),
 			tables.TextColumn[*ProgramRow]("hold_days").Label("Hold (days)"),

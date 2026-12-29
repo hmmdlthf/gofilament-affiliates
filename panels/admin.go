@@ -31,6 +31,9 @@ type AdminResources struct {
 	Invitations *filament.BaseResource[*InvitationRow]
 	Attention   *filament.BaseResource[*AttentionRow]
 	Stats       *widgets.StatsOverviewWidget
+	// PlanWarning is on the dashboard while affiliates earn nothing because
+	// there is no commission plan, for users who may see Attention.
+	PlanWarning *widgets.BannerWidget
 	// MCP are the screens' AI tools for MCPOptions.Providers:
 	// affiliates_list and affiliate_payouts_list, read-only, each listed
 	// only to users who may list its screen (CanViewAny).
@@ -100,9 +103,25 @@ func Admin(p *filament.Panel, m *affiliates.Manager, opts ...Options) AdminResou
 		Invitations: invitationsResource(m, o), Attention: attentionResource(m, o)}
 	p.Resource(r.Attention).Resource(r.Invitations).Resource(r.Affiliates).Resource(r.Commissions).Resource(r.Codes).Resource(r.Payouts).
 		Resource(r.Plans).Resource(r.Tiers).Resource(r.Campaigns).Resource(r.Products).Resource(r.Program)
-	p.Widgets(r.Stats)
+	r.PlanWarning = planWarning(m, o, r.Attention)
+	p.Widgets(r.PlanWarning, r.Stats)
 	r.MCP = adminTools(m, o, r)
 	return r
+}
+
+func planWarning(m *affiliates.Manager, o Options, attention *filament.BaseResource[*AttentionRow]) *widgets.BannerWidget {
+	w := widgets.NewBannerWidget("Your affiliates earn nothing yet",
+		"There is no commission plan, so their sales earn nothing. Add one under Commission plans and make it the default.").
+		Icon("heroicon-exclamation-triangle")
+	w.SetID("affiliate-plan-warning")
+	w.VisibleWhen(func(ctx *filament.Context) bool {
+		if !attention.CanViewAnyRecords(ctx) {
+			return false
+		}
+		missing, err := m.MissingPlan(o.scoped(ctx))
+		return err == nil && missing
+	})
+	return w
 }
 
 func statsWidget(m *affiliates.Manager, o Options) *widgets.StatsOverviewWidget {
@@ -546,7 +565,7 @@ func codesResource(m *affiliates.Manager, o Options) *filament.BaseResource[*Adm
 					names[cd.AffiliateID] = a.Name
 				}
 			}
-			out[i] = &AdminCodeRow{ID: cd.ID, Code: cd.Code, Affiliate: names[cd.AffiliateID], Label: cd.Label, Link: m.ReferralLink(cd.Code),
+			out[i] = &AdminCodeRow{ID: cd.ID, Code: cd.Code, Affiliate: names[cd.AffiliateID], Label: cd.Label, Link: m.CodeLink(cd),
 				Clicks: cd.Clicks, Signups: cd.Signups, State: map[bool]string{true: "Active", false: "Off"}[cd.Active], active: cd.Active}
 		}
 		return out, n, nil
@@ -558,7 +577,7 @@ func codesResource(m *affiliates.Manager, o Options) *filament.BaseResource[*Adm
 		}
 		for _, cd := range rows {
 			if cd.ID == id {
-				return &AdminCodeRow{ID: cd.ID, Code: cd.Code, Label: cd.Label, Link: m.ReferralLink(cd.Code), Clicks: cd.Clicks, Signups: cd.Signups,
+				return &AdminCodeRow{ID: cd.ID, Code: cd.Code, Label: cd.Label, Link: m.CodeLink(cd), Clicks: cd.Clicks, Signups: cd.Signups,
 					State: map[bool]string{true: "Active", false: "Off"}[cd.Active], active: cd.Active}, nil
 			}
 		}

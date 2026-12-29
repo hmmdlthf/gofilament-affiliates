@@ -4,7 +4,16 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 
 ## [Unreleased]
 
+### Fixed
+- The portal's sign-in screen offers sign-up only while the program takes applications.
+
 ### Added
+- **Links on each tenant's own site** (`affiliates.Options.SiteURL`): referral links and QR codes, the sales kit's link,
+  invitations, `?to=` and the landing page use the tenant's host instead of `BaseURL`. Without it nothing changes. New:
+  `CodeLink`, `SignInURL`, `JoinURL`. `ReferralLink` and `InviteURL` stay on `BaseURL`; use `CodeLink` and `InviteLink`.
+- **A warning when there is no commission plan**: on the dashboard (`AdminResources.PlanWarning`) and in *Needs attention*,
+  while affiliates or invitations have no plan and none is the default. New: `Manager.MissingPlan`, attention kind `no_plan`.
+- *Program settings* lists where affiliates sign in and, while the program is open, the application page, to copy.
 - **Looks for partners' pages, and pages made with their own AI** (`MarketingOptions.Pages`): looks, parts, photos and a
   language on *My page*, the screen *Pages from my AI* with prompts to copy, the page at the front of the partner's own domain
   (`Marketing.Front`), and `Marketing.Review` for your staff to take a page down. An AI app that a partner connected can put a

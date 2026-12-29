@@ -24,8 +24,8 @@ type PortalOptions struct {
 	// SendResetLink mails a password reset link to an affiliate. Without it
 	// the forgot-password screen is off.
 	SendResetLink func(ctx *filament.Context, a *affiliates.Affiliate, link string) error
-	// Registration turns on the panel's sign-up screen (the program must be
-	// open). New affiliates are applications until the business approves
+	// Registration turns on the panel's sign-up screen, offered only while
+	// the program is open to applications. New affiliates are applications until the business approves
 	// them, and see only their status until then.
 	Registration bool
 	// Sessions, when set, runs the web sign-in on golaravel sessions
@@ -204,7 +204,10 @@ func Portal(p *filament.Panel, m *affiliates.Manager, opts ...PortalOptions) Por
 			}
 			return user(a), nil
 		}
-		p.Registration()
+		p.RegistrationUsing(func(ctx *filament.Context) bool {
+			prog, err := m.Program(o.scoped(ctx))
+			return err == nil && prog.JoinMode != affiliates.JoinInvite
+		})
 	}
 	p.Accounts(acc).Login().Profile()
 	if acc.SendResetLink != nil {
@@ -286,7 +289,7 @@ func myShare(m *affiliates.Manager, o PortalOptions) *widgets.ShareWidget {
 			var out []widgets.ShareItem
 			for _, c := range codes {
 				if c.Active {
-					out = append(out, widgets.ShareItem{Label: pickText(c.Label, c.Code), URL: m.ReferralLink(c.Code), Message: o.ShareMessage,
+					out = append(out, widgets.ShareItem{Label: pickText(c.Label, c.Code), URL: m.CodeLink(c), Message: o.ShareMessage,
 						Subtitle: fmt.Sprintf("%s · %d clicks · %d sign-ups", c.Code, c.Clicks, c.Signups)})
 				}
 			}

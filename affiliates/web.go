@@ -16,10 +16,40 @@ import (
 	"github.com/hmmdlthf/golaravel/pkg/router"
 )
 
-// ReferralLink is the link an affiliate shares for a code.
-func (m *Manager) ReferralLink(code string) string {
-	return m.baseURL + m.refPath + strings.ToUpper(strings.TrimSpace(code))
+// ReferralLink is the link for a code on the app's own address (BaseURL).
+// With Options.SiteURL use CodeLink, which is on the tenant's site.
+func (m *Manager) ReferralLink(code string) string { return m.referralLink("", code) }
+
+// CodeLink is the link an affiliate shares for a code, on its tenant's site.
+func (m *Manager) CodeLink(c *Code) string { return m.referralLink(c.TenantID, c.Code) }
+
+func (m *Manager) referralLink(tenantID, code string) string {
+	return m.site(tenantID) + m.refPath + strings.ToUpper(strings.TrimSpace(code))
 }
+
+// site is the public URL a tenant's routes are served on, without a slash
+// at the end.
+func (m *Manager) site(tenantID string) string {
+	if m.siteURL != nil && tenantID != "" {
+		if u := strings.TrimRight(m.siteURL(tenantID), "/"); u != "" {
+			return u
+		}
+	}
+	return m.baseURL
+}
+
+// SignInURL is where a tenant's affiliates sign in ("" without
+// Options.PortalURL).
+func (m *Manager) SignInURL(tenantID string) string {
+	if strings.HasPrefix(m.portalURL, "/") {
+		return m.site(tenantID) + m.portalURL
+	}
+	return m.portalURL
+}
+
+// JoinURL is a tenant's application page. It answers 404 while the program
+// is by invitation only.
+func (m *Manager) JoinURL(tenantID string) string { return m.site(tenantID) + m.joinPath }
 
 // AccessToken is a signed token for an active affiliate's portal sessions
 // (a panel's TokenValidator reads it back with AffiliateByToken). It lasts
@@ -79,10 +109,14 @@ func (m *Manager) routeCtx(c *gcontext.Context) context.Context {
 
 func (m *Manager) handleReferral(c *gcontext.Context) error {
 	ctx := m.routeCtx(c)
-	to := m.landing
+	site := m.baseURL
+	if s, err := resolve(ctx); err == nil {
+		site = m.site(s.tenant)
+	}
+	to := pick(m.landing, site, "/")
 	if t := c.Request.URL.Query().Get("to"); strings.HasPrefix(t, "/") && !strings.HasPrefix(t, "//") {
 		if u, err := url.Parse(t); err == nil && u.Host == "" {
-			to = strings.TrimRight(m.baseURL, "/") + u.RequestURI()
+			to = site + u.RequestURI()
 		}
 	}
 	if ck, err := m.Click(ctx, c.Param("code")); err == nil {

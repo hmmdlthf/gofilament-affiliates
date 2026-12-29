@@ -62,6 +62,9 @@ m, err := affiliates.New(affiliates.Options{
 	// Signs invitation links and referral cookies.
 	LinkKey: []byte(os.Getenv("AFFILIATE_LINK_KEY")),
 	BaseURL: "https://shop.example.com",
+	// Optional: each tenant's own site, when tenants have their own hosts.
+	// Affiliates then share links to their shop, not to BaseURL.
+	SiteURL: func(tenantID string) string { return "https://" + slugOf(tenantID) + ".example.com" },
 	// Optional: refuse an affiliate's own purchases.
 	IsSelf: func(ctx context.Context, a *affiliates.Affiliate, customerRef, email string) bool {
 		return customers.IsStaffOrOwner(ctx, a.Email, customerRef)

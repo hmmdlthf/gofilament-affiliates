@@ -121,7 +121,7 @@ func (m *Manager) activeEvent(ctx context.Context, a *Affiliate, reason string) 
 		}
 	}
 	if e.Code != "" {
-		e.Link = m.ReferralLink(e.Code)
+		e.Link = m.referralLink(a.TenantID, e.Code)
 	}
 	m.emit(EventAffiliatePrefix+string(Active), a.TenantID, e)
 }
@@ -176,7 +176,8 @@ func (m *Manager) Steps(ctx context.Context, affiliateID string) ([]Step, error)
 
 // Attention is something staff should look at.
 type Attention struct {
-	// Kind is "application", "invite_expiring", "terms" or "payout".
+	// Kind is "application", "invite_expiring", "terms", "payout" or
+	// "no_plan" (no affiliate or invitation, one for all).
 	Kind        string    `json:"kind"`
 	AffiliateID string    `json:"affiliate_id,omitempty"`
 	InviteID    string    `json:"invite_id,omitempty"`
@@ -195,7 +196,55 @@ const (
 	remindTermsAge = 3 * 24 * time.Hour
 )
 
-// NeedsAttention lists applications waiting, invitations expiring within
+// MissingPlan reports whether someone would earn nothing on their sales
+// because there is no commission plan for them: an affiliate or a pending
+// invitation without a plan of their own, while no plan is the default.
+func (m *Manager) MissingPlan(ctx context.Context) (bool, error) {
+	since, err := m.missingPlanSince(ctx)
+	return !since.IsZero(), err
+}
+
+// missingPlanSince is when the first of those joined or was invited (zero:
+// everyone has a plan).
+func (m *Manager) missingPlanSince(ctx context.Context) (time.Time, error) {
+	var since time.Time
+	if _, err := writeTenant(ctx); err != nil {
+		return since, err
+	}
+	if _, err := m.DefaultPlan(ctx); !errors.Is(err, ErrNotFound) {
+		return since, err
+	}
+	first := func(t time.Time) {
+		if since.IsZero() || t.Before(since) {
+			since = t
+		}
+	}
+	for _, st := range []Status{Active, Pending} {
+		list, _, err := find[Affiliate](ctx, m, kindAffiliate, Filter{K2: string(st), PerPage: 500})
+		if err != nil {
+			return time.Time{}, err
+		}
+		for _, a := range list {
+			if _, err := m.planOf(ctx, a); errors.Is(err, ErrNotFound) {
+				first(a.CreatedAt)
+			} else if err != nil {
+				return time.Time{}, err
+			}
+		}
+	}
+	invs, _, err := find[Invite](ctx, m, kindInvite, Filter{K2: string(InvitePending), PerPage: 500})
+	if err != nil {
+		return time.Time{}, err
+	}
+	for _, i := range invs {
+		if i.State(m.now()) == InvitePending && i.PlanID == "" {
+			first(i.CreatedAt)
+		}
+	}
+	return since, nil
+}
+
+// NeedsAttention lists a missing commission plan, applications waiting, invitations expiring within
 // two days, and affiliates active for a week who haven't accepted the
 // terms or added payout details; oldest first.
 func (m *Manager) NeedsAttention(ctx context.Context) ([]Attention, error) {
@@ -241,6 +290,13 @@ func (m *Manager) NeedsAttention(ctx context.Context) ([]Attention, error) {
 		}
 	}
 	slices.SortStableFunc(out, func(x, y Attention) int { return x.Since.Compare(y.Since) })
+	if since, err := m.missingPlanSince(ctx); err != nil {
+		return nil, err
+	} else if !since.IsZero() {
+		// first: it holds back everyone's earnings
+		out = slices.Insert(out, 0, Attention{Kind: "no_plan", Since: since,
+			Text: "Your affiliates' sales earn nothing until you add a commission plan and make it the default"})
+	}
 	return out, nil
 }
 

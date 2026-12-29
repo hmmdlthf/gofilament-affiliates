@@ -220,7 +220,7 @@ func (m *Manager) SalesKit(ctx context.Context, affiliateID, code string) (*Kit,
 		return nil, fmt.Errorf("%w: %s is not one of your active codes", ErrNotFound, want)
 	}
 	if kit.Code != "" {
-		kit.Link = m.ReferralLink(kit.Code)
+		kit.Link = m.referralLink(a.TenantID, kit.Code)
 	}
 	products, err := m.Products(ctx)
 	if err != nil {
