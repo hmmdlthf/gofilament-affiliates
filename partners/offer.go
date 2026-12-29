@@ -236,7 +236,11 @@ func (m *Manager) OfferText(ctx context.Context, kind Kind, o *Offer) string {
 	}
 	switch {
 	case kind == Agent && mode == PartnerPrice:
-		return "You'd set " + ownPriceText(m.offerCap(ctx, o)) + " We bill your customers and pay you your part."
+		text := "You'd set " + ownPriceText(m.offerCap(ctx, o))
+		if r.allSetup() {
+			text += ownSetupText
+		}
+		return text + " We bill your customers and pay you your part."
 	case kind == Agent && r.Flat:
 		return "You'd earn a fixed amount for each paying customer you refer " + on + "."
 	case kind == Agent:

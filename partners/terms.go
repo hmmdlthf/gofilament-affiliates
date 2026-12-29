@@ -177,6 +177,9 @@ func (m *Manager) termsVars(ctx context.Context, p *Partner) map[string]string {
 		prog, _ = m.programOf(ctx, p)
 	}
 	if r, ok := m.ratesFor(ctx, p, prog, "", now); ok && !r.Flat {
+		if p.OwnPrices() && r.allSetup() {
+			v["terms.tier_clause"] += ownSetupText
+		}
 		v["terms.setup_rate"], v["terms.monthly_rate"] = pct(r.Setup), pct(r.Monthly)
 		if p.Kind == Agent {
 			v["commission.rate"] = pct(r.Monthly)

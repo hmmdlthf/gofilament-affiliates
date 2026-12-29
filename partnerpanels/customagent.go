@@ -55,7 +55,11 @@ func agentTypeText(ctx context.Context, m *partners.Manager, p *partners.Partner
 	if !p.OwnPrices() {
 		return "Sells at our prices"
 	}
-	return "Sets its own prices, earns up to " + pct0(m.CustomAgentCap(ctx, p)) + " of them"
+	text := "Sets its own prices, earns up to " + pct0(m.CustomAgentCap(ctx, p)) + " of them"
+	if m.SetsSetupFee(ctx, p, &billing.Price{}) {
+		text += ", and sets its own setup fee"
+	}
+	return text
 }
 
 // agentTypeAction changes an agent between regular and custom, and the most
@@ -101,8 +105,13 @@ type AgentPriceRow struct {
 	Price string `json:"your_price"`
 	Earns string `json:"earns"`
 	Since string `json:"since"`
-	// PriceEdit is the form's value.
+	// Setup is the one-time setup fee its customers pay.
+	Setup string `json:"your_setup"`
+	// The form's values. SetsSetup is "yes" when the partner sets the setup
+	// fee; SetupEdit is empty while it is the platform's.
 	PriceEdit string `json:"price"`
+	SetupEdit string `json:"setup_fee"`
+	SetsSetup string `json:"sets_setup"`
 }
 
 // myAgentPrices is a custom agent's "Your prices" screen: what the customers
@@ -148,6 +157,17 @@ func myAgentPrices(m *partners.Manager, o AgentOptions, group string) *filament.
 				} else {
 					r.Price += " (ours)"
 				}
+				fee, ownFee := m.AgentSetupFee(c, p, pr)
+				r.Setup = "–"
+				if fee > 0 {
+					r.Setup = payment.FormatMoney(fee, pr.Currency)
+				}
+				if ownFee {
+					r.SetupEdit = payment.Decimal(fee, pr.Currency)
+				}
+				if m.SetsSetupFee(c, p, pr) {
+					r.SetsSetup = "yes"
+				}
 				out = append(out, r)
 			}
 		}
@@ -167,15 +187,21 @@ func myAgentPrices(m *partners.Manager, o AgentOptions, group string) *filament.
 			tables.TextColumn[*AgentPriceRow]("list").Label("Our price"),
 			tables.TextColumn[*AgentPriceRow]("your_price").Label("Your price"),
 			tables.TextColumn[*AgentPriceRow]("earns").Label("You earn each time"),
+			tables.TextColumn[*AgentPriceRow]("your_setup").Label("Setup fee"),
 			tables.TextColumn[*AgentPriceRow]("since").Label("Since"),
 		).Actions(tables.EditAction[*AgentPriceRow]().Label("Set your price"))
 	})
 	res.Form(func(f *forms.Form) *forms.Form {
 		return f.Schema(forms.Section("Your price").
-			Description("What customers who come by your link or code pay, before tax. It can't be below our price. The higher it is, " +
-				"the more of it you earn; the list shows how much once you save. Customers you already have are told, and pay a new " +
+			Description("What customers who come by your link or code pay, before tax. It can't be below our price. The higher it is, "+
+				"the more of it you earn; the list shows how much once you save. Customers you already have are told, and pay a new "+
 				"price from a later renewal. Price a plan's yearly line too: customers can switch to it.").
-			Schema(forms.TextInput("price").Label("Price per period").Required()))
+			Schema(forms.TextInput("price").Label("Price per period").Required()),
+			forms.Hidden("sets_setup"),
+			forms.Section("Setup fee").VisibleWhen("sets_setup", "yes").
+				Description("Charged once, on a new customer's first bill, before tax. You keep all of it. Customers you already have "+
+					"don't pay it. Set it on a plan's yearly line too.").
+				Schema(forms.TextInput("setup_fee").Label("Setup fee").HelperText("0 for none. Blank: our setup fee, if the plan has one.")))
 	})
 	res.OnUpdate(func(ctx *filament.Context, id string, data map[string]any) error {
 		p, ok := own(ctx)
@@ -190,7 +216,16 @@ func myAgentPrices(m *partners.Manager, o AgentOptions, group string) *filament.
 		if err != nil || amount < 0 {
 			return pFieldErr("price", errors.New("enter a price, e.g. 3500.00"))
 		}
-		if _, err := m.SetSellPrice(ctx.GoContext(), p.ID, id, amount, 0, actor(ctx.GoContext())); err != nil {
+		if v, sent := data["setup_fee"]; sent && m.SetsSetupFee(ctx.GoContext(), p, pr) {
+			fee, ferr := parseOptionalMoney(str(v), pr.Currency)
+			if ferr != nil {
+				return pFieldErr("setup_fee", errors.New("enter a fee, e.g. 5000.00, or 0 for none"))
+			}
+			_, err = m.SetAgentPrice(ctx.GoContext(), p.ID, id, amount, fee, actor(ctx.GoContext()))
+		} else { // the setup fee stays as it is
+			_, err = m.SetSellPrice(ctx.GoContext(), p.ID, id, amount, 0, actor(ctx.GoContext()))
+		}
+		if err != nil {
 			return pFieldErr("price", err)
 		}
 		return nil

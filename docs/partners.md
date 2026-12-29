@@ -469,7 +469,12 @@ Everything after the payment is the same: the earning window, the hold, clawback
   `Referrer` and `AgentPrice` tell a sign-up page whose prices to show. Customers that staff assign, and those an agent had
   before it became a custom one, keep the platform's price.
 - **Price changes** reach existing customers after the notice period, from the next bill (`EventPriceChanged`), as for
-  resellers. A limited-time offer a customer holds runs its months first. The setup fee is always the platform's.
+  resellers. A limited-time offer a customer holds runs its months first. 
+- **The setup fee** is the platform's, and the agent earns its setup rate of it. An agent whose setup rate is 100% (fixed
+  rates, or its tier's or program's) keeps it whole, so it sets it too, in *Your prices* (`SetAgentPrice`,
+  `SetsSetupFee`): any amount, 0 for none, blank for the platform's. `AgentSetupFee` tells a sign-up page what to show. A
+  customer pays the fee that stood when it signed up, and an upgrade the difference; one set or raised later is only for
+  new customers. When the rate drops below 100%, the platform's fee applies again.
 
 ### Ledger
 

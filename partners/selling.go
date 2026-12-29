@@ -62,6 +62,7 @@ func (m *Manager) planOffer(ctx context.Context, p *Partner, pl *billing.Plan, p
 	o := PlanOffer{Plan: pl, Price: pr, Amount: pr.Amount, SetupFee: pr.SetupFee}
 	if p.Kind == Agent {
 		o.Amount = m.AgentPrice(p, pr)
+		o.SetupFee, _ = m.AgentSetupFee(ctx, p, pr)
 		return o, true
 	}
 	if p.Mode() == PlatformBills {

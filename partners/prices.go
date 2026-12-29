@@ -82,28 +82,23 @@ func (m *Manager) Wholesale(ctx context.Context, p *Partner, price *billing.Pric
 // SetSellPrice sets what a partner-price reseller's or custom agent's
 // customers pay for a price: amount per unit and period, and the setup fee,
 // before tax. The amount can't be below the wholesale amount; an agent's
-// not below the platform's price, and its setup fee is the platform's. Existing customers on the
-// price are told (EventPriceChanged) when the change reaches them.
+// not below the platform's price, and setupFee is ignored for one: its setup
+// fee stays as it is (SetAgentPrice sets it). Existing customers on the price
+// are told (EventPriceChanged) when the change reaches them.
 func (m *Manager) SetSellPrice(ctx context.Context, partnerID, priceID string, amount, setupFee int64, by string) (*Partner, error) {
-	p, err := m.Partner(ctx, partnerID)
+	p, price, err := m.sellable(ctx, partnerID, priceID)
 	if err != nil {
 		return nil, err
-	}
-	if (p.Kind != Reseller || p.Mode() != PartnerPrice) && !p.OwnPrices() {
-		return nil, fmt.Errorf("%w: the partner doesn't set its own prices", ErrStatus)
-	}
-	price, err := m.billing.Price(ctx, priceID)
-	if err != nil {
-		return nil, fmt.Errorf("%w: price %q", ErrInvalid, priceID)
-	}
-	if price.Collection == billing.CollectGateway {
-		return nil, fmt.Errorf("%w: this price is paid through a gateway subscription and can't be resold", ErrInvalid)
 	}
 	if amount < 0 || setupFee < 0 {
 		return nil, fmt.Errorf("%w: a price can't be negative", ErrInvalid)
 	}
 	if p.Kind == Agent {
-		return m.setAgentPrice(ctx, p, price, amount, by)
+		var own *int64
+		if fee, ok := m.AgentSetupFee(ctx, p, price); ok {
+			own = &fee
+		}
+		return m.setAgentPrice(ctx, p, price, amount, own, by)
 	}
 	floor, err := m.Wholesale(ctx, p, price)
 	if err != nil {
@@ -116,13 +111,33 @@ func (m *Manager) SetSellPrice(ctx context.Context, partnerID, priceID string, a
 	return m.addSellPrice(ctx, p, price, SellPrice{Amount: amount, SetupFee: setupFee, At: m.now(), By: by})
 }
 
+// sellable finds a partner that sets its own prices and a price it may set.
+func (m *Manager) sellable(ctx context.Context, partnerID, priceID string) (*Partner, *billing.Price, error) {
+	p, err := m.Partner(ctx, partnerID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if (p.Kind != Reseller || p.Mode() != PartnerPrice) && !p.OwnPrices() {
+		return nil, nil, fmt.Errorf("%w: the partner doesn't set its own prices", ErrStatus)
+	}
+	price, err := m.billing.Price(ctx, priceID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%w: price %q", ErrInvalid, priceID)
+	}
+	if price.Collection == billing.CollectGateway {
+		return nil, nil, fmt.Errorf("%w: this price is paid through a gateway subscription and can't be resold", ErrInvalid)
+	}
+	return p, price, nil
+}
+
 // addSellPrice records a price step and tells the customers it reaches.
 func (m *Manager) addSellPrice(ctx context.Context, p *Partner, price *billing.Price, step SellPrice) (*Partner, error) {
 	before := p
 	changed := false
 	p, err := change[Partner](ctx, m, kindPartner, p.ID, func(p *Partner) error {
 		hist := p.SellPrices[price.ID]
-		if n := len(hist); n > 0 && hist[n-1].Amount == step.Amount && hist[n-1].SetupFee == step.SetupFee {
+		if n := len(hist); n > 0 && hist[n-1].Amount == step.Amount && hist[n-1].SetupFee == step.SetupFee &&
+			hist[n-1].OwnSetupFee == step.OwnSetupFee {
 			changed = false
 			return nil
 		}
@@ -138,7 +153,7 @@ func (m *Manager) addSellPrice(ctx context.Context, p *Partner, price *billing.P
 			p.Steps[StepPrices] = step.At
 		}
 		text := "Price for " + price.Label() + ": " + payment.FormatMoney(step.Amount, price.Currency)
-		if p.Kind != Agent {
+		if p.Kind != Agent || step.OwnSetupFee {
 			text += ", setup fee " + payment.FormatMoney(step.SetupFee, price.Currency)
 		}
 		p.log(step.At, step.By, text)
