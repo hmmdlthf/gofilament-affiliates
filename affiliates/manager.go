@@ -61,17 +61,23 @@ type Options struct {
 	LinkKey []byte
 	// BaseURL is the app's public URL, for InviteURL.
 	BaseURL string
+	// SiteURL is the public URL a tenant's Routes are served on, for apps
+	// where each tenant has its own host: referral links, invitations, the
+	// application page and the sign-in address are then the tenant's own.
+	// Default, and when it returns "": BaseURL.
+	SiteURL func(tenantID string) string
 	// JoinPath is where the join page is mounted by Routes, default "/join".
 	JoinPath string
 	// ReferralPath is where referral links are mounted by Routes, default
-	// "/r/" (the link is BaseURL + ReferralPath + code).
+	// "/r/" (the link is SiteURL or BaseURL, + ReferralPath + code).
 	ReferralPath string
-	// LandingURL is where a referral link sends visitors; default BaseURL,
-	// or "/" without one. A relative ?to=/path on the link overrides it.
+	// LandingURL is where a referral link sends visitors; default the
+	// tenant's SiteURL or BaseURL, or "/" without one. A relative ?to=/path on the link overrides it.
 	LandingURL string
 	// CookieName is the referral cookie; default "aff_ref".
 	CookieName string
-	// PortalURL is where the join page sends a new affiliate to sign in.
+	// PortalURL is where affiliates sign in: the join page sends new ones
+	// there. A path ("/affiliate") is on the tenant's own site (SignInURL).
 	PortalURL string
 	// Scope puts a request into its tenant's scope for Routes (from the
 	// host, say). Default: the request's own context, which must already
@@ -112,6 +118,7 @@ type Manager struct {
 	orders                              Orders
 	key                                 []byte
 	baseURL                             string
+	siteURL                             func(tenantID string) string
 	joinPath                            string
 	refPath, landing, cookie, portalURL string
 	scopeFn                             func(ctx context.Context, r *http.Request) context.Context
@@ -143,7 +150,8 @@ func New(opts Options) (*Manager, error) {
 		defHold: opts.DefaultHoldDays, canAdd: opts.CanAdd, now: opts.Now, log: opts.Logger,
 		assets: opts.Assets, assetRef: pick(opts.AssetRefParam, "ref")}
 	m.refPath = "/" + strings.Trim(pick(opts.ReferralPath, "/r/"), "/") + "/"
-	m.landing, m.cookie, m.portalURL, m.scopeFn = pick(opts.LandingURL, m.baseURL, "/"), pick(opts.CookieName, "aff_ref"), opts.PortalURL, opts.Scope
+	m.siteURL = opts.SiteURL
+	m.landing, m.cookie, m.portalURL, m.scopeFn = opts.LandingURL, pick(opts.CookieName, "aff_ref"), opts.PortalURL, opts.Scope
 	m.tokenTTL = time.Duration(max(opts.TokenHours, 0)) * time.Hour
 	if m.tokenTTL == 0 {
 		m.tokenTTL = 12 * time.Hour

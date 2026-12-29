@@ -66,7 +66,7 @@ func loadPortalUser(ctx *filament.Context, m *affiliates.Manager, o Options, id 
 // ---- queries shared by the screens and the AI tools ----
 
 func codeRow(m *affiliates.Manager, c *affiliates.Code) *CodeRow {
-	r := &CodeRow{ID: c.ID, Code: c.Code, Link: m.ReferralLink(c.Code), Label: c.Label, Clicks: c.Clicks, Signups: c.Signups, State: "Active", active: c.Active}
+	r := &CodeRow{ID: c.ID, Code: c.Code, Link: m.CodeLink(c), Label: c.Label, Clicks: c.Clicks, Signups: c.Signups, State: "Active", active: c.Active}
 	if !c.Active {
 		r.State = "Off"
 	}

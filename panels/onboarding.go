@@ -116,7 +116,7 @@ type AttentionRow struct {
 }
 
 var attentionKinds = map[string]string{"application": "Application", "invite_expiring": "Invitation expiring", "terms": "Terms",
-	"payout": "Payout details"}
+	"payout": "Payout details", "no_plan": "Commission plan"}
 
 // attentionResource is the "Needs attention" list.
 func attentionResource(m *affiliates.Manager, o Options) *filament.BaseResource[*AttentionRow] {

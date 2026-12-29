@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	gopath "path"
 	"strings"
 	"testing"
 	"time"
@@ -29,7 +30,7 @@ func newApp(t *testing.T) *app {
 	a := &app{clock: &now}
 	var err error
 	a.m, err = affiliates.New(affiliates.Options{Store: affiliates.NewMemoryStore(), Ledger: ledger.New(ledger.Options{Tenancy: true, Now: func() time.Time { return *a.clock }}),
-		LinkKey: []byte("k"), Now: func() time.Time { return *a.clock }})
+		LinkKey: []byte("k"), BaseURL: "https://shop.test", PortalURL: "/affiliate", Now: func() time.Time { return *a.clock }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,13 +48,23 @@ func newApp(t *testing.T) *app {
 	return a
 }
 
+// dashboard is what the panel's dashboard shows.
+func (a *app) dashboard(t *testing.T, tenant string) string {
+	t.Helper()
+	code, out := a.call(t, tenant, "GET", "../widgets", nil)
+	if code != 200 {
+		t.Fatalf("dashboard: %d %s", code, out)
+	}
+	return out
+}
+
 func (a *app) call(t *testing.T, tenant, method, path string, body any) (int, string) {
 	t.Helper()
 	var buf strings.Builder
 	if body != nil {
 		_ = json.NewEncoder(&buf).Encode(body)
 	}
-	req := httptest.NewRequest(method, "http://example.com/app/api/resources/"+path, strings.NewReader(buf.String()))
+	req := httptest.NewRequest(method, "http://example.com"+gopath.Join("/app/api/resources", path), strings.NewReader(buf.String()))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer t")
 	req.Header.Set("X-Tenant-ID", tenant)
