@@ -256,7 +256,7 @@ func agreementsResource(m *partners.Manager, may ...func(*filament.Context) bool
 		)
 		return f.Schema(
 			forms.Section("Who it is for").Description("Leave the choices empty for one agreement for everybody of this kind. A partner gets the one that fits it best: its own, then its program's, its way of billing, its tier's.").
-				Columns(2).Schema(who...),
+				Columns(2).Schema(who...).HiddenOnEdit(),
 			forms.Section("The agreement").Description("Saving always adds a new version. Partners keep the version they accepted.").Columns(2).Schema(what...),
 			forms.Section("Text").Schema(
 				forms.MarkdownEditor("body").Label("Agreement (Markdown)").Required().Rows(24).
