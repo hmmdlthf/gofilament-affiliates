@@ -227,6 +227,9 @@ func (m *Manager) PrepaidBalance(ctx context.Context, partnerID, currency string
 // PrepaidBalances are a partner's prepaid balances per currency.
 func (m *Manager) PrepaidBalances(ctx context.Context, partnerID string) (map[string]int64, error) {
 	out := map[string]int64{}
+	if m.ledger == nil {
+		return out, nil
+	}
 	a, err := m.ledger.AccountByCode(lctx(ctx), PrepaidAccount(partnerID))
 	if errors.Is(err, ledger.ErrNotFound) {
 		return out, nil

@@ -55,6 +55,10 @@ type TradeOptions struct {
 	Can func(ctx *filament.Context, action string) bool
 }
 
+func (o TradeOptions) may(ctx *filament.Context, action string) bool {
+	return o.Can == nil || o.Can(ctx, action)
+}
+
 func (o TradeOptions) allow(ctx context.Context, action string) bool {
 	if o.Can == nil {
 		return true
@@ -102,7 +106,7 @@ func TradeAdmin(p *filament.Panel, m *partners.Manager, opts ...TradeOptions) Tr
 	}
 	r := TradeAdminResources{Invites: tradeInvites(m, o), Levels: tradeLevels(m, o),
 		Agreements: agreementsResource(m).NavigationGroup(o.NavigationGroup).NavigationSort(24).
-			CanCreate(func(ctx *filament.Context) bool { return o.allow(ctx.GoContext(), "edit") }),
+			CanCreate(func(ctx *filament.Context) bool { return o.may(ctx, "edit") }),
 		Acceptances: acceptancesResource(m, func(ctx context.Context) bool { return o.allow(ctx, "edit") }).NavigationGroup(o.NavigationGroup).NavigationSort(25),
 		Settings:    tradeSettings(m, o)}
 	if m.Enabled(partners.Reseller) {
@@ -133,7 +137,7 @@ func tradeWaiting(p *filament.Panel, m *partners.Manager, r TradeAdminResources)
 		slug, res = TradeDistributorsSlug, r.Distributors
 	}
 	w := widgets.NewBannerWidget("New applications are waiting", "Someone wants to sell your products. Say yes or no under Resellers or Distributors.").
-		Icon("heroicon-inbox-arrow-down").Action("Open", strings.TrimRight(p.GetPath(), "/")+"/"+slug)
+		Icon("heroicon-inbox-arrow-down").Action("Open", strings.TrimRight(p.GetPath(), "/")+"/resources/"+slug)
 	w.SetID("reseller-applications")
 	w.VisibleWhen(func(ctx *filament.Context) bool {
 		if res == nil || !res.CanViewAnyRecords(ctx) {
@@ -385,9 +389,9 @@ func tradePartners(m *partners.Manager, o TradeOptions, kind partners.Kind) *fil
 			infolists.Section("Timeline").Schema(infolists.TextEntry("timeline").Label("")),
 		)
 	})
-	res.CanCreate(func(ctx *filament.Context) bool { return o.allow(ctx.GoContext(), "invite") })
+	res.CanCreate(func(ctx *filament.Context) bool { return o.may(ctx, "invite") })
 	res.CanEdit(func(ctx *filament.Context, p *TradeRow) bool {
-		return o.allow(ctx.GoContext(), "edit") && (p == nil || p.status.Live() || p.status == partners.Suspended)
+		return o.may(ctx, "edit") && (p == nil || p.status.Live() || p.status == partners.Suspended)
 	})
 	res.OnCreate(func(ctx *filament.Context, data map[string]any) error {
 		c := ctx.GoContext()
@@ -530,8 +534,8 @@ func tradeLevels(m *partners.Manager, o TradeOptions) *filament.BaseResource[*Tr
 		ModelName("Level").PluralModelName("Levels").
 		NavigationGroup(o.NavigationGroup).NavigationIcon("heroicon-trophy").NavigationSort(23).
 		RecordID(func(t *TradeLevelRow) string { return t.ID }).
-		CanCreate(func(ctx *filament.Context) bool { return o.allow(ctx.GoContext(), "edit") }).
-		CanEdit(func(ctx *filament.Context, _ *TradeLevelRow) bool { return o.allow(ctx.GoContext(), "edit") }).
+		CanCreate(func(ctx *filament.Context) bool { return o.may(ctx, "edit") }).
+		CanEdit(func(ctx *filament.Context, _ *TradeLevelRow) bool { return o.may(ctx, "edit") }).
 		CanDelete(func(*filament.Context, *TradeLevelRow) bool { return false }).
 		CanDeleteAny(func(*filament.Context) bool { return false })
 	row := func(t *partners.Tier, on map[string]int) *TradeLevelRow {
@@ -655,7 +659,7 @@ func tradeSettings(m *partners.Manager, o TradeOptions) *filament.BaseResource[*
 		NavigationGroup(o.NavigationGroup).NavigationIcon("heroicon-cog-6-tooth").NavigationSort(26).
 		RecordID(func(s *TradeSettingsRow) string { return s.ID }).
 		CanCreate(func(*filament.Context) bool { return false }).
-		CanEdit(func(ctx *filament.Context, _ *TradeSettingsRow) bool { return o.allow(ctx.GoContext(), "edit") }).
+		CanEdit(func(ctx *filament.Context, _ *TradeSettingsRow) bool { return o.may(ctx, "edit") }).
 		CanDelete(func(*filament.Context, *TradeSettingsRow) bool { return false }).
 		CanDeleteAny(func(*filament.Context) bool { return false })
 	load := func(ctx context.Context) (*TradeSettingsRow, error) {
