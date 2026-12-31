@@ -43,10 +43,10 @@ github.com/gorilla/websocket v1.5.3 h1:saDtZ6Pbx/0u+bgYQ3q96pZgCzfhKXGPqt7kZ72aN
 github.com/gorilla/websocket v1.5.3/go.mod h1:YR8l580nyteQvAITg2hZ9XVh4b55+EU/adAjf1fMHhE=
 github.com/hashicorp/hcl/v2 v2.13.0 h1:0Apadu1w6M11dyGFxWnmhhcMjkbAiKCv7G1r/2QgCNc=
 github.com/hashicorp/hcl/v2 v2.13.0/go.mod h1:e4z5nxYlWNPdDSNYX+ph14EvWYMFm3eP0zIUqPc2jr0=
-github.com/hmmdlthf/gofilament v1.100.1-0.20261231162031-2feffe819d5f h1:9nykpde5wScTP/WkBeSViISqgaWqyGQ6LStZay4QMSE=
-github.com/hmmdlthf/gofilament v1.100.1-0.20261231162031-2feffe819d5f/go.mod h1:6CZjBTYOyFnya1EHjuESybLDvDurTtK/rutY5ODL9q8=
-github.com/hmmdlthf/golaravel v1.45.1-0.20261231161450-e5f1499a6d3a h1:w18VhXhCZmHUIL5EwXL/K1kTC6f8A3jtCvMA5M8+5c0=
-github.com/hmmdlthf/golaravel v1.45.1-0.20261231161450-e5f1499a6d3a/go.mod h1:iPwDEPRRArjLLCchIu8xTE2F8kFkLheE8Dw/OtCEwQg=
+github.com/hmmdlthf/gofilament v1.100.1-0.20261231175101-1cb4902c405c h1:jUCdQjzDl18kfLHA7rHsC/9lbyfskvPCb72pS6FE/JQ=
+github.com/hmmdlthf/gofilament v1.100.1-0.20261231175101-1cb4902c405c/go.mod h1:EGZUD34hVK/iw8Lg3vuKfkvRy8dInnhFH8LWK/mPJts=
+github.com/hmmdlthf/golaravel v1.45.1-0.20261231174625-3f9be97210f0 h1:807JhqZXCk6kVQw4xoVlVPXWkAhceleARKT5CH8ygJo=
+github.com/hmmdlthf/golaravel v1.45.1-0.20261231174625-3f9be97210f0/go.mod h1:iPwDEPRRArjLLCchIu8xTE2F8kFkLheE8Dw/OtCEwQg=
 github.com/jackc/pgpassfile v1.0.0 h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM=
 github.com/jackc/pgpassfile v1.0.0/go.mod h1:CEx0iS5ambNFdcRtxPj5JhEz+xB6uRky5eyVu/W2HEg=
 github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 h1:iCEnooe7UlwOQYpKFhBabPMi4aNAfoODPEFNiAnClxo=
