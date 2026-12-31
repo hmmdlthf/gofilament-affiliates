@@ -72,7 +72,7 @@ func TestSigningAnAgreement(t *testing.T) {
 		t.Fatalf("link %s", link)
 	}
 	code, page := s.get(link)
-	for _, want := range []string{"Reseller agreement", "ann@r.test gets", "<h1>Terms</h1>", "For one.test", "Version 1"} {
+	for _, want := range []string{"Reseller agreement", "ann@r.test gets", "<h1>Terms</h1>", "On behalf of one.test", "Version 1"} {
 		if code != 200 || !strings.Contains(page, want) {
 			t.Errorf("%d: no %q on the page", code, want)
 		}

@@ -205,7 +205,7 @@ func (m *Manager) document(ctx context.Context, r signing.Ref) (*signing.Documen
 		if p != nil {
 			name = p.Name
 		}
-		d.Parties = []signing.Party{{Label: "For " + d.From, Signature: ours}, {Label: "For " + name, Signature: theirs, Signer: open}}
+		d.Parties = []signing.Party{{Label: "On behalf of " + d.From, Signature: ours}, {Label: "On behalf of " + name, Signature: theirs, Signer: open}}
 	}
 	what, id, _ := strings.Cut(r.ID, ":")
 	switch what {
