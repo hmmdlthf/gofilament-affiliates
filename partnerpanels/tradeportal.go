@@ -299,7 +299,7 @@ func myTradePrices(m *partners.Manager, me partnerOf, group string) *filament.Ba
 func myPurchases(m *partners.Manager, me partnerOf, group string) *filament.BaseResource[*TradeBillRow] {
 	res := readOnly(filament.NewResource[*TradeBillRow](MyPurchasesSlug).
 		ModelName("Purchase").PluralModelName("Purchases").
-		NavigationGroup(group).NavigationIcon("heroicon-receipt-percent").NavigationSort(2).
+		NavigationGroup(group).NavigationIcon("heroicon-shopping-bag").NavigationSort(2).
 		RecordID(func(r *TradeBillRow) string { return r.ID }))
 	res.Table(func(t *tables.Table[*TradeBillRow]) *tables.Table[*TradeBillRow] {
 		return t.Columns(

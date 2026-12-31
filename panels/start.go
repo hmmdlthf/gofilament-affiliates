@@ -33,6 +33,7 @@ type StartOptions struct {
 type StartRow struct {
 	Name string `json:"name"`
 	What string `json:"what"`
+	Gets string `json:"gets"`
 }
 
 // Start adds the screen a business sees while its affiliate programs are
@@ -45,10 +46,10 @@ func Start(p *filament.Panel, m *affiliates.Manager, o StartOptions) *filament.B
 	if o.Resellers {
 		title = "Affiliates and resellers"
 	}
-	list := []*StartRow{{"Affiliates", "They share your link or code. When someone buys with it, they earn a commission from you."}}
+	list := []*StartRow{{"Affiliates", "They share your link or code", "A commission on each sale"}}
 	if o.Resellers {
-		list = append(list, &StartRow{"Resellers", "They buy from you at a discount and sell to their own customers at their own prices."},
-			&StartRow{"Distributors", "Like resellers, with a larger discount. They also bring you resellers of their own."})
+		list = append(list, &StartRow{"Resellers", "They buy from you and sell at their own prices", "A discount on your products"},
+			&StartRow{"Distributors", "Resellers who also bring you more resellers", "A larger discount"})
 	}
 	res := readOnlyList(filament.NewResource[*StartRow](StartSlug).
 		ModelName(title).PluralModelName(title).
@@ -60,8 +61,9 @@ func Start(p *filament.Panel, m *affiliates.Manager, o StartOptions) *filament.B
 		return t.Columns(
 			tables.TextColumn[*StartRow]("name").Label("Who sells for you").Weight("bold"),
 			tables.TextColumn[*StartRow]("what").Label("How it works"),
-		).HeaderActions(tables.Action[*StartRow]("turn_on").Label("Turn on").Icon("heroicon-power").Color("success").
-			Authorize(func(ctx context.Context, _ *StartRow) bool {
+			tables.TextColumn[*StartRow]("gets").Label("What they get"),
+		).HeaderActions(tables.Action[*StartRow]("turn_on").Label("Turn on").Icon("heroicon-power").Color("primary"). // primary: a button with words, not only an icon
+																Authorize(func(ctx context.Context, _ *StartRow) bool {
 				fc := filament.FromContext(ctx)
 				return o.allow(ctx, "start") && (o.Show == nil || fc != nil && o.Show(fc))
 			}).
@@ -78,7 +80,7 @@ func Start(p *filament.Panel, m *affiliates.Manager, o StartOptions) *filament.B
 		return list, len(list), nil
 	})
 	p.Resource(res)
-	p.WordKeys(StartSlug+".name", StartSlug+".what")
+	p.WordKeys(StartSlug+".name", StartSlug+".what", StartSlug+".gets")
 	return res
 }
 
