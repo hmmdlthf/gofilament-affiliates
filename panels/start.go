@@ -61,7 +61,10 @@ func Start(p *filament.Panel, m *affiliates.Manager, o StartOptions) *filament.B
 			tables.TextColumn[*StartRow]("name").Label("Who sells for you").Weight("bold"),
 			tables.TextColumn[*StartRow]("what").Label("How it works"),
 		).HeaderActions(tables.Action[*StartRow]("turn_on").Label("Turn on").Icon("heroicon-power").Color("success").
-			Authorize(func(ctx context.Context, _ *StartRow) bool { return o.allow(ctx, "start") }).
+			Authorize(func(ctx context.Context, _ *StartRow) bool {
+				fc := filament.FromContext(ctx)
+				return o.allow(ctx, "start") && (o.Show == nil || fc != nil && o.Show(fc))
+			}).
 			ModalHeading("Let others sell for you").
 			Form(func(f *forms.Form) *forms.Form {
 				return f.Schema(forms.TextInput("percent").Label("Commission for affiliates (%)").Default("10").

@@ -8,6 +8,11 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 - The portal's sign-in screen offers sign-up only while the program takes applications.
 
 ### Added
+- **A business's own resellers and distributors** (`partners.Options.Trade` and `Scope`): each tenant of your app can have
+  them, with the same applications, invitations, levels, discounts and agreements. They buy its products at a discount.
+  Screens: `partnerpanels.TradeAdmin` and `TradePortal`. See [docs/partners.md](docs/partners.md#12a-a-businesss-own-resellers-trade).
+- **A start screen** (`panels.Start`) for a business whose affiliate programs are off, with a button that turns them on.
+- An invitation link that isn't one no longer opens the application form of a program that is by invitation only.
 - **Links on each tenant's own site** (`affiliates.Options.SiteURL`): referral links and QR codes, the sales kit's link,
   invitations, `?to=` and the landing page use the tenant's host instead of `BaseURL`. Without it nothing changes. New:
   `CodeLink`, `SignInURL`, `JoinURL`. `ReferralLink` and `InviteURL` stay on `BaseURL`; use `CodeLink` and `InviteLink`.

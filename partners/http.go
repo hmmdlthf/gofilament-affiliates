@@ -159,7 +159,11 @@ func (m *Manager) applyPage(c *gcontext.Context, k Kind) (*ApplyPage, error) {
 	}
 	page.Password = m.trade != nil
 	if inv != "" {
-		if i, err := m.InviteByID(c.Context(), inv); err == nil && i.Kind == k {
+		i, err := m.InviteByID(c.Context(), inv)
+		if (err != nil || i.Kind != k) && set.JoinMode(k) == JoinInvite {
+			return nil, ErrDisabled // not an invitation of this program
+		}
+		if err == nil && i.Kind == k {
 			page.V["email"] = i.Email
 			if page.CompanyOptional {
 				page.V["contact"] = i.Name
