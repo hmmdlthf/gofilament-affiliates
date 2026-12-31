@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -121,6 +122,60 @@ func TestSigningAnAgreement(t *testing.T) {
 	}
 	if code, _ := s.get(a.m.TemplateLink(ctx, "agr_none")); code != 404 {
 		t.Errorf("no such agreement: %d", code)
+	}
+}
+
+// An agreement whose text has a gap can be read, but nobody signs it.
+func TestAgreementWithAGap(t *testing.T) {
+	t.Cleanup(storage.Swap("local", storage.NewMemoryDriver()))
+	a := newTradeApp(t)
+	ctx := inShop("one")
+	publish := func(body string, rule signing.Rule) *partners.Agreement {
+		return must[*partners.Agreement](t)(a.m.PublishAgreement(ctx, partners.Agreement{Kind: partners.Reseller, Title: "Reseller agreement",
+			Body: body, Signing: rule, Required: true}))
+	}
+	ag := publish("# Terms\n\nBetween {{ company.name }} and {{partner.name}}.", signing.Choice)
+	p := a.join(t, "one", partners.Reseller, "ann@r.test", 2000)
+	app := golaravel.New()
+	a.m.Routes(app)
+	s := &signer{t, app}
+	link := a.m.AgreementLink(ctx, p.ID, ag.ID, "u1", "")
+	typed := map[string]string{"way": "typed", "name": "Ann Perera", "role": "Owner", "agree": "1"}
+
+	a.missing = []string{"company.name"}
+	if code, page := s.get(link); code != 200 || !strings.Contains(page, "complete yet") || strings.Contains(page, "<form") {
+		t.Errorf("%d: the page still asks for a signature", code)
+	}
+	s.post(link, typed)
+	s.post(link, map[string]string{"way": "paper", "name": "Ann Perera", "role": "Owner", "agree": "1"}, "scan.pdf")
+	text := a.m.Render(ctx, ag, p)
+	for _, way := range []signing.Way{signing.Typed, signing.Paper} {
+		if _, _, err := a.m.SignAgreement(ctx, p.ID, ag.ID, "Ann", text, &signing.Signature{Way: way, Name: "Ann Perera", DocHash: signing.Hash(text)}); !errors.Is(err, partners.ErrInvalid) {
+			t.Errorf("signed %s: %v", way, err)
+		}
+	}
+	if list := must[[]*partners.Acceptance](t)(a.m.Acceptances(ctx, p.ID)); len(list) != 0 {
+		t.Fatalf("accepted: %+v", list)
+	}
+	list, err := a.m.NeedsAttention(ctx)
+	if err != nil || !slices.ContainsFunc(list, func(x partners.Attention) bool {
+		return x.What == partners.AttentionAgreement && strings.Contains(x.Text, "Fill in the business details.")
+	}) {
+		t.Errorf("staff aren't told: %+v %v", list, err)
+	}
+
+	// a text without the variable isn't held, and neither is one with a value
+	button := publish("Between Example Ltd and {{partner.name}}.", "")
+	if a.m.AgreementHold(ctx, button) != "" {
+		t.Error("held without a gap")
+	}
+	ag = publish("Between {{company.name}} and {{partner.name}}.", "")
+	if _, err := a.m.Accept(ctx, p.ID, ag.ID, partners.AcceptInfo{UserID: "u1"}); !errors.Is(err, partners.ErrInvalid) {
+		t.Errorf("accepted with the button: %v", err)
+	}
+	a.missing = nil
+	if _, err := a.m.Accept(ctx, p.ID, ag.ID, partners.AcceptInfo{UserID: "u1"}); err != nil {
+		t.Errorf("complete: %v", err)
 	}
 }
 

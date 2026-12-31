@@ -390,7 +390,8 @@ is nil, which has everyone, for whoever sees all.
     customers), `{{terms.duration}}` ("for 12 months", "on its first payment only", "for as long as it pays us"),
     `{{terms.hold_days}}`, `{{terms.attribution_days}}`, `{{terms.payout_minimum}}` (or "none"), `{{terms.rate_notice_days}}`,
     `{{terms.price_notice_days}}`, `{{terms.grace_days}}`; the form lists all of them (`Manager.AgreementVariables`);
-  - the app's own (`Options.AgreementVars`);
+  - the app's own (`Options.AgreementVars`). While `Options.AgreementMissing` names one of them, an agreement that uses it can be
+    read but not signed, and staff see what to fill in;
   - `{{payment_terms}}`, `{{date}}`;
   - extra variables set on the version.
 - **Custom terms.**

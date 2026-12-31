@@ -95,6 +95,11 @@ type Options struct {
 	// AgreementVars are variables of the app's own for the agreements, such
 	// as "company.name". Optional.
 	AgreementVars func(ctx context.Context) map[string]string
+	// AgreementMissing names the variables of AgreementVars that have no
+	// value yet, and says what staff do about it ("Fill in ... first"). An
+	// agreement whose text uses one can be read, but not signed or accepted.
+	// Optional.
+	AgreementMissing func(ctx context.Context) (names []string, todo string)
 	// AgreementAI changes the text of agreements the way staff ask; nil
 	// leaves them a prompt for an AI app of their own. ctx says who asks, so
 	// a provider can charge them. Give it a timeout of some minutes.
@@ -206,6 +211,7 @@ type Manager struct {
 	signSite          *signing.Site
 	signing           SigningOptions
 	agreementVars     func(ctx context.Context) map[string]string
+	agreementMissing  func(ctx context.Context) ([]string, string)
 	agreementAI       ai.Provider
 	now               func() time.Time
 	log               *slog.Logger
@@ -258,6 +264,7 @@ func New(opts Options) (*Manager, error) {
 		m.log = slog.Default()
 	}
 	m.signing, m.agreementVars, m.agreementAI = opts.Signing, opts.AgreementVars, opts.AgreementAI
+	m.agreementMissing = opts.AgreementMissing
 	if err := m.openSigning(); err != nil {
 		return nil, err
 	}

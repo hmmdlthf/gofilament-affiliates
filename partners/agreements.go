@@ -237,7 +237,7 @@ func (m *Manager) Restricted(ctx context.Context, partnerID string) (string, err
 	}
 	now := m.now()
 	for _, a := range pending {
-		if a.Required && !a.Deadline.IsZero() && now.After(a.Deadline) {
+		if a.Required && !a.Deadline.IsZero() && now.After(a.Deadline) && m.AgreementHold(ctx, a) == "" {
 			if w, err := m.WaitingPaper(ctx, partnerID, a.ID); err != nil {
 				return "", err
 			} else if w != nil { // it did its part
@@ -292,6 +292,28 @@ func (m *Manager) Vars(ctx context.Context, p *Partner, a *Agreement) map[string
 }
 
 var varRe = regexp.MustCompile(`\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}`)
+
+// AgreementHold says what staff have to do before an agreement can be
+// signed, because its text uses a variable without a value
+// (Options.AgreementMissing), or "".
+func (m *Manager) AgreementHold(ctx context.Context, a *Agreement) string {
+	if m.agreementMissing == nil {
+		return ""
+	}
+	names, todo := m.agreementMissing(ctx)
+	if len(names) == 0 {
+		return ""
+	}
+	for _, f := range varRe.FindAllStringSubmatch(a.Body, -1) {
+		if _, own := a.Vars[f[1]]; !own && slices.Contains(names, f[1]) {
+			return payPick(todo, "The agreement needs "+f[1])
+		}
+	}
+	return ""
+}
+
+// errHold is what a partner reads about an agreement on hold.
+var errHold = fmt.Errorf("%w: this agreement isn't complete yet, so it can't be signed. Please try again later", ErrInvalid)
 
 // Render is an agreement's text with the partner's variables filled in.
 func (m *Manager) Render(ctx context.Context, a *Agreement, p *Partner) string {
@@ -355,6 +377,9 @@ func (m *Manager) accept(ctx context.Context, partnerID, agreementID string, inf
 	}
 	if !current {
 		return nil, fmt.Errorf("%w: this is not the current version for the partner", ErrInvalid)
+	}
+	if how.paper == nil && m.AgreementHold(ctx, a) != "" { // a checked paper was signed when it was complete
+		return nil, errHold
 	}
 	text := how.text
 	if how.sig == nil {

@@ -65,6 +65,9 @@ func agreementRow(ctx context.Context, m *partners.Manager, a *partners.Agreemen
 		r.Signing = justAccept
 	}
 	r.latest, _ = m.Latest(ctx, a)
+	if todo := m.AgreementHold(ctx, a); todo != "" && r.latest {
+		r.How = "Can't be signed yet. " + todo
+	}
 	var to []string
 	if a.PartnerID != "" {
 		name := a.PartnerID

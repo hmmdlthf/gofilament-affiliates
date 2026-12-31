@@ -52,11 +52,12 @@ func (f *fakeTrade) Owed(context.Context, *partners.Partner) (map[string]int64, 
 }
 
 type tradeApp struct {
-	m     *partners.Manager
-	trade *fakeTrade
-	now   time.Time
-	seen  []string // scope + " " + event
-	full  bool
+	missing []string // variables without a value
+	m       *partners.Manager
+	trade   *fakeTrade
+	now     time.Time
+	seen    []string // scope + " " + event
+	full    bool
 }
 
 func newTradeApp(t *testing.T) *tradeApp {
@@ -71,7 +72,8 @@ func newTradeApp(t *testing.T) *tradeApp {
 	}
 	var err error
 	a.m, err = partners.New(partners.Options{Store: partners.NewMemoryStore(), Events: ev, Trade: a.trade, BaseURL: "https://app.test",
-		Prefix: "/resellers", PortalURL: "/partner", LinkKey: []byte("0123456789abcdef0123456789abcdef"),
+		AgreementMissing: func(context.Context) ([]string, string) { return a.missing, "Fill in the business details." },
+		Prefix:           "/resellers", PortalURL: "/partner", LinkKey: []byte("0123456789abcdef0123456789abcdef"),
 		Config:  partners.Config{Resellers: true, Distributors: true},
 		Scope:   func(ctx context.Context) string { s, _ := ctx.Value(shopKey{}).(string); return s },
 		SiteURL: func(s string) string { return "https://" + s + ".test" },
