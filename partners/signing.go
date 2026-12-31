@@ -297,6 +297,9 @@ func (m *Manager) document(ctx context.Context, r signing.Ref) (*signing.Documen
 	if !p.Status.Live() {
 		d.State = signing.Reading
 	}
+	if m.AgreementHold(ctx, a) != "" {
+		d.State, d.Note = signing.Reading, "This agreement isn't complete yet. You can read it now, and sign it later."
+	}
 	parties(p, nil, nil, true)
 	return d, nil
 }
@@ -373,6 +376,9 @@ func (m *Manager) SignAgreement(ctx context.Context, partnerID, agreementID, use
 	a, err := m.Agreement(ctx, agreementID)
 	if err != nil {
 		return nil, nil, err
+	}
+	if m.AgreementHold(ctx, a) != "" {
+		return nil, nil, errHold
 	}
 	if err := s.Check(a.Signing); err != nil {
 		return nil, nil, err

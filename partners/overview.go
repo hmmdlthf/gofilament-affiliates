@@ -71,7 +71,7 @@ const (
 	AttentionApplication = "application" // waiting for review too long
 	AttentionOnboarding  = "onboarding"  // onboarding stalled
 	AttentionInvitation  = "invitation"  // unused and expiring soon
-	AttentionAgreement   = "agreement"   // a required agreement past its deadline
+	AttentionAgreement   = "agreement"   // a required agreement past its deadline, or one that can't be signed yet
 	AttentionBalance     = "balance"     // a negative partner balance
 	AttentionPaper       = "paper"       // a signed paper to check
 )
@@ -141,6 +141,19 @@ func (m *Manager) NeedsAttention(ctx context.Context) ([]Attention, error) {
 			} else if why != "" {
 				out = append(out, Attention{What: AttentionAgreement, PartnerID: p.ID, Name: p.Name, Text: why,
 					Since: p.ApprovedAt})
+			}
+			if m.agreementMissing != nil && p.Status.Live() {
+				pending, err := m.PendingAgreements(ctx, p.ID)
+				if err != nil {
+					return err
+				}
+				for _, a := range pending {
+					if todo := m.AgreementHold(ctx, a); todo != "" {
+						out = append(out, Attention{What: AttentionAgreement, PartnerID: p.ID, Name: p.Name, Text: "Can't sign yet. " + todo,
+							Since: p.ApprovedAt})
+						break
+					}
+				}
 			}
 		}
 		if m.ledger != nil {
