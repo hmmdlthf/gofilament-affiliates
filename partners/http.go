@@ -24,6 +24,10 @@ func (m *Manager) Routes(r router.RouteRegistrar) {
 		r.GET(m.prefix+"/pay", m.handleCustomerPay)
 		r.GET(m.prefix+"/card", m.handleCard)
 	}
+	if m.signSite != nil {
+		r.GET(m.prefix+"/sign", m.handleSign)
+		r.POST(m.prefix+"/sign", m.handleSign)
+	}
 	r.GET(m.prefix+"/apply/:kind", m.handleApplyForm)
 	r.POST(m.prefix+"/apply/:kind", m.handleApply)
 }

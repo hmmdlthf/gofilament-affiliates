@@ -73,16 +73,19 @@ const (
 	AttentionInvitation  = "invitation"  // unused and expiring soon
 	AttentionAgreement   = "agreement"   // a required agreement past its deadline
 	AttentionBalance     = "balance"     // a negative partner balance
+	AttentionPaper       = "paper"       // a signed paper to check
 )
 
 // Attention is one thing for the partner team to look at.
 type Attention struct {
-	What      string    `json:"what"`
-	PartnerID string    `json:"partner_id,omitempty"`
-	InviteID  string    `json:"invite_id,omitempty"`
-	Name      string    `json:"name"`
-	Text      string    `json:"text"`
-	Since     time.Time `json:"since"`
+	What      string `json:"what"`
+	PartnerID string `json:"partner_id,omitempty"`
+	InviteID  string `json:"invite_id,omitempty"`
+	Name      string `json:"name"`
+	Text      string `json:"text"`
+	// PaperID is the signed paper of AttentionPaper.
+	PaperID string    `json:"paper_id,omitempty"`
+	Since   time.Time `json:"since"`
 }
 
 // NeedsAttention lists what the partner team should look at, oldest
@@ -125,6 +128,14 @@ func (m *Manager) NeedsAttention(ctx context.Context) ([]Attention, error) {
 			}
 		}
 		if p.Status != Applied && p.Status != UnderReview {
+			papers, _, err := m.Papers(ctx, PaperQuery{PartnerID: p.ID, Status: PaperWaiting})
+			if err != nil {
+				return err
+			}
+			for _, s := range papers {
+				out = append(out, Attention{What: AttentionPaper, PartnerID: p.ID, PaperID: s.ID, Name: p.Name, Text: "Check the signed " + s.Title,
+					Since: s.CreatedAt})
+			}
 			if why, err := m.Restricted(ctx, p.ID); err != nil {
 				return err
 			} else if why != "" {

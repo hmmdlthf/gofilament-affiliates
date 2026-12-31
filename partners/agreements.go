@@ -7,8 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
+
+	"github.com/hmmdlthf/golaravel/pkg/signing"
 )
 
 // AgreementKeyPartner is the partner agreement every partner accepts
@@ -49,6 +52,19 @@ func (m *Manager) PublishAgreement(ctx context.Context, a Agreement) (*Agreement
 			return nil, fmt.Errorf("%w: tier %q is not a %s tier", ErrInvalid, a.TierID, a.Kind)
 		}
 	}
+	if a.ProgramID != "" {
+		if _, err := m.Program(ctx, a.ProgramID); err != nil || a.Kind != Agent {
+			return nil, fmt.Errorf("%w: a commission program is for agents", ErrInvalid)
+		}
+	}
+	switch {
+	case a.Mode == "" || a.Mode == PlatformBills || a.Mode == PartnerPrice && a.Kind != Distributor || a.Mode == PartnerBills && a.Kind == Reseller:
+	default:
+		return nil, fmt.Errorf("%w: %s partners are never billed as %q", ErrInvalid, a.Kind, a.Mode)
+	}
+	if !a.Signing.Valid() {
+		return nil, fmt.Errorf("%w: signing rule %q", ErrInvalid, a.Signing)
+	}
 	if !a.Deadline.IsZero() && !a.Required {
 		return nil, fmt.Errorf("%w: a deadline needs the version to be required", ErrInvalid)
 	}
@@ -59,7 +75,7 @@ func (m *Manager) PublishAgreement(ctx context.Context, a Agreement) (*Agreement
 		}
 		n := 0
 		for _, x := range prev {
-			if x.PartnerID == a.PartnerID && x.TierID == a.TierID {
+			if x.SameLine(&a) {
 				n = max(n, x.VersionNo)
 			}
 		}
@@ -75,6 +91,24 @@ func (m *Manager) PublishAgreement(ctx context.Context, a Agreement) (*Agreement
 		return &c, nil
 	}
 	return nil, ErrConflict
+}
+
+// SameLine reports whether two agreements are versions of one another: the
+// same document for the same partners.
+func (a *Agreement) SameLine(b *Agreement) bool {
+	return a.Kind == b.Kind && a.Key == b.Key && a.PartnerID == b.PartnerID && a.TierID == b.TierID && a.ProgramID == b.ProgramID &&
+		a.Mode == b.Mode
+}
+
+// Latest reports whether no newer version of an agreement exists.
+func (m *Manager) Latest(ctx context.Context, a *Agreement) (bool, error) {
+	all, _, err := find[Agreement](ctx, m.store, kindAgreement, Filter{K1: string(a.Kind), K2: a.Key, K3: a.PartnerID})
+	for _, x := range all {
+		if x.SameLine(a) && x.VersionNo > a.VersionNo {
+			return false, err
+		}
+	}
+	return err == nil, err
 }
 
 // Agreement returns an agreement version.
@@ -99,8 +133,8 @@ func (m *Manager) Agreements(ctx context.Context, q AgreementQuery) ([]*Agreemen
 }
 
 // CurrentAgreements are the latest version of each agreement that applies
-// to the partner: its own custom terms first, then its tier's, then the
-// kind's.
+// to the partner: its own custom terms first, then its commission
+// program's, its billing mode's, its tier's, and last the kind's.
 func (m *Manager) CurrentAgreements(ctx context.Context, p *Partner) ([]*Agreement, error) {
 	all, _, err := find[Agreement](ctx, m.store, kindAgreement, Filter{K1: string(p.Kind)})
 	if err != nil {
@@ -108,16 +142,23 @@ func (m *Manager) CurrentAgreements(ctx context.Context, p *Partner) ([]*Agreeme
 	}
 	best := map[string]*Agreement{}
 	rank := func(a *Agreement) int {
-		switch {
-		case a.PartnerID != "":
-			return 3
-		case a.TierID != "":
-			return 2
+		n := 0
+		for i, set := range []bool{a.TierID != "", a.Mode != "", a.ProgramID != "", a.PartnerID != ""} {
+			if set {
+				n += 1 << i
+			}
 		}
-		return 1
+		return n
+	}
+	program := ""
+	if p.Kind == Agent && slices.ContainsFunc(all, func(a *Agreement) bool { return a.ProgramID != "" }) {
+		if prog, err := m.programOf(ctx, p); err == nil {
+			program = prog.ID
+		}
 	}
 	for _, a := range all {
-		if (a.PartnerID != "" && a.PartnerID != p.ID) || (a.TierID != "" && a.TierID != p.TierID) {
+		if (a.PartnerID != "" && a.PartnerID != p.ID) || (a.TierID != "" && a.TierID != p.TierID) ||
+			(a.ProgramID != "" && a.ProgramID != program) || (a.Mode != "" && a.Mode != p.Mode()) {
 			continue
 		}
 		if a.Resign && (p.Proposal == nil || p.Proposal.AgreementID != a.ID) {
@@ -178,7 +219,7 @@ func (m *Manager) PendingAgreements(ctx context.Context, partnerID string) ([]*A
 	for _, a := range cur {
 		ok := false
 		for _, x := range acc {
-			ok = ok || x.AgreementID == a.ID || (!a.Required && x.Key == a.Key)
+			ok = ok || x.AgreementID == a.ID || x.BaseID == a.ID || (!a.Required && x.Key == a.Key)
 		}
 		if !ok {
 			out = append(out, a)
@@ -197,6 +238,11 @@ func (m *Manager) Restricted(ctx context.Context, partnerID string) (string, err
 	now := m.now()
 	for _, a := range pending {
 		if a.Required && !a.Deadline.IsZero() && now.After(a.Deadline) {
+			if w, err := m.WaitingPaper(ctx, partnerID, a.ID); err != nil {
+				return "", err
+			} else if w != nil { // it did its part
+				continue
+			}
 			return fmt.Sprintf("%s (version %d) was due on %s", a.Title, a.VersionNo, a.Deadline.Format("2 Jan 2006")), nil
 		}
 	}
@@ -225,6 +271,14 @@ func (m *Manager) Vars(ctx context.Context, p *Partner, a *Agreement) map[string
 	}
 	for k, x := range m.termsVars(ctx, p) {
 		v[k] = x
+	}
+	for k, x := range m.contractVars(ctx, p) {
+		v[k] = x
+	}
+	if m.agreementVars != nil {
+		for k, x := range m.agreementVars(ctx) {
+			v[k] = x
+		}
 	}
 	if a != nil {
 		for k, x := range a.Vars {
@@ -260,8 +314,23 @@ type AcceptInfo struct {
 }
 
 // Accept records a partner user accepting an agreement version that
-// applies to the partner. The rendered text and its SHA-256 are kept.
+// applies to the partner. The rendered text and its SHA-256 are kept. An
+// agreement with a signing rule has to be signed instead (SignAgreement).
 func (m *Manager) Accept(ctx context.Context, partnerID, agreementID string, info AcceptInfo) (*Acceptance, error) {
+	return m.accept(ctx, partnerID, agreementID, info, accepted{})
+}
+
+// accepted is what an acceptance was given with.
+type accepted struct {
+	sig *signing.Signature
+	// text is what was signed, for a signature.
+	text string
+	// paper is the checked paper, by whom.
+	paper     *SignedPaper
+	checkedBy string
+}
+
+func (m *Manager) accept(ctx context.Context, partnerID, agreementID string, info AcceptInfo, how accepted) (*Acceptance, error) {
 	p, err := m.Partner(ctx, partnerID)
 	if err != nil {
 		return nil, err
@@ -280,18 +349,31 @@ func (m *Manager) Accept(ctx context.Context, partnerID, agreementID string, inf
 	if err != nil {
 		return nil, err
 	}
-	current := false
+	current := how.paper != nil && !a.Resign // it was current when the partner signed it
 	for _, c := range cur {
 		current = current || c.ID == a.ID
 	}
 	if !current {
 		return nil, fmt.Errorf("%w: this is not the current version for the partner", ErrInvalid)
 	}
-	text := m.Render(ctx, a, p)
+	text := how.text
+	if how.sig == nil {
+		if a.Signing != "" {
+			return nil, fmt.Errorf("%w: this agreement has to be signed", ErrInvalid)
+		}
+		text = m.Render(ctx, a, p)
+	} else if err := how.sig.Check(a.Signing); err != nil {
+		return nil, err
+	} else if how.sig.DocHash != signing.Hash(text) {
+		return nil, fmt.Errorf("%w: the signature is for another text", ErrInvalid)
+	}
 	sum := sha256.Sum256([]byte(text))
-	acc := &Acceptance{ID: newID("acc"), PartnerID: p.ID, AgreementID: a.ID, Key: a.Key, VersionNo: a.VersionNo, Title: a.Title,
+	acc := &Acceptance{ID: newID("acc"), PartnerID: p.ID, AgreementID: a.ID, BaseID: a.BaseID, Signature: how.sig, CheckedBy: how.checkedBy, Key: a.Key, VersionNo: a.VersionNo, Title: a.Title,
 		Text: text, Hash: hex.EncodeToString(sum[:]), UserID: info.UserID, UserName: info.UserName, IP: info.IP,
 		UserAgent: info.UserAgent, AcceptedAt: m.now()}
+	if how.paper != nil {
+		acc.PaperID = how.paper.ID
+	}
 	if m.archive != nil {
 		if path, err := m.archive(ctx, acc); err != nil {
 			m.log.Error("partners: archive acceptance", "partner", p.ID, "agreement", a.ID, "error", err)
@@ -321,11 +403,24 @@ func (m *Manager) Accept(ctx context.Context, partnerID, agreementID string, inf
 
 // Countersign records staff signing an acceptance.
 func (m *Manager) Countersign(ctx context.Context, acceptanceID, by string) (*Acceptance, error) {
+	return m.CountersignWith(ctx, acceptanceID, by, nil)
+}
+
+// CountersignWith is Countersign with the staff's signature, drawn or typed.
+func (m *Manager) CountersignWith(ctx context.Context, acceptanceID, by string, sig *signing.Signature) (*Acceptance, error) {
+	if sig != nil {
+		if err := sig.Check(signing.Electronic); err != nil {
+			return nil, err
+		}
+	}
 	return change[Acceptance](ctx, m, kindAcceptance, acceptanceID, func(a *Acceptance) error {
 		if !a.CountersignedAt.IsZero() {
 			return fmt.Errorf("%w: already countersigned", ErrStatus)
 		}
-		a.CountersignedBy, a.CountersignedAt = by, m.now()
+		a.CountersignedBy, a.CountersignedAt, a.Countersignature = by, m.now(), sig
+		if sig != nil {
+			sig.DocHash, sig.At = a.Hash, a.CountersignedAt
+		}
 		return nil
 	})
 }

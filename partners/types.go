@@ -37,6 +37,7 @@ import (
 
 	"github.com/golaravel/gofilament-affiliates/billing"
 	"github.com/hmmdlthf/golaravel/pkg/invoice"
+	"github.com/hmmdlthf/golaravel/pkg/signing"
 )
 
 var (
@@ -554,11 +555,18 @@ type Agreement struct {
 	// PartnerID makes it custom terms for one partner.
 	PartnerID string `json:"partner_id,omitempty"`
 	// TierID limits it to partners on a tier.
-	TierID    string `json:"tier_id,omitempty"`
-	VersionNo int    `json:"version_no"`
-	Title     string `json:"title"`
-	// Body is Markdown with {{variables}}: partner.name, partner.kind,
-	// tier.name, tier.discount, commission.rate, payment_terms, and Vars.
+	TierID string `json:"tier_id,omitempty"`
+	// ProgramID limits it to agents on a commission program, and Mode to
+	// partners in a billing mode: regular or custom agents, resellers who
+	// bill or don't. The most specific agreement applies.
+	ProgramID string      `json:"program_id,omitempty"`
+	Mode      BillingMode `json:"mode,omitempty"`
+	VersionNo int         `json:"version_no"`
+	Title     string      `json:"title"`
+	// Signing says how it may be signed (signing.Rule). Empty: any way, and
+	// Manager.Accept takes it without a signature.
+	Signing signing.Rule `json:"signing,omitempty"`
+	// Body is Markdown with {{variables}}: see AgreementVariables, and Vars.
 	Body string            `json:"body"`
 	Vars map[string]string `json:"vars,omitempty"`
 	// Required versions must be accepted even by partners who accepted an
@@ -566,8 +574,10 @@ type Agreement struct {
 	Required bool      `json:"required"`
 	Deadline time.Time `json:"deadline,omitzero"`
 	// Resign marks the agreement of a proposed change of terms: it applies
-	// only while its partner's Proposal is pending.
+	// only while its partner's Proposal is pending. BaseID is the agreement
+	// it is a copy of: accepting it accepts that one too.
 	Resign      bool      `json:"resign,omitempty"`
+	BaseID      string    `json:"base_id,omitempty"`
 	PublishedBy string    `json:"published_by,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
 	Version     int       `json:"version"`
@@ -579,20 +589,30 @@ type Acceptance struct {
 	ID          string `json:"id"`
 	PartnerID   string `json:"partner_id"`
 	AgreementID string `json:"agreement_id"`
-	Key         string `json:"key"`
-	VersionNo   int    `json:"version_no"`
-	Title       string `json:"title"`
+	// BaseID is Agreement.BaseID.
+	BaseID    string `json:"base_id,omitempty"`
+	Key       string `json:"key"`
+	VersionNo int    `json:"version_no"`
+	Title     string `json:"title"`
 	// Text is the agreement as rendered for the partner; Hash is its
 	// SHA-256 (hex).
-	Text            string    `json:"text"`
-	Hash            string    `json:"hash"`
-	UserID          string    `json:"user_id"`
-	UserName        string    `json:"user_name,omitempty"`
-	IP              string    `json:"ip,omitempty"`
-	UserAgent       string    `json:"user_agent,omitempty"`
-	AcceptedAt      time.Time `json:"accepted_at"`
+	Text       string    `json:"text"`
+	Hash       string    `json:"hash"`
+	UserID     string    `json:"user_id"`
+	UserName   string    `json:"user_name,omitempty"`
+	IP         string    `json:"ip,omitempty"`
+	UserAgent  string    `json:"user_agent,omitempty"`
+	AcceptedAt time.Time `json:"accepted_at"`
+	// Signature is how the partner signed; nil when it only accepted.
+	Signature *signing.Signature `json:"signature,omitempty"`
+	// PaperID is the signed paper it was accepted with, which CheckedBy
+	// compared with the text.
+	PaperID         string    `json:"paper_id,omitempty"`
+	CheckedBy       string    `json:"checked_by,omitempty"`
 	CountersignedBy string    `json:"countersigned_by,omitempty"`
 	CountersignedAt time.Time `json:"countersigned_at,omitzero"`
+	// Countersignature is the staff's signature; nil when they only recorded it.
+	Countersignature *signing.Signature `json:"countersignature,omitempty"`
 	// CopyPath is where Options.Archive stored a copy (a PDF, say).
 	CopyPath string `json:"copy_path,omitempty"`
 	Version  int    `json:"version"`
@@ -1225,7 +1245,9 @@ type Event struct {
 	Attribution *Attribution
 	Acceptance  *Acceptance
 	Agreement   *Agreement
-	Invite      *Invite
+	// Paper is set on the signed paper events.
+	Paper  *SignedPaper
+	Invite *Invite
 	// CustomerInvite is set on the customer invitation events.
 	CustomerInvite *CustomerInvite
 	// Subscription is set on EventOrder.
@@ -1275,6 +1297,11 @@ const (
 	EventTierRatesChanged  = "partners.tier.rates_changed"
 	EventTierWarning       = "partners.tier.warning"
 	EventAgreementAccepted = "partners.agreement.accepted"
+	// EventPaperSent: a partner sent a signed paper for staff to check;
+	// EventPaperReturned: staff sent it back (Event.Reason). Confirming it
+	// is EventAgreementAccepted.
+	EventPaperSent     = "partners.agreement.paper_sent"
+	EventPaperReturned = "partners.agreement.paper_returned"
 	// EventTermsProposed: a partner must accept an agreement for changed
 	// terms (Event.Agreement) by its deadline. Reason "applied" or
 	// "withdrawn" on EventPartnerUpdated ends it.

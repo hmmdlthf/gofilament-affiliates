@@ -13,6 +13,7 @@ const (
 	kindInvite      = "invite"
 	kindAgreement   = "agreement"
 	kindAcceptance  = "acceptance"
+	kindPaper       = "signed_paper"
 	kindTier        = "tier"
 	kindProgram     = "program"
 	kindCode        = "code"
@@ -62,14 +63,28 @@ func (i *Invite) doc() Doc {
 
 func (a *Agreement) ver() *int { return &a.Version }
 func (a *Agreement) doc() Doc {
+	line := string(a.Kind) + ":" + a.Key + ":" + a.PartnerID + ":" + a.TierID
+	if a.ProgramID != "" || a.Mode != "" {
+		line += ":" + a.ProgramID + ":" + string(a.Mode)
+	}
 	return Doc{Kind: kindAgreement, ID: a.ID, K1: string(a.Kind), K2: a.Key, K3: a.PartnerID, Search: lower(a.Title, a.Key),
-		Uniq: string(a.Kind) + ":" + a.Key + ":" + a.PartnerID + ":" + a.TierID + ":" + itoa(a.VersionNo), CreatedAt: a.CreatedAt}
+		Uniq: line + ":" + itoa(a.VersionNo), CreatedAt: a.CreatedAt}
 }
 
 func (a *Acceptance) ver() *int { return &a.Version }
 func (a *Acceptance) doc() Doc {
 	return Doc{Kind: kindAcceptance, ID: a.ID, K1: a.PartnerID, K2: a.Key, K3: a.AgreementID, Search: lower(a.Title, a.UserName),
 		CreatedAt: a.AcceptedAt}
+}
+
+func (s *SignedPaper) ver() *int { return &s.Version }
+func (s *SignedPaper) doc() Doc {
+	d := Doc{Kind: kindPaper, ID: s.ID, K1: s.PartnerID, K2: string(s.Status), K3: s.AgreementID,
+		Search: lower(s.Title, s.Signature.Name), CreatedAt: s.CreatedAt}
+	if s.Status == PaperWaiting {
+		d.Uniq = "waiting:" + s.PartnerID + ":" + s.AgreementID
+	}
+	return d
 }
 
 func (t *Tier) ver() *int { return &t.Version }
