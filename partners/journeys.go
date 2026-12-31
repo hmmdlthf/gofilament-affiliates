@@ -783,7 +783,7 @@ func (m *Manager) RemindJourneys(ctx context.Context) (int, error) {
 			}
 		}
 		if len(fresh) > 0 {
-			m.dispatch(EventJourneysWaiting, Event{Partner: p, Journeys: fresh})
+			m.send(ctx, EventJourneysWaiting, Event{Partner: p, Journeys: fresh})
 			sent++
 		}
 		return nil

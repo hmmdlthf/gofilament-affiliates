@@ -128,9 +128,9 @@ func (m *Manager) RequestTransfer(ctx context.Context, req TransferRequest) (*Tr
 		}
 		return nil, err
 	}
-	m.dispatch(EventTransferRequested, Event{Transfer: t})
+	m.send(ctx, EventTransferRequested, Event{Transfer: t})
 	if t.Status == TransferScheduled {
-		m.dispatch(EventTransferScheduled, Event{Transfer: t})
+		m.send(ctx, EventTransferScheduled, Event{Transfer: t})
 		if !t.EffectiveAt.After(m.now()) {
 			return m.completeTransfer(ctx, t.ID)
 		}
@@ -232,7 +232,7 @@ func (m *Manager) AcceptTransfer(ctx context.Context, id, tenantID, by string) (
 	if err != nil {
 		return nil, err
 	}
-	m.dispatch(EventTransferScheduled, Event{Transfer: t})
+	m.send(ctx, EventTransferScheduled, Event{Transfer: t})
 	if !t.EffectiveAt.After(m.now()) {
 		return m.completeTransfer(ctx, t.ID)
 	}
@@ -252,7 +252,7 @@ func (m *Manager) DeclineTransfer(ctx context.Context, id, tenantID, by string) 
 		return nil
 	})
 	if err == nil {
-		m.dispatch(EventTransferDeclined, Event{Transfer: t})
+		m.send(ctx, EventTransferDeclined, Event{Transfer: t})
 	}
 	return t, err
 }
@@ -271,7 +271,7 @@ func (m *Manager) CancelTransfer(ctx context.Context, id, partnerID, by string) 
 		return nil
 	})
 	if err == nil {
-		m.dispatch(EventTransferCanceled, Event{Transfer: t})
+		m.send(ctx, EventTransferCanceled, Event{Transfer: t})
 	}
 	return t, err
 }
@@ -293,7 +293,7 @@ func (m *Manager) DisputeTransfer(ctx context.Context, id, fromPartnerID, reason
 		return nil
 	})
 	if err == nil {
-		m.dispatch(EventTransferDisputed, Event{Transfer: t, Reason: reason})
+		m.send(ctx, EventTransferDisputed, Event{Transfer: t, Reason: reason})
 	}
 	return t, err
 }
@@ -330,7 +330,7 @@ func (m *Manager) ResolveDispute(ctx context.Context, id string, allow bool, not
 		return nil, err
 	}
 	if !allow {
-		m.dispatch(EventTransferDeclined, Event{Transfer: t, Reason: note})
+		m.send(ctx, EventTransferDeclined, Event{Transfer: t, Reason: note})
 		return t, nil
 	}
 	if t.Status == TransferScheduled && !t.EffectiveAt.After(m.now()) {
@@ -433,7 +433,7 @@ func (m *Manager) completeTransfer(ctx context.Context, id string) (*Transfer, e
 			if err := m.create(ctx, a); err != nil && !errors.Is(err, ErrDuplicate) {
 				return nil, err
 			}
-			m.dispatch(EventAttributed, Event{Partner: to, Attribution: a, Reason: "transfer"})
+			m.send(ctx, EventAttributed, Event{Partner: to, Attribution: a, Reason: "transfer"})
 		} else if err != nil {
 			return nil, err
 		} else if cur.PartnerID != to.ID {
@@ -464,7 +464,7 @@ func (m *Manager) completeTransfer(ctx context.Context, id string) (*Transfer, e
 	if err != nil {
 		return nil, err
 	}
-	m.dispatch(EventTransferCompleted, Event{Transfer: t, Partner: to})
+	m.send(ctx, EventTransferCompleted, Event{Transfer: t, Partner: to})
 	if to != nil {
 		_, _ = m.Refresh(ctx, to.ID)
 	}

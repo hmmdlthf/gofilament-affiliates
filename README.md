@@ -29,7 +29,7 @@ serve the platform's subscribers.
 | `treebill` | accounts in a tree bill the accounts directly below them. See [docs/tree-billing.md](docs/tree-billing.md) |
 
 Which one to use: `affiliates` when each shop runs a program of its own on sales the app pushes in, `partners` when the
-platform pays or bills partners on its subscriptions. An app can use both. They keep separate records and calculate
+platform pays or bills partners on its subscriptions, or when each shop has resellers who buy its products at a discount. An app can use both. They keep separate records and calculate
 commissions separately. This module never imports gofilament-saas.
 
 ## Install

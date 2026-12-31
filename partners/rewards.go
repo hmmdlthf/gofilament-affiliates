@@ -187,7 +187,7 @@ func (m *Manager) OfferReward(ctx context.Context, distributorID string, r Rewar
 	if err := m.create(ctx, out); err != nil {
 		return nil, err
 	}
-	m.dispatch(EventRewardOffered, Event{Partner: d, Reward: out, Partners: to})
+	m.send(ctx, EventRewardOffered, Event{Partner: d, Reward: out, Partners: to})
 	return out, nil
 }
 
@@ -366,7 +366,7 @@ func (m *Manager) GiveReward(ctx context.Context, distributorID, id, resellerID 
 	if ev.Distributor, err = m.Partner(ctx, distributorID); err != nil {
 		return err
 	}
-	m.dispatch(EventRewardGiven, ev)
+	m.send(ctx, EventRewardGiven, ev)
 	return nil
 }
 
@@ -405,7 +405,7 @@ func (m *Manager) countReward(ctx context.Context, r *Reward) (int, error) {
 		if ev.Distributor, err = m.Partner(ctx, r.DistributorID); err != nil {
 			return n, err
 		}
-		m.dispatch(EventRewardReached, ev)
+		m.send(ctx, EventRewardReached, ev)
 		n++
 	}
 	return n, nil

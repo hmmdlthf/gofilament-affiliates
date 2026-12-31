@@ -253,7 +253,7 @@ func (m *Manager) remindInvite(ctx context.Context, id string, r *Reminder) (int
 	if err != nil || !fresh {
 		return 0, err
 	}
-	m.dispatch(EventInviteReminder, Event{Invite: i, Link: m.InviteLink(i), Reminder: r})
+	m.send(ctx, EventInviteReminder, Event{Invite: i, Link: m.InviteLink(i), Reminder: r})
 	return 1, nil
 }
 
@@ -275,6 +275,6 @@ func (m *Manager) remindPartner(ctx context.Context, id, event string, r *Remind
 	if err != nil || !fresh {
 		return 0, err
 	}
-	m.dispatch(event, Event{Partner: p, Agreement: a, Reminder: r})
+	m.send(ctx, event, Event{Partner: p, Agreement: a, Reminder: r})
 	return 1, nil
 }

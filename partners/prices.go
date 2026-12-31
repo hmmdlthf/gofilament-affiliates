@@ -162,7 +162,7 @@ func (m *Manager) addSellPrice(ctx context.Context, p *Partner, price *billing.P
 	if err != nil || !changed {
 		return p, err
 	}
-	m.dispatch(EventPartnerUpdated, Event{Partner: p, Reason: "prices"})
+	m.send(ctx, EventPartnerUpdated, Event{Partner: p, Reason: "prices"})
 	if err := m.noticeCustomers(ctx, before, p, price); err != nil {
 		m.log.Error("partners: price change notices", "partner", p.ID, "error", err)
 	}
@@ -203,7 +203,7 @@ func (m *Manager) noticeCustomers(ctx context.Context, before, after *Partner, p
 		if from.Amount == to.Amount {
 			continue
 		}
-		m.dispatch(EventPriceChanged, Event{Partner: after, Subscription: s, PriceChange: &PriceChange{TenantID: a.TenantID,
+		m.send(ctx, EventPriceChanged, Event{Partner: after, Subscription: s, PriceChange: &PriceChange{TenantID: a.TenantID,
 			SubscriptionID: s.ID, PriceID: price.ID, Currency: price.Currency, From: from.Amount, To: to.Amount, Starts: starts}})
 	}
 	return nil
@@ -337,7 +337,7 @@ func (m *Manager) raiseToFloor(ctx context.Context, p *Partner, l *PriceList) {
 			continue
 		}
 		p = np
-		m.dispatch(EventFloorRaised, Event{Partner: p, Reason: fmt.Sprintf("%s: %s → %s (wholesale)", price.Label(),
+		m.send(ctx, EventFloorRaised, Event{Partner: p, Reason: fmt.Sprintf("%s: %s → %s (wholesale)", price.Label(),
 			payment.FormatMoney(last.Amount, price.Currency), payment.FormatMoney(floor, price.Currency))})
 	}
 }
@@ -491,7 +491,7 @@ func (m *Manager) noticeCustomer(ctx context.Context, p *Partner, before, after 
 	if from.Amount == to.Amount {
 		return
 	}
-	m.dispatch(EventPriceChanged, Event{Partner: p, Subscription: s, PriceChange: &PriceChange{TenantID: after.TenantID,
+	m.send(ctx, EventPriceChanged, Event{Partner: p, Subscription: s, PriceChange: &PriceChange{TenantID: after.TenantID,
 		SubscriptionID: s.ID, PriceID: price.ID, Currency: price.Currency, From: from.Amount, To: to.Amount, Starts: starts}})
 }
 
@@ -560,7 +560,7 @@ func (m *Manager) raiseCustomersToFloor(ctx context.Context, p *Partner, l *Pric
 				continue
 			}
 			a = na
-			m.dispatch(EventFloorRaised, Event{Partner: p, Reason: fmt.Sprintf("%s for %s: %s → %s (wholesale)", price.Label(),
+			m.send(ctx, EventFloorRaised, Event{Partner: p, Reason: fmt.Sprintf("%s for %s: %s → %s (wholesale)", price.Label(),
 				a.CustomerLabel, payment.FormatMoney(last.Amount, price.Currency), payment.FormatMoney(floor, price.Currency))})
 		}
 	}

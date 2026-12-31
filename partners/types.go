@@ -209,6 +209,14 @@ type Partner struct {
 	SuspendedAt time.Time `json:"suspended_at,omitzero"`
 	AtRiskSent  bool      `json:"at_risk_sent,omitempty"`
 
+	// TradeRef is the account the partner buys on (Trade.Open); TradeOpen
+	// says it has the discount TradeRate (basis points), and TradeError why
+	// it couldn't be set (tried again by RunDue).
+	TradeRef   string `json:"trade_ref,omitempty"`
+	TradeOpen  bool   `json:"trade_open,omitempty"`
+	TradeRate  int    `json:"trade_rate,omitempty"`
+	TradeError string `json:"trade_error,omitempty"`
+
 	ReviewNote   string `json:"review_note,omitempty"`
 	RejectReason string `json:"reject_reason,omitempty"`
 	// RejectShared: the applicant is told RejectReason.
@@ -518,6 +526,10 @@ type Invite struct {
 	PartnerID string    `json:"partner_id,omitempty"`
 	// ParentID is the distributor inviting a reseller of its own.
 	ParentID string `json:"parent_id,omitempty"`
+	// Approved: see InviteRequest.Approved.
+	Approved bool `json:"approved,omitempty"`
+	// Scope is the business it is an invitation of (Options.Scope).
+	Scope string `json:"scope,omitempty"`
 	// Offer is what the invitation offers (nil: the defaults).
 	Offer *Offer `json:"offer,omitempty"`
 	// Sends counts the emails sent (1 + resends).
@@ -1204,6 +1216,8 @@ func (p *Payout) Done() bool { return p.PaymentPayoutID == "" || p.Status == "pa
 
 // Event is the payload of partner events.
 type Event struct {
+	// Scope is the business whose program it is of (Options.Scope).
+	Scope       string
 	Partner     *Partner
 	From        Status
 	Reason      string

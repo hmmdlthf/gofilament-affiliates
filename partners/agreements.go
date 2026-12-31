@@ -309,9 +309,12 @@ func (m *Manager) Accept(ctx context.Context, partnerID, agreementID string, inf
 	if err := m.applyProposal(ctx, p.ID, a.ID, payPick(info.UserName, info.UserID)); err != nil {
 		return nil, err
 	}
-	m.dispatch(EventAgreementAccepted, Event{Partner: p, Acceptance: acc})
+	m.send(ctx, EventAgreementAccepted, Event{Partner: p, Acceptance: acc})
 	if _, err := m.Refresh(ctx, p.ID); err != nil {
 		return nil, err
+	}
+	if _, err := m.SyncTrade(ctx, p.ID); err != nil { // they may buy again
+		m.log.Error("partners: account of a partner", "partner", p.ID, "error", err)
 	}
 	return acc, nil
 }

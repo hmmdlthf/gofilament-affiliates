@@ -317,7 +317,7 @@ func (m *Manager) RemindHealth(ctx context.Context) (int, error) {
 			}
 		}
 		if len(fresh) > 0 {
-			m.dispatch(EventHealthWaiting, Event{Partner: p, Health: fresh})
+			m.send(ctx, EventHealthWaiting, Event{Partner: p, Health: fresh})
 			sent++
 		}
 		return nil

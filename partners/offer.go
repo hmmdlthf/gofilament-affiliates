@@ -36,6 +36,9 @@ type InviteRequest struct {
 	Offer *Offer
 	// ParentID is the distributor inviting a reseller of its own.
 	ParentID string
+	// Approved: with Trade, the applicant is approved at once although it
+	// has a ParentID (staff invited it, not the distributor).
+	Approved bool
 }
 
 // InviteState is where an invitation is.
@@ -69,18 +72,28 @@ func (m *Manager) InviteWith(ctx context.Context, req InviteRequest) (*Invite, s
 	if _, err := mail.ParseAddress(email); err != nil {
 		return nil, "", fmt.Errorf("%w: a valid email is required", ErrInvalid)
 	}
+	if m.canAdd != nil {
+		if err := m.canAdd(ctx); err != nil {
+			return nil, "", err
+		}
+	}
+	if m.trade != nil {
+		if p, err := m.PartnerByEmail(ctx, email); err == nil && p.Status != Rejected && p.Status != Terminated {
+			return nil, "", fmt.Errorf("%w: %s is already a %s here", ErrDuplicate, email, strings.ToLower(p.Kind.Label()))
+		}
+	}
 	offer, err := m.cleanOffer(ctx, req.Kind, req.Offer)
 	if err != nil {
 		return nil, "", err
 	}
 	now := m.now()
 	i := &Invite{ID: newID("inv"), Kind: req.Kind, Email: email, Name: strings.TrimSpace(req.Name), By: req.By,
-		Offer: offer, ParentID: req.ParentID, ExpiresAt: now.Add(m.inviteTTL), Sends: 1, CreatedAt: now}
+		Offer: offer, ParentID: req.ParentID, Approved: req.Approved, Scope: m.ScopeOf(ctx), ExpiresAt: now.Add(m.inviteTTL), Sends: 1, CreatedAt: now}
 	if err := m.create(ctx, i); err != nil {
 		return nil, "", err
 	}
 	link := m.InviteLink(i)
-	m.dispatch(EventInvited, Event{Invite: i, Link: link})
+	m.send(ctx, EventInvited, Event{Invite: i, Link: link})
 	return i, link, nil
 }
 
@@ -151,7 +164,7 @@ func (m *Manager) ResendInvite(ctx context.Context, id, by string) (*Invite, str
 		return nil, "", err
 	}
 	link := m.InviteLink(i)
-	m.dispatch(EventInvited, Event{Invite: i, Link: link, Reason: "resent"})
+	m.send(ctx, EventInvited, Event{Invite: i, Link: link, Reason: "resent"})
 	return i, link, nil
 }
 
@@ -217,6 +230,16 @@ func (m *Manager) OfferRates(ctx context.Context, kind Kind, o *Offer) Rates {
 // on our tier terms."
 func (m *Manager) OfferText(ctx context.Context, kind Kind, o *Offer) string {
 	r := m.OfferRates(ctx, kind, o)
+	if m.trade != nil {
+		text := "You'd buy at our normal prices"
+		if r.Monthly > 0 {
+			text = fmt.Sprintf("You'd buy at %s off our prices", pct(r.Monthly))
+		}
+		if kind == Distributor {
+			return text + ", sell at your own, and bring in resellers of your own."
+		}
+		return text + " and sell at your own."
+	}
 	on := "on our tier terms"
 	switch {
 	case o != nil && o.Terms != nil:
@@ -261,6 +284,9 @@ func (m *Manager) OfferText(ctx context.Context, kind Kind, o *Offer) string {
 // monthly fees and 40% of setup fees as commission, tier terms".
 func (m *Manager) TermsText(ctx context.Context, kind Kind, o *Offer) string {
 	r := m.OfferRates(ctx, kind, o)
+	if m.trade != nil {
+		return fmt.Sprintf("%s off", pct(r.Monthly))
+	}
 	on := "tier terms"
 	switch {
 	case o != nil && o.Terms != nil:

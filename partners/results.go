@@ -469,7 +469,7 @@ func (m *Manager) RemindCredit(ctx context.Context) (int, error) {
 					return err
 				}
 			}
-			m.dispatch(EventCreditWarning, ev)
+			m.send(ctx, EventCreditWarning, ev)
 			sent++
 		}
 		return nil

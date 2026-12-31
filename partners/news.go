@@ -118,7 +118,7 @@ func (m *Manager) SendNews(ctx context.Context, distributorID string, n News, by
 	if err := m.create(ctx, out); err != nil {
 		return nil, err
 	}
-	m.dispatch(EventNewsSent, Event{Partner: d, News: out, Partners: to})
+	m.send(ctx, EventNewsSent, Event{Partner: d, News: out, Partners: to})
 	return out, nil
 }
 

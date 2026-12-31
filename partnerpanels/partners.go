@@ -964,10 +964,22 @@ func offerFrom(data map[string]any, base *partners.Offer) (*partners.Offer, erro
 	return &o, nil
 }
 
+// allowed authorizes a row action when every one of fns does.
+func allowed[T any](fns []func(context.Context) bool) func(context.Context, T) bool {
+	return func(ctx context.Context, _ T) bool {
+		for _, fn := range fns {
+			if !fn(ctx) {
+				return false
+			}
+		}
+		return true
+	}
+}
+
 var inviteStateColors = map[string]string{"Sent": "info", "Applied": "warning", "Approved": "success", "Rejected": "danger",
 	"Expired": "gray", "Canceled": "gray"}
 
-func invitesResource(m *partners.Manager) *filament.BaseResource[*InviteRow] {
+func invitesResource(m *partners.Manager, allow ...func(context.Context) bool) *filament.BaseResource[*InviteRow] {
 	row := func(ctx context.Context, i *partners.Invite) *InviteRow {
 		r := &InviteRow{Invite: i, KindLabel: i.Kind.Label(), Link: m.InviteLink(i), State: m.InviteState(ctx, i).Label(),
 			OfferText: m.OfferText(ctx, i.Kind, i.Offer), Expires: day(i.ExpiresAt), Sent: day(i.CreatedAt)}
@@ -996,13 +1008,13 @@ func invitesResource(m *partners.Manager) *filament.BaseResource[*InviteRow] {
 			tables.TextColumn[*InviteRow]("sent").Label("Sent"),
 			tables.BadgeColumn[*InviteRow]("state").Label("State").Colors(inviteStateColors),
 		).Actions(tables.ViewAction[*InviteRow](),
-			tables.Action[*InviteRow]("resend").Label("Resend").Icon("heroicon-paper-airplane").Visible(open).
+			tables.Action[*InviteRow]("resend").Label("Resend").Icon("heroicon-paper-airplane").Visible(open).Authorize(allowed[*InviteRow](allow)).
 				Handle(func(ctx context.Context, i *InviteRow, _ map[string]any) error {
 					_, _, err := m.ResendInvite(ctx, i.ID, actor(ctx))
 					return pErr(err)
 				}).SuccessMessage("Sent again: the link works for another two weeks"),
 			tables.Action[*InviteRow]("cancel").Label("Cancel").Icon("heroicon-x-mark").Color("danger").RequiresConfirmation().
-				Visible(open).
+				Visible(open).Authorize(allowed[*InviteRow](allow)).
 				Handle(func(ctx context.Context, i *InviteRow, _ map[string]any) error {
 					_, err := m.CancelInvite(ctx, i.ID, actor(ctx))
 					return pErr(err)
@@ -1453,7 +1465,7 @@ func acceptanceRow(ctx context.Context, m *partners.Manager, a *partners.Accepta
 	return r
 }
 
-func acceptancesResource(m *partners.Manager) *filament.BaseResource[*AcceptanceRow] {
+func acceptancesResource(m *partners.Manager, allow ...func(context.Context) bool) *filament.BaseResource[*AcceptanceRow] {
 	res := filament.NewResource[*AcceptanceRow]("partner-acceptances").
 		ModelName("Acceptance").PluralModelName("Acceptances").
 		NavigationGroup(PartnersGroup).NavigationIcon("heroicon-pencil-square").NavigationSort(6).
@@ -1473,7 +1485,7 @@ func acceptancesResource(m *partners.Manager) *filament.BaseResource[*Acceptance
 		).Actions(
 			tables.ViewAction[*AcceptanceRow](),
 			tables.Action[*AcceptanceRow]("countersign").Label("Countersign").Icon("heroicon-pencil").
-				Visible(func(a *AcceptanceRow) bool { return a.CountersignedAt.IsZero() }).
+				Visible(func(a *AcceptanceRow) bool { return a.CountersignedAt.IsZero() }).Authorize(allowed[*AcceptanceRow](allow)).
 				RequiresConfirmation().
 				Handle(func(ctx context.Context, a *AcceptanceRow, _ map[string]any) error {
 					_, err := m.Countersign(ctx, a.ID, actor(ctx))

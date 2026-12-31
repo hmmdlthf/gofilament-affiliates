@@ -19,11 +19,13 @@ import (
 //	GET  /partners/pay               a reseller's customer pays its invoice (CustomerPayLink)
 //	GET  /partners/card              a partner saves a card for its statements (CardLink)
 func (m *Manager) Routes(r router.RouteRegistrar) {
-	r.GET("/r/:code", m.handleReferral)
+	if m.trade == nil { // referrals and payments are of the billed programs
+		r.GET("/r/:code", m.handleReferral)
+		r.GET(m.prefix+"/pay", m.handleCustomerPay)
+		r.GET(m.prefix+"/card", m.handleCard)
+	}
 	r.GET(m.prefix+"/apply/:kind", m.handleApplyForm)
 	r.POST(m.prefix+"/apply/:kind", m.handleApply)
-	r.GET(m.prefix+"/pay", m.handleCustomerPay)
-	r.GET(m.prefix+"/card", m.handleCard)
 }
 
 func (m *Manager) handleReferral(c *gcontext.Context) error {
@@ -54,11 +56,13 @@ button{margin-top:20px;background:var(--accent);color:#fff;border:0;border-radiu
 .err{color:var(--err);margin-bottom:12px}.ok{font-size:17px}
 .offer{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:16px}.offer p{margin:4px 0 0;color:inherit}
 .next{color:var(--muted);padding-left:20px;margin:0 0 8px}
+.go{color:var(--accent);font-weight:600}
 </style></head><body><main><div class="card">
-{{if .Done}}<h1>Thanks, we have your application</h1><p class="ok">We'll review it and email you at {{.Email}}.</p>
-{{else}}<h1>Become a{{if .An}}n{{end}} {{.Kind}}</h1><p>Tell us about {{if .CompanyOptional}}yourself{{else}}your company{{end}}. We review every application.</p>
+{{if .Approved}}<h1>Welcome</h1><p class="ok">Your account is ready.</p>{{if .SignInURL}}<p><a class="go" href="{{.SignInURL}}">Sign in</a></p>{{end}}
+{{else if .Done}}<h1>Thanks, we have your application</h1><p class="ok">We'll review it and email you at {{.Email}}.</p>
+{{else}}<h1>Become a{{if .An}}n{{end}} {{.Kind}}</h1><p>Tell us about {{if .CompanyOptional}}yourself{{else}}your company{{end}}.{{if not .Ready}} We review every application.{{end}}</p>
 {{if .OfferText}}<div class="offer"><strong>Your offer</strong><p>{{.OfferText}}</p>{{if .Note}}<p><em>{{.Note}}</em>{{if .InvitedBy}} — {{.InvitedBy}}{{end}}</p>{{end}}</div>{{end}}
-<ol class="next"><li>Apply with this form.</li><li>We review your application and email you.</li><li>You set up your account and partner panel.</li></ol>
+{{if not .Ready}}<ol class="next"><li>Apply with this form.</li><li>We review your application and email you.</li><li>{{if .Password}}You sign in with your email and password.{{else}}You set up your account and partner panel.{{end}}</li></ol>{{end}}
 {{if .Error}}<div class="err">{{.Error}}</div>{{end}}
 <form method="post">
 <input type="hidden" name="invite" value="{{.Invite}}">
@@ -70,6 +74,7 @@ button{margin-top:20px;background:var(--accent);color:#fff;border:0;border-radiu
 <option value="0">At your normal prices, for a fixed commission</option>
 <option value="1"{{if eq .V.custom "1"}} selected{{end}}>At my own prices, earning up to {{.CustomMax}} of them</option></select>{{end}}
 <label for="email">Email *</label><input id="email" name="email" type="email" required value="{{.V.email}}"{{if .EmailFixed}} readonly{{end}}>
+{{if .Password}}<label for="password">Password to sign in with *</label><input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required>{{end}}
 <label for="phone">Phone</label><input id="phone" name="phone" value="{{.V.phone}}">
 <label for="country">Country</label><input id="country" name="country" maxlength="2" placeholder="US" value="{{.V.country}}">
 <label for="website">Website</label><input id="website" name="website" type="url" value="{{.V.website}}">
@@ -79,7 +84,7 @@ button{margin-top:20px;background:var(--accent);color:#fff;border:0;border-radiu
 {{else if eq .Type "select"}}<select id="f_{{.Name}}" name="f_{{.Name}}"{{if .Required}} required{{end}}><option value=""></option>{{$cur := index $.V (print "f_" .Name)}}{{range .Options}}<option{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}</select>
 {{else}}<input id="f_{{.Name}}" name="f_{{.Name}}" type="{{if .Type}}{{.Type}}{{else}}text{{end}}"{{if .Required}} required{{end}} value="{{index $.V (print "f_" .Name)}}">{{end}}
 {{end}}
-<button type="submit">Apply</button>
+<button type="submit">{{if .Ready}}Create my account{{else}}Apply{{end}}</button>
 </form>{{end}}
 </div></main></body></html>`))
 
@@ -111,6 +116,13 @@ type ApplyPage struct {
 	Fields []Field
 	V      map[string]string
 	Error  string
+	// Password: the applicant chooses a password to sign in with (field
+	// "password"). Ready: the invitation needs no review, so the account is
+	// ready at once; Approved: it is, and SignInURL is where to sign in.
+	Password  bool
+	Ready     bool
+	Approved  bool
+	SignInURL string
 	// Done: the application was received, for Email.
 	Done  bool
 	Email string
@@ -145,8 +157,13 @@ func (m *Manager) applyPage(c *gcontext.Context, k Kind) (*ApplyPage, error) {
 			page.V["custom"] = "1"
 		}
 	}
+	page.Password = m.trade != nil
 	if inv != "" {
-		if i, err := m.InviteByID(c.Context(), inv); err == nil && i.Kind == k {
+		i, err := m.InviteByID(c.Context(), inv)
+		if (err != nil || i.Kind != k) && set.JoinMode(k) == JoinInvite {
+			return nil, ErrDisabled // not an invitation of this program
+		}
+		if err == nil && i.Kind == k {
 			page.V["email"] = i.Email
 			if page.CompanyOptional {
 				page.V["contact"] = i.Name
@@ -154,6 +171,7 @@ func (m *Manager) applyPage(c *gcontext.Context, k Kind) (*ApplyPage, error) {
 				page.V["name"] = i.Name
 			}
 			page.EmailFixed, page.Offer, page.InvitedBy = true, i.Offer, i.By
+			page.Ready = m.ready(i)
 			page.OfferText = m.OfferText(c.Context(), k, i.Offer)
 			if i.Offer != nil {
 				page.Note = i.Offer.Note
@@ -212,6 +230,10 @@ func (m *Manager) handleApply(c *gcontext.Context) error {
 	a := Application{Kind: k, Fields: map[string]string{}, Invite: c.Request.PostForm.Get("invite")}
 	for key, vals := range c.Request.PostForm {
 		v := strings.TrimSpace(strings.Join(vals, ", "))
+		if key == "password" {
+			a.Password = vals[0]
+			continue
+		}
 		page.V[key] = v
 		switch key {
 		case "name":
@@ -243,11 +265,19 @@ func (m *Manager) handleApply(c *gcontext.Context) error {
 			a.Email, page.V["email"] = inv.Email, inv.Email
 		}
 	}
-	if _, err := m.Apply(c.Context(), a); err != nil {
+	if page.Password && a.Password == "" {
+		page.Error = "Choose a password to sign in with."
+		return m.renderApply(c, http.StatusUnprocessableEntity, page)
+	}
+	p, err := m.Apply(c.Context(), a)
+	if err != nil {
 		page.Error = cleanErr(err)
 		return m.renderApply(c, applyStatus(err), page)
 	}
 	page.Done, page.Email = true, a.Email
+	if m.trade != nil && p.MaySignIn() {
+		page.Approved, page.SignInURL = true, m.SignInURL(m.ScopeOf(c.Context()))
+	}
 	return m.renderApply(c, http.StatusCreated, page)
 }
 

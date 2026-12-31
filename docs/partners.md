@@ -1227,6 +1227,40 @@ Widgets: what they are owed, what's on hold, customers and tier, progress to the
 
 ---
 
+## 12a. A business's own resellers (Trade)
+
+Everything above sells **your app's plans**. A tenant of your app (a shop on a SaaS) can also have resellers and
+distributors **of its own**: they buy its products at a discount and sell on, at their own prices. The same manager keeps
+them; two options say so:
+
+```go
+shops, err := partners.New(partners.Options{
+	Store:  store, Config: partners.Config{Resellers: true, Distributors: true},
+	Scope:  partnerpanels.PanelScope, // which tenant a request is for: each has its own programs
+	Trade:  myTrade{},                // what a reseller buys, and on which account
+	Events: events.NewDispatcher(),   // not the one of your own partners: the events have the same names
+	SiteURL: siteOf, Prefix: "/resellers", PortalURL: "/trade", LinkKey: key,
+})
+partnerpanels.TradeAdmin(shopPanel, shops, partnerpanels.TradeOptions{Can: can})
+partnerpanels.TradePortal(resellerPanel, shops, partnerpanels.TradePortalOptions{SendResetLink: mail})
+shops.Routes(router) // the application form, at /resellers/apply/{reseller,distributor}
+```
+
+- `Trade` is implemented by the app. `Open` gives a partner an account to buy on at its discount, and is called again
+  when the discount changes; `Close` takes the discount away; `Prices`, `Bills` and `Owed` are for their panel. A call
+  that fails is shown to staff and tried again by `RunDue`.
+- `Scope` keeps the tenants apart in one store. A context without a tenant fails with `ErrScope`. In a schedule, use
+  `partners.ForScope(ctx, tenantID)`; every `Event` says its `Scope`.
+- No workspace is made for them. They choose a password when they join and sign in to `TradePortal`: prices, purchases,
+  what they owe, agreements, and for a distributor its resellers.
+- Whom staff invite can buy at once, after accepting a required agreement. Someone who applies, or whom a distributor
+  invites, waits for a yes.
+- The discount comes from the level (`Tier`), or from their own terms. There are no commissions, statements or payouts.
+- `Trade` can't be combined with `Billing` or agents. For people who earn commission use `affiliates`.
+- `panels.Start` is a screen for a tenant whose affiliate programs are off: what they are, and a button that turns them on.
+
+---
+
 ## 13. Storage
 
 `partners.Store` keeps every record as a JSON document with a few indexed lookup columns, in one table (`partner_docs`, with an optional prefix) on SQLite, MySQL or Postgres (`NewSQLStore`). `NewMemoryStore` is for tests. Updates are optimistic (a version per record), and every manager method retries on conflicts.

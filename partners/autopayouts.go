@@ -149,7 +149,7 @@ func (m *Manager) onPayoutAccount(ctx context.Context, a *payment.PayoutAccount)
 		return err
 	}
 	if a.Status == payment.AccountActive {
-		m.dispatch(EventPayoutAccountReady, Event{Partner: p})
+		m.send(ctx, EventPayoutAccountReady, Event{Partner: p})
 	}
 	return nil
 }
@@ -302,7 +302,7 @@ func (m *Manager) syncPayout(ctx context.Context, id string, po *payment.Payout)
 	}
 	if from != pp.Status {
 		p, _ := m.Partner(ctx, pp.PartnerID)
-		m.dispatch(EventPayoutUpdated, Event{Partner: p, Payout: pp})
+		m.send(ctx, EventPayoutUpdated, Event{Partner: p, Payout: pp})
 	}
 	return pp, nil
 }

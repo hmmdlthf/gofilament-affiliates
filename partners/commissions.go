@@ -345,7 +345,7 @@ func (m *Manager) earn(ctx context.Context, p *Partner, c *Commission) (*Commiss
 	if err := m.syncLedger(ctx, c); err != nil {
 		return nil, err
 	}
-	m.dispatch(EventCommissionCreated, Event{Partner: p, Commission: c})
+	m.send(ctx, EventCommissionCreated, Event{Partner: p, Commission: c})
 	return c, nil
 }
 
@@ -480,7 +480,7 @@ func (m *Manager) ApproveCommission(ctx context.Context, id, by string) (*Commis
 	if err := m.syncLedger(ctx, c); err != nil {
 		return nil, err
 	}
-	m.dispatch(EventCommissionApproved, Event{Commission: c})
+	m.send(ctx, EventCommissionApproved, Event{Commission: c})
 	return c, nil
 }
 
@@ -506,7 +506,7 @@ func (m *Manager) VoidCommission(ctx context.Context, id, reason string) (*Commi
 	if err := m.syncLedger(ctx, c); err != nil {
 		return nil, err
 	}
-	m.dispatch(EventCommissionReversed, Event{Commission: c, Reason: reason})
+	m.send(ctx, EventCommissionReversed, Event{Commission: c, Reason: reason})
 	return c, nil
 }
 
@@ -543,7 +543,7 @@ func (m *Manager) reverse(ctx context.Context, id, ref string, amount func(c *Co
 	if err := m.syncLedger(ctx, c); err != nil {
 		return nil, err
 	}
-	m.dispatch(EventCommissionReversed, Event{Commission: c, Reason: reason})
+	m.send(ctx, EventCommissionReversed, Event{Commission: c, Reason: reason})
 	return c, nil
 }
 
@@ -690,6 +690,9 @@ type DueResult struct {
 // statements, suspends partners with overdue statements, and runs the tier
 // review when it is due. Call it from a scheduler every few minutes.
 func (m *Manager) RunDue(ctx context.Context) (DueResult, error) {
+	if m.trade != nil {
+		return m.runTrade(ctx)
+	}
 	var r DueResult
 	var err error
 	if err = m.promoteRates(ctx); err != nil {
@@ -761,6 +764,9 @@ type Balance struct {
 // Balances returns a partner's balances per currency.
 func (m *Manager) Balances(ctx context.Context, partnerID string) ([]Balance, error) {
 	by := map[string]*Balance{}
+	if m.ledger == nil {
+		return nil, nil
+	}
 	for _, acct := range []struct {
 		code string
 		kind int // 0 pending, 1 payable, 2 in transit
@@ -887,7 +893,7 @@ func (m *Manager) RecordPayout(ctx context.Context, req PayoutRequest) (*Payout,
 		p.log(now, req.By, "Payout "+payment.FormatMoney(po.Amount, po.Currency)+" "+po.Reference)
 		return nil
 	})
-	m.dispatch(EventPayoutRecorded, Event{Partner: p, Reason: po.ID})
+	m.send(ctx, EventPayoutRecorded, Event{Partner: p, Reason: po.ID})
 	return po, nil
 }
 
