@@ -323,7 +323,7 @@ func tradePartners(m *partners.Manager, o TradeOptions, kind partners.Kind) *fil
 					_, err := m.RejectWith(ctx, p.ID, partners.RejectRequest{Reason: str(data["reason"]), Share: truthy(data["share"]), By: actor(ctx)})
 					return pErr(err)
 				}).SuccessMessage("Rejected"),
-			action("suspend", "Suspend", "heroicon-pause", in(partners.Onboarding, partners.Active)).Color("danger").Form(reason).
+			action("suspend", "Suspend", "heroicon-lock-closed", in(partners.Onboarding, partners.Active)).Color("danger").Form(reason).
 				ModalDescription("They pay your normal prices and can't sign in until you reactivate them.").
 				Handle(func(ctx context.Context, p *TradeRow, data map[string]any) error {
 					_, err := m.Suspend(ctx, p.ID, str(data["reason"]), actor(ctx))
@@ -334,7 +334,7 @@ func tradePartners(m *partners.Manager, o TradeOptions, kind partners.Kind) *fil
 					_, err := m.Reactivate(ctx, p.ID, actor(ctx))
 					return pErr(err)
 				}).SuccessMessage("Reactivated"),
-			action("terminate", "End partnership", "heroicon-no-symbol", in(partners.Onboarding, partners.Active, partners.Suspended)).Color("danger").Form(reason).
+			action("terminate", "End partnership", "heroicon-x-circle", in(partners.Onboarding, partners.Active, partners.Suspended)).Color("danger").Form(reason).
 				ModalDescription("The discount stops and they can't sign in any more. What they bought and still owe stays.").
 				Handle(func(ctx context.Context, p *TradeRow, data map[string]any) error {
 					_, err := m.Terminate(ctx, p.ID, str(data["reason"]), actor(ctx))
