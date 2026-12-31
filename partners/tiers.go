@@ -71,6 +71,10 @@ func (m *Manager) SaveTier(ctx context.Context, t *Tier) (*Tier, error) {
 	}
 	notify := false
 	switch {
+	case m.trade != nil:
+		// a business changes its own resellers' prices when it wants
+		c.SetupRate, c.CommissionRate, c.Discount = asked.SetupRate, asked.CommissionRate, asked.Discount
+		c.Pending, c.RateHistory = nil, nil
 	case asked == current, pending != nil && asked == *pending:
 		// rates as they are (or as already changing): a change waiting
 		// stays; CancelRateChange drops it
@@ -91,12 +95,23 @@ func (m *Manager) SaveTier(ctx context.Context, t *Tier) (*Tier, error) {
 		}
 		return nil, err
 	}
+	if m.trade != nil && asked != current {
+		list, err := m.tierTermsPartners(ctx, c.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range list {
+			if _, err := m.SyncTrade(ctx, p.ID); err != nil {
+				m.log.Error("partners: account of a partner", "partner", p.ID, "error", err)
+			}
+		}
+	}
 	if notify {
 		list, err := m.tierTermsPartners(ctx, c.ID)
 		if err != nil {
 			return nil, err
 		}
-		m.dispatch(EventTierRatesChanged, Event{Tier: &c, EffectiveAt: c.Pending.From, Partners: list})
+		m.send(ctx, EventTierRatesChanged, Event{Tier: &c, EffectiveAt: c.Pending.From, Partners: list})
 	}
 	return &c, nil
 }
@@ -236,7 +251,7 @@ func (m *Manager) PinTier(ctx context.Context, partnerID, tierID, reason string,
 		return nil, err
 	}
 	if prev != tierID {
-		m.dispatch(EventTierChanged, Event{Partner: p, Reason: "pinned: " + reason})
+		m.send(ctx, EventTierChanged, Event{Partner: p, Reason: "pinned: " + reason})
 	}
 	return p, nil
 }
@@ -473,7 +488,7 @@ func (m *Manager) Evaluate(ctx context.Context, partnerID string) (*Partner, err
 		return nil, err
 	}
 	if event != "" {
-		m.dispatch(event, Event{Partner: p, Reason: reason})
+		m.send(ctx, event, Event{Partner: p, Reason: reason})
 	}
 	return p, nil
 }

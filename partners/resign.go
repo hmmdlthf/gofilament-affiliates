@@ -72,7 +72,7 @@ func (m *Manager) changeTerms(ctx context.Context, partnerID, by string, apply f
 	if err != nil {
 		return nil, err
 	}
-	m.dispatch(EventTermsProposed, Event{Partner: p, Agreement: a})
+	m.send(ctx, EventTermsProposed, Event{Partner: p, Agreement: a})
 	return p, nil
 }
 
@@ -117,7 +117,7 @@ func (m *Manager) WithdrawProposal(ctx context.Context, partnerID, by string) (*
 	if err != nil {
 		return nil, err
 	}
-	m.dispatch(EventPartnerUpdated, Event{Partner: p, Reason: "withdrawn"})
+	m.send(ctx, EventPartnerUpdated, Event{Partner: p, Reason: "withdrawn"})
 	return p, nil
 }
 
@@ -145,7 +145,7 @@ func (m *Manager) applyProposal(ctx context.Context, partnerID, agreementID, by 
 	if err := m.ensureWholesale(ctx, p); err != nil {
 		m.log.Error("partners: wholesale price list", "partner", p.ID, "error", err)
 	}
-	m.dispatch(EventPartnerUpdated, Event{Partner: p, Reason: "applied"})
+	m.send(ctx, EventPartnerUpdated, Event{Partner: p, Reason: "applied"})
 	return nil
 }
 

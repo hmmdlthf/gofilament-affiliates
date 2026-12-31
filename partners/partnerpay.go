@@ -139,7 +139,7 @@ func (m *Manager) onPartnerCard(ctx context.Context, pm *payment.PaymentMethod) 
 			return err
 		}
 	}
-	m.dispatch(EventCardSaved, Event{Partner: p})
+	m.send(ctx, EventCardSaved, Event{Partner: p})
 	return m.settleOpen(ctx, p.ID)
 }
 
@@ -205,7 +205,7 @@ func (m *Manager) chargeFailed(ctx context.Context, statementID, reason, payment
 		return err
 	}
 	p, _ := m.Partner(ctx, st.BuyerID)
-	m.dispatch(EventStatementChargeFailed, Event{Partner: p, Statement: st, Reason: reason})
+	m.send(ctx, EventStatementChargeFailed, Event{Partner: p, Statement: st, Reason: reason})
 	return nil
 }
 
@@ -305,7 +305,7 @@ func (m *Manager) credit(ctx context.Context, partnerID string, amount int64, cu
 		return err
 	}
 	if !tx.Duplicate {
-		m.dispatch(EventTopUp, Event{Partner: p, Reason: payment.FormatMoney(amount, currency)})
+		m.send(ctx, EventTopUp, Event{Partner: p, Reason: payment.FormatMoney(amount, currency)})
 	}
 	return m.settleOpen(ctx, p.ID)
 }

@@ -138,7 +138,7 @@ func (m *Manager) InviteCustomer(ctx context.Context, partnerID string, req Cust
 	if m.customerURL != nil {
 		link = m.customerURL(inv)
 	}
-	m.dispatch(EventCustomerInvited, Event{Partner: p, CustomerInvite: inv, Link: link})
+	m.send(ctx, EventCustomerInvited, Event{Partner: p, CustomerInvite: inv, Link: link})
 	return inv, nil
 }
 
@@ -236,7 +236,7 @@ func (m *Manager) AcceptCustomerInvite(ctx context.Context, inviteID, tenantID, 
 			}
 		}
 	}
-	m.dispatch(EventCustomerAccepted, Event{Partner: p, CustomerInvite: inv, Attribution: a})
+	m.send(ctx, EventCustomerAccepted, Event{Partner: p, CustomerInvite: inv, Attribution: a})
 	return a, nil
 }
 
@@ -253,7 +253,7 @@ func (m *Manager) DeclineCustomerInvite(ctx context.Context, inviteID, tenantID,
 		return nil, err
 	}
 	p, _ := m.Partner(ctx, inv.PartnerID)
-	m.dispatch(EventCustomerDeclined, Event{Partner: p, CustomerInvite: inv})
+	m.send(ctx, EventCustomerDeclined, Event{Partner: p, CustomerInvite: inv})
 	return inv, nil
 }
 
@@ -430,7 +430,7 @@ func (m *Manager) Order(ctx context.Context, partnerID, tenantID string, req Ord
 	if err != nil {
 		return nil, err
 	}
-	m.dispatch(EventOrder, Event{Partner: p, Subscription: s, Reason: "subscribed"})
+	m.send(ctx, EventOrder, Event{Partner: p, Subscription: s, Reason: "subscribed"})
 	return s, nil
 }
 
@@ -473,7 +473,7 @@ func (m *Manager) ChangeOrder(ctx context.Context, partnerID, subID string, req 
 	if err != nil {
 		return nil, err
 	}
-	m.dispatch(EventOrder, Event{Partner: p, Subscription: s, Reason: "changed"})
+	m.send(ctx, EventOrder, Event{Partner: p, Subscription: s, Reason: "changed"})
 	return s, nil
 }
 
@@ -487,7 +487,7 @@ func (m *Manager) CancelOrder(ctx context.Context, partnerID, subID string, atPe
 	if err != nil {
 		return nil, err
 	}
-	m.dispatch(EventOrder, Event{Partner: p, Subscription: s, Reason: "canceled"})
+	m.send(ctx, EventOrder, Event{Partner: p, Subscription: s, Reason: "canceled"})
 	return s, nil
 }
 
@@ -501,7 +501,7 @@ func (m *Manager) ResumeOrder(ctx context.Context, partnerID, subID string) (*bi
 	if err != nil {
 		return nil, err
 	}
-	m.dispatch(EventOrder, Event{Partner: p, Subscription: s, Reason: "resumed"})
+	m.send(ctx, EventOrder, Event{Partner: p, Subscription: s, Reason: "resumed"})
 	return s, nil
 }
 

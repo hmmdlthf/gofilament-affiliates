@@ -497,7 +497,7 @@ func (m *Manager) issueStatement(ctx context.Context, sellerID, buyerID, cur, mo
 		}
 	}
 	if created {
-		m.dispatch(EventStatementIssued, Event{Partner: buyer, Statement: st, Link: m.billing.PayLink(inv.ID)})
+		m.send(ctx, EventStatementIssued, Event{Partner: buyer, Statement: st, Link: m.billing.PayLink(inv.ID)})
 	}
 	if st.Status == StatementOpen && sellerID == "" {
 		if err := m.settle(ctx, st.ID); err != nil {
@@ -578,7 +578,7 @@ func (m *Manager) onStatementPaid(ctx context.Context, inv *invoice.Invoice) err
 	if err != nil {
 		return err
 	}
-	m.dispatch(EventStatementPaid, Event{Partner: p, Statement: st})
+	m.send(ctx, EventStatementPaid, Event{Partner: p, Statement: st})
 	if p.Status == Suspended && strings.HasPrefix(p.StatusReason, overduePrefix) {
 		if late, err := m.overdue(ctx, p.ID); err == nil && len(late) == 0 {
 			if _, err := m.Reactivate(ctx, p.ID, "system"); err != nil {
@@ -750,7 +750,7 @@ func (m *Manager) enforceOverdue(ctx context.Context) (int, error) {
 		if err != nil {
 			return n, err
 		}
-		m.dispatch(EventCustomersAtRisk, Event{Partner: p, Reason: p.StatusReason})
+		m.send(ctx, EventCustomersAtRisk, Event{Partner: p, Reason: p.StatusReason})
 	}
 	return n, nil
 }
@@ -816,7 +816,7 @@ func (m *Manager) invoiceCustomer(ctx context.Context, p *Partner, s *billing.Su
 	if err != nil {
 		return nil, err
 	}
-	m.dispatch(EventCustomerInvoiced, Event{Partner: p, InvoiceID: inv.ID, Link: m.CustomerPayLink(p.ID, inv.ID)})
+	m.send(ctx, EventCustomerInvoiced, Event{Partner: p, InvoiceID: inv.ID, Link: m.CustomerPayLink(p.ID, inv.ID)})
 	return inv, nil
 }
 

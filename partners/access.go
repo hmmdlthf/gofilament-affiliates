@@ -73,7 +73,7 @@ func (m *Manager) RequestAccess(ctx context.Context, partnerID, tenantID, role s
 	if err := m.create(ctx, g); err != nil {
 		return nil, err
 	}
-	m.dispatch(EventAccessRequested, Event{Partner: p, Access: g})
+	m.send(ctx, EventAccessRequested, Event{Partner: p, Access: g})
 	return g, nil
 }
 
@@ -94,7 +94,7 @@ func (m *Manager) grantNewCustomer(ctx context.Context, p *Partner, tenantID str
 	if err := m.create(ctx, g); err != nil {
 		return nil, err
 	}
-	m.dispatch(EventAccessApproved, Event{Partner: p, Access: g, Reason: "new customer"})
+	m.send(ctx, EventAccessApproved, Event{Partner: p, Access: g, Reason: "new customer"})
 	return g, nil
 }
 
@@ -139,7 +139,7 @@ func (m *Manager) ApproveAccess(ctx context.Context, id, tenantID, by string) (*
 		return nil, err
 	}
 	p, _ := m.Partner(ctx, g.PartnerID)
-	m.dispatch(EventAccessApproved, Event{Partner: p, Access: g})
+	m.send(ctx, EventAccessApproved, Event{Partner: p, Access: g})
 	return g, nil
 }
 
@@ -182,7 +182,7 @@ func (m *Manager) endAccess(ctx context.Context, id string, check func(g *Access
 		return nil, err
 	}
 	p, _ := m.Partner(ctx, g.PartnerID)
-	m.dispatch(EventAccessEnded, Event{Partner: p, Access: g, Reason: reason})
+	m.send(ctx, EventAccessEnded, Event{Partner: p, Access: g, Reason: reason})
 	return g, nil
 }
 

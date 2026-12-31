@@ -123,7 +123,7 @@ func (m *Manager) SaveBrand(ctx context.Context, partnerID string, b Brand, by s
 	if err := m.brandIssuer(ctx, p); err != nil {
 		return nil, err
 	}
-	m.dispatch(EventBrandUpdated, Event{Partner: p})
+	m.send(ctx, EventBrandUpdated, Event{Partner: p})
 	return p, nil
 }
 
@@ -200,7 +200,7 @@ func (m *Manager) VerifyDomain(ctx context.Context, partnerID string) (*Partner,
 		return nil, err
 	}
 	m.hosts.clear()
-	m.dispatch(EventDomainVerified, Event{Partner: p})
+	m.send(ctx, EventDomainVerified, Event{Partner: p})
 	// have the hosting serve it (route and certificate)
 	return m.ServeDomain(ctx, p.ID)
 }

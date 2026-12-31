@@ -16,6 +16,7 @@ import (
 
 	"github.com/golaravel/gofilament-affiliates/billing"
 	"github.com/hmmdlthf/golaravel/pkg/events"
+	"github.com/hmmdlthf/golaravel/pkg/hash"
 	"github.com/hmmdlthf/golaravel/pkg/invoice"
 	"github.com/hmmdlthf/golaravel/pkg/ledger"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
@@ -126,8 +127,26 @@ type Options struct {
 	// app's own look; nil (or an empty result) uses the built-in page. The form posts back to
 	// the same address with the fields ApplyPage.V names.
 	RenderApply func(c *gcontext.Context, page *ApplyPage) (string, error)
-	Now         func() time.Time
-	Logger      *slog.Logger
+	// Trade lets resellers and distributors buy from the business at a
+	// discount, without Billing: what a shop needs for its own ones. It
+	// can't be combined with agents.
+	Trade Trade
+	// Scope says which business a context is for, so that one Manager keeps
+	// each one's programs apart (a shop on a SaaS, by its tenant). A context
+	// without one is refused. ForScope sets it by hand. nil: the programs
+	// are the app's own.
+	Scope func(ctx context.Context) string
+	// SiteURL is the public address of a business's own site, for its
+	// invitations and pages; default BaseURL.
+	SiteURL func(scope string) string
+	// PortalURL is where partners sign in when they have no workspace of
+	// their own; a path ("/partner") is on the business's site.
+	PortalURL string
+	// CanAdd checks, before an invitation or an application, whether there
+	// may be one more partner (a plan's limit); an error refuses it.
+	CanAdd func(ctx context.Context) error
+	Now    func() time.Time
+	Logger *slog.Logger
 }
 
 // Manager runs the partner programs.
@@ -167,6 +186,11 @@ type Manager struct {
 	domains           DomainProvisioner
 	domainTarget      string
 	hosts             *hostCache
+	trade             Trade
+	scope             func(ctx context.Context) string
+	siteURL           func(scope string) string
+	portalURL         string
+	canAdd            func(ctx context.Context) error
 	now               func() time.Time
 	log               *slog.Logger
 }
@@ -177,7 +201,10 @@ func New(opts Options) (*Manager, error) {
 	if opts.Store == nil {
 		return nil, fmt.Errorf("%w: Store is required", ErrInvalid)
 	}
-	if (opts.Config.Agents || opts.Config.Resellers) && (opts.Billing == nil || opts.Ledger == nil) {
+	if opts.Trade != nil && (opts.Config.Agents || opts.Billing != nil) {
+		return nil, fmt.Errorf("%w: Trade is for resellers and distributors without Billing", ErrInvalid)
+	}
+	if opts.Trade == nil && (opts.Config.Agents || opts.Config.Resellers) && (opts.Billing == nil || opts.Ledger == nil) {
 		return nil, fmt.Errorf("%w: agents and resellers need Billing and Ledger", ErrInvalid)
 	}
 	if a := opts.NewCustomerAccess; a != nil {
@@ -195,6 +222,10 @@ func New(opts Options) (*Manager, error) {
 		customerSteps: opts.CustomerSteps, customerProgress: opts.CustomerProgress, plansEnded: opts.PlansEnded, customerUsed: opts.CustomerUsed, starterSteps: opts.OwnSteps, linkKey: opts.LinkKey, customerTax: opts.CustomerTax, statementTax: opts.StatementTax,
 		cardGateway: opts.CardGatewayID, accessRoles: opts.AccessRoles, newAccess: opts.NewCustomerAccess, lookupTXT: opts.LookupTXT, hosts: &hostCache{},
 		brandDisk: payment.Pick(opts.BrandDisk, "public"), domains: opts.Domains, domainTarget: opts.DomainTarget, renderApplyFn: opts.RenderApply, inviteTTL: time.Duration(max(opts.InviteDays, 0)) * 24 * time.Hour, now: opts.Now, log: opts.Logger}
+	m.trade, m.scope, m.siteURL, m.portalURL, m.canAdd = opts.Trade, opts.Scope, opts.SiteURL, opts.PortalURL, opts.CanAdd
+	if m.scope != nil {
+		m.store = scopedStore{Store: opts.Store, scope: m.ScopeOf}
+	}
 	if m.inviteTTL == 0 {
 		m.inviteTTL = 14 * 24 * time.Hour
 	}
@@ -277,11 +308,11 @@ func newID(prefix string) string {
 	return prefix + "_" + hex.EncodeToString(buf)
 }
 
-func (m *Manager) fire(p *Partner, from Status, reason string) {
+func (m *Manager) fire(ctx context.Context, p *Partner, from Status, reason string) {
 	ev := Event{Partner: p, From: from, Reason: reason}
-	m.dispatch(EventPartnerUpdated, ev)
+	m.send(ctx, EventPartnerUpdated, ev)
 	if from != p.Status {
-		m.dispatch("partners.partner."+string(p.Status), ev)
+		m.send(ctx, "partners.partner."+string(p.Status), ev)
 	}
 }
 
@@ -418,6 +449,8 @@ type Application struct {
 	// Custom: an agent asks to set its own prices (OwnPrices). Taken only
 	// while Settings.CustomAgentPublic; staff decide when they approve.
 	Custom bool `json:"custom"`
+	// Password is the one the applicant wants to sign in with (Trade).
+	Password string `json:"password,omitempty"`
 }
 
 // Apply records an application. Open sign-up must be allowed for the kind
@@ -462,8 +495,18 @@ func (m *Manager) Apply(ctx context.Context, a Application) (*Partner, error) {
 	} else if mode := set.JoinMode(a.Kind); mode == JoinInvite {
 		return nil, fmt.Errorf("%w: %s partners join by invitation", ErrDisabled, a.Kind)
 	}
-	// one open application or partnership per email and kind
-	prev, _, err := find[Partner](ctx, m.store, kindPartner, Filter{K1: string(a.Kind), K4: a.Email})
+	if a.Password != "" {
+		if err := checkPassword(a.Password); err != nil {
+			return nil, err
+		}
+	}
+	// one open application or partnership per email and kind; with Trade
+	// they sign in with the email, so one per email
+	same := Filter{K1: string(a.Kind), K4: a.Email}
+	if m.trade != nil {
+		same.K1 = ""
+	}
+	prev, _, err := find[Partner](ctx, m.store, kindPartner, same)
 	if err != nil {
 		return nil, err
 	}
@@ -473,6 +516,11 @@ func (m *Manager) Apply(ctx context.Context, a Application) (*Partner, error) {
 			return nil, fmt.Errorf("%w: you can apply again after %s", ErrStatus, p.ReapplyAfter.Format("2 Jan 2006"))
 		case p.Status != Rejected && p.Status != Terminated:
 			return nil, fmt.Errorf("%w: an application with this email exists", ErrDuplicate)
+		}
+	}
+	if m.canAdd != nil {
+		if err := m.canAdd(ctx); err != nil {
+			return nil, err
 		}
 	}
 	p := &Partner{ID: newID("ptn"), Kind: a.Kind, Status: Applied, Name: a.Name, Contact: strings.TrimSpace(a.Contact),
@@ -491,6 +539,15 @@ func (m *Manager) Apply(ctx context.Context, a Application) (*Partner, error) {
 	if err := m.create(ctx, p); err != nil {
 		return nil, err
 	}
+	if a.Password != "" {
+		h, err := hash.Make(a.Password)
+		if err != nil {
+			return nil, err
+		}
+		if err := m.SetPasswordHash(ctx, p.ID, h); err != nil {
+			return nil, err
+		}
+	}
 	if inv != nil {
 		_, _ = change[Invite](ctx, m, kindInvite, inv.ID, func(i *Invite) error {
 			i.UsedAt, i.PartnerID = now, p.ID
@@ -498,8 +555,12 @@ func (m *Manager) Apply(ctx context.Context, a Application) (*Partner, error) {
 		})
 	}
 	ev := Event{Partner: p, Reason: "applied", Invite: inv}
-	m.dispatch(EventPartnerUpdated, ev)
-	m.dispatch("partners.partner."+string(Applied), ev)
+	m.send(ctx, EventPartnerUpdated, ev)
+	m.send(ctx, "partners.partner."+string(Applied), ev)
+	if inv != nil && m.ready(inv) {
+		// the business chose them and what they get: nothing left to review
+		return m.Approve(ctx, p.ID, ApproveRequest{By: inv.By})
+	}
 	return p, nil
 }
 
@@ -511,7 +572,7 @@ func (m *Manager) Invite(ctx context.Context, kind Kind, email, name, by string)
 
 // InviteLink is the application form link of an invitation.
 func (m *Manager) InviteLink(i *Invite) string {
-	return m.baseURL + m.prefix + "/apply/" + string(i.Kind) + "?invite=" + i.ID
+	return m.ApplyURL(i.Scope, i.Kind) + "?invite=" + i.ID
 }
 
 // InviteByID returns an invitation.
@@ -589,7 +650,7 @@ func (m *Manager) UpdatePartner(ctx context.Context, id, by string, fn func(p *P
 		}
 		return nil, err
 	}
-	m.fire(p, from, "profile updated")
+	m.fire(ctx, p, from, "profile updated")
 	return m.Refresh(ctx, p.ID)
 }
 
@@ -618,7 +679,7 @@ func (m *Manager) transition(ctx context.Context, id, by, reason string, allowed
 	if err != nil {
 		return nil, err
 	}
-	m.fire(p, from, reason)
+	m.fire(ctx, p, from, reason)
 	return p, nil
 }
 
@@ -934,7 +995,11 @@ func (m *Manager) Checklist(ctx context.Context, id string) ([]StepState, error)
 func (m *Manager) checklist(ctx context.Context, p *Partner, set *Settings) ([]StepState, error) {
 	var out []StepState
 	steps := set.StepsFor(p.Kind)
-	if p.Kind == Reseller && p.Mode() == PartnerBills && len(set.Steps[p.Kind]) == 0 {
+	if m.trade != nil {
+		if len(set.Steps[p.Kind]) == 0 {
+			steps = tradeSteps()
+		}
+	} else if p.Kind == Reseller && p.Mode() == PartnerBills && len(set.Steps[p.Kind]) == 0 {
 		// it pays rather than gets paid: billing setup instead of a payout account
 		var adj []Step
 		for _, s := range steps {
@@ -945,7 +1010,7 @@ func (m *Manager) checklist(ctx context.Context, p *Partner, set *Settings) ([]S
 		}
 		steps = adj
 	}
-	if (p.Kind == Reseller && p.Mode() == PartnerPrice || p.OwnPrices()) && len(set.Steps[p.Kind]) == 0 {
+	if m.trade == nil && (p.Kind == Reseller && p.Mode() == PartnerPrice || p.OwnPrices()) && len(set.Steps[p.Kind]) == 0 {
 		// it sets its own prices before selling
 		var adj []Step
 		for _, s := range steps {

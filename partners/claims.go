@@ -283,7 +283,7 @@ func (m *Manager) EndClaim(ctx context.Context, partnerID, id, reason string) er
 	if ev.Distributor, err = m.Partner(ctx, c.DistributorID); err != nil {
 		return err
 	}
-	m.dispatch(EventLeadReleased, ev)
+	m.send(ctx, EventLeadReleased, ev)
 	return nil
 }
 

@@ -342,7 +342,7 @@ func (m *Manager) AttributeManual(ctx context.Context, tenantID, partnerID, by s
 
 func (m *Manager) attribute(ctx context.Context, p *Partner, prog *Program, req AttributeRequest) (*Attribution, bool, error) {
 	if p.TenantID != "" && p.TenantID == req.TenantID {
-		return nil, false, m.refuse(p, req, ErrSelfReferral, "the partner referred its own tenant")
+		return nil, false, m.refuse(ctx, p, req, ErrSelfReferral, "the partner referred its own tenant")
 	}
 	set, err := m.Settings(ctx)
 	if err != nil {
@@ -360,7 +360,7 @@ func (m *Manager) attribute(ctx context.Context, p *Partner, prog *Program, req 
 	flag := ""
 	if email != "" {
 		if email == p.Email {
-			return nil, false, m.refuse(p, req, ErrSelfReferral, "the customer's email is the partner's")
+			return nil, false, m.refuse(ctx, p, req, ErrSelfReferral, "the customer's email is the partner's")
 		}
 		if d := domainOf(email); d != "" && d == domainOf(p.Email) && !set.freeDomain(d) {
 			flag = "same email domain as the partner"
@@ -379,7 +379,7 @@ func (m *Manager) attribute(ctx context.Context, p *Partner, prog *Program, req 
 				return nil, false, err
 			}
 		default:
-			return nil, false, m.refuse(p, req, fmt.Errorf("%w: the customer already has a partner", ErrDuplicate), "already attributed to "+cur.PartnerID)
+			return nil, false, m.refuse(ctx, p, req, fmt.Errorf("%w: the customer already has a partner", ErrDuplicate), "already attributed to "+cur.PartnerID)
 		}
 		now := m.now()
 		a := &Attribution{ID: newID("attr"), TenantID: req.TenantID, PartnerID: p.ID, PartnerKind: p.Kind, Code: req.Code,
@@ -400,15 +400,15 @@ func (m *Manager) attribute(ctx context.Context, p *Partner, prog *Program, req 
 		if err != nil {
 			return nil, false, err
 		}
-		m.dispatch(EventAttributed, Event{Partner: p, Attribution: a, Reason: flag})
+		m.send(ctx, EventAttributed, Event{Partner: p, Attribution: a, Reason: flag})
 		_, _ = m.Refresh(ctx, p.ID)
 		return a, true, nil
 	}
 	return nil, false, ErrConflict
 }
 
-func (m *Manager) refuse(p *Partner, req AttributeRequest, err error, why string) error {
-	m.dispatch(EventAttributionRefused, Event{Partner: p, Reason: why,
+func (m *Manager) refuse(ctx context.Context, p *Partner, req AttributeRequest, err error, why string) error {
+	m.send(ctx, EventAttributionRefused, Event{Partner: p, Reason: why,
 		Attribution: &Attribution{TenantID: req.TenantID, PartnerID: p.ID, Code: req.Code, Source: req.Source}})
 	return err
 }
@@ -437,7 +437,7 @@ func (m *Manager) EndAttribution(ctx context.Context, id, reason string) (*Attri
 	if err != nil {
 		return nil, err
 	}
-	m.dispatch(EventAttributionEnded, Event{Attribution: a, Reason: reason})
+	m.send(ctx, EventAttributionEnded, Event{Attribution: a, Reason: reason})
 	return a, nil
 }
 
