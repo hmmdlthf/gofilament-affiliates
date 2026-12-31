@@ -32,6 +32,8 @@ type SigningOptions struct {
 	// MaxBytes is the most a signed paper may weigh (default 25 MB). The app
 	// must let requests of Manager.SigningBody bytes reach Prefix + "/sign".
 	MaxBytes int64
+	// Wrap is around the page, such as to translate it. Optional.
+	Wrap func(http.Handler) http.Handler
 	// Off leaves the page out: partners accept with a button.
 	Off bool
 }
@@ -113,7 +115,11 @@ func (m *Manager) AgreementAI() ai.Provider { return m.agreementAI }
 
 func (m *Manager) handleSign(c *gcontext.Context) error {
 	r := c.Request.WithContext(context.WithValue(c.Request.Context(), clientIPKey{}, c.ClientIP()))
-	m.signSite.ServeHTTP(&c.Response, r)
+	var h http.Handler = m.signSite
+	if m.signing.Wrap != nil {
+		h = m.signing.Wrap(h)
+	}
+	h.ServeHTTP(&c.Response, r)
 	return nil
 }
 
@@ -490,7 +496,7 @@ func (m *Manager) AgreementVariables(ctx context.Context) []string {
 // program's and the settings' periods, and how the partner's customers are
 // billed.
 func (m *Manager) contractVars(ctx context.Context, p *Partner) map[string]string {
-	v := map[string]string{"terms.duration": "for as long as it pays us", "terms.payout_minimum": "", "terms.billing_clause": m.billingClause(p),
+	v := map[string]string{"terms.duration": "for as long as it pays us", "terms.payout_minimum": "none", "terms.billing_clause": m.billingClause(p),
 		"terms.hold_days": "30", "terms.attribution_days": "60", "partner.place": "", "terms.rate_notice_days": "30",
 		"terms.price_notice_days": "14", "terms.grace_days": "7"}
 	var place []string
