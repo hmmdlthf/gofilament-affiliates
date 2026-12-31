@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
 	"log/slog"
 	"net/mail"
 	"slices"
@@ -15,11 +14,14 @@ import (
 	"time"
 
 	"github.com/golaravel/gofilament-affiliates/billing"
+	"github.com/hmmdlthf/golaravel/pkg/ai"
+	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
 	"github.com/hmmdlthf/golaravel/pkg/events"
 	"github.com/hmmdlthf/golaravel/pkg/hash"
 	"github.com/hmmdlthf/golaravel/pkg/invoice"
 	"github.com/hmmdlthf/golaravel/pkg/ledger"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
+	"github.com/hmmdlthf/golaravel/pkg/signing"
 )
 
 // Config is what the app supports. Kinds left off are not mounted at all.
@@ -87,6 +89,16 @@ type Options struct {
 	// Archive stores a copy of an accepted agreement (a PDF in golaravel
 	// storage, say) and returns its path.
 	Archive func(ctx context.Context, a *Acceptance) (string, error)
+	// Signing is the page where partners read, print and sign agreements
+	// (at Prefix + "/sign"). It needs LinkKey.
+	Signing SigningOptions
+	// AgreementVars are variables of the app's own for the agreements, such
+	// as "company.name". Optional.
+	AgreementVars func(ctx context.Context) map[string]string
+	// AgreementAI changes the text of agreements the way staff ask; nil
+	// leaves them a prompt for an AI app of their own. ctx says who asks, so
+	// a provider can charge them. Give it a timeout of some minutes.
+	AgreementAI ai.Provider
 	// CustomerTax decides the tax of a partner-billed reseller's invoice to
 	// a customer (VAT by the customer's country, reverse charge ...); nil
 	// uses the reseller's own Partner.Tax.
@@ -191,6 +203,10 @@ type Manager struct {
 	siteURL           func(scope string) string
 	portalURL         string
 	canAdd            func(ctx context.Context) error
+	signSite          *signing.Site
+	signing           SigningOptions
+	agreementVars     func(ctx context.Context) map[string]string
+	agreementAI       ai.Provider
 	now               func() time.Time
 	log               *slog.Logger
 }
@@ -240,6 +256,10 @@ func New(opts Options) (*Manager, error) {
 	}
 	if m.log == nil {
 		m.log = slog.Default()
+	}
+	m.signing, m.agreementVars, m.agreementAI = opts.Signing, opts.AgreementVars, opts.AgreementAI
+	if err := m.openSigning(); err != nil {
+		return nil, err
 	}
 	if d := opts.Events; d != nil {
 		m.listen, m.dispatch = d.Listen, func(n string, p any) { _ = d.Dispatch(n, p) }

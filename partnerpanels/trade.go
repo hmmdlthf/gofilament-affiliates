@@ -76,6 +76,9 @@ type TradeAdminResources struct {
 	Levels       *filament.BaseResource[*TradeLevelRow]
 	Agreements   *filament.BaseResource[*AgreementRow]
 	Acceptances  *filament.BaseResource[*AcceptanceRow]
+	// SignedPapers are copies signed by hand, to check. nil without a page
+	// to sign on (partners.Manager.CanSign).
+	SignedPapers *filament.BaseResource[*SignedPaperRow]
 	Settings     *filament.BaseResource[*TradeSettingsRow]
 	// Waiting is a dashboard notice while applications wait for a yes.
 	Waiting *widgets.BannerWidget
@@ -89,6 +92,9 @@ func (r TradeAdminResources) Screens() []filament.ResourceInterface {
 	}
 	if r.Distributors != nil {
 		out = append(out, r.Distributors)
+	}
+	if r.SignedPapers != nil {
+		out = append(out, r.SignedPapers)
 	}
 	return append(out, r.Invites, r.Levels, r.Agreements, r.Acceptances, r.Settings)
 }
@@ -105,7 +111,7 @@ func TradeAdmin(p *filament.Panel, m *partners.Manager, opts ...TradeOptions) Tr
 		o.NavigationGroup = PartnersGroup
 	}
 	r := TradeAdminResources{Invites: tradeInvites(m, o), Levels: tradeLevels(m, o),
-		Agreements: agreementsResource(m).NavigationGroup(o.NavigationGroup).NavigationSort(24).
+		Agreements: agreementsResource(m, func(ctx *filament.Context) bool { return o.may(ctx, "edit") }).NavigationGroup(o.NavigationGroup).NavigationSort(24).
 			CanCreate(func(ctx *filament.Context) bool { return o.may(ctx, "edit") }),
 		Acceptances: acceptancesResource(m, func(ctx context.Context) bool { return o.allow(ctx, "edit") }).NavigationGroup(o.NavigationGroup).NavigationSort(25),
 		Settings:    tradeSettings(m, o)}
@@ -118,6 +124,11 @@ func TradeAdmin(p *filament.Panel, m *partners.Manager, opts ...TradeOptions) Tr
 		p.Resource(r.Distributors)
 	}
 	p.Resource(r.Invites).Resource(r.Levels).Resource(r.Agreements).Resource(r.Acceptances).Resource(r.Settings)
+	if m.CanSign() {
+		r.SignedPapers = signedPapersResource(m, func(ctx context.Context) bool { return o.allow(ctx, "edit") }).NavigationGroup(o.NavigationGroup).NavigationSort(25)
+		p.Resource(r.SignedPapers)
+	}
+	agreementWords(p)
 	r.Waiting = tradeWaiting(p, m, r)
 	p.Widgets(r.Waiting)
 	for slug, columns := range map[string][]string{TradeResellersSlug: {"kind_label", "status_text"}, TradeDistributorsSlug: {"kind_label", "status_text"},

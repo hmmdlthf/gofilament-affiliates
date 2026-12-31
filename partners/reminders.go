@@ -187,6 +187,11 @@ func (m *Manager) SendReminders(ctx context.Context) (int, error) {
 				if !a.Required || a.Deadline.IsZero() || !now.Before(a.Deadline) {
 					continue
 				}
+				if w, err := m.WaitingPaper(ctx, p.ID, a.ID); err != nil {
+					return err
+				} else if w != nil {
+					continue
+				}
 				for _, d := range r.AgreementDays {
 					if due(a.Deadline.Add(-time.Duration(d)*day), now) {
 						add(EventAgreementReminder, &Reminder{Key: fmt.Sprintf("agreement:%s:%d", a.ID, d), Days: d, Due: a.Deadline}, a)

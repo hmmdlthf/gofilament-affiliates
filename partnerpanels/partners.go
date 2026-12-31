@@ -31,6 +31,9 @@ type PartnerAdminResources struct {
 	Tiers        *filament.BaseResource[*TierRow]
 	Agreements   *filament.BaseResource[*AgreementRow]
 	Acceptances  *filament.BaseResource[*AcceptanceRow]
+	// SignedPapers are copies signed by hand, to check. nil without a page
+	// to sign on (partners.Manager.CanSign).
+	SignedPapers *filament.BaseResource[*SignedPaperRow]
 	Programs     *filament.BaseResource[*ProgramRow] // nil without agents
 	Commissions  *filament.BaseResource[*CommissionRow]
 	Payouts      *filament.BaseResource[*PayoutRow]
@@ -61,6 +64,11 @@ func PartnersAdmin(p *filament.Panel, m *partners.Manager) PartnerAdminResources
 		Dashboard: partnersWidget(m), Funnel: funnelWidget(m), Attention: attentionWidget(m)}
 	p.Resource(r.Applications).Resource(r.Partners).Resource(r.Invites).Resource(r.Tiers).Resource(r.Agreements).
 		Resource(r.Acceptances)
+	if m.CanSign() {
+		r.SignedPapers = signedPapersResource(m)
+		p.Resource(r.SignedPapers)
+	}
+	agreementWords(p)
 	if m.Enabled(partners.Agent) {
 		r.Programs = programsResource(m)
 		p.Resource(r.Programs)
@@ -1322,209 +1330,6 @@ func help[T any](c T, text string) T {
 		f.HelperText(text)
 	}
 	return c
-}
-
-// ---- agreements and acceptances ----------------------------------------------------------
-
-// AgreementRow is an agreement version as the panel shows it.
-type AgreementRow struct {
-	*partners.Agreement
-	KindLabel   string `json:"kind_label"`
-	AppliesTo   string `json:"applies_to"`
-	DeadlineTxt string `json:"deadline_text"`
-	Accepted    int    `json:"accepted"`
-}
-
-func agreementRow(ctx context.Context, m *partners.Manager, a *partners.Agreement) *AgreementRow {
-	r := &AgreementRow{Agreement: a, KindLabel: a.Kind.Label(), AppliesTo: "All " + strings.ToLower(a.Kind.Label()) + "s",
-		DeadlineTxt: day(a.Deadline)}
-	if a.PartnerID != "" {
-		r.AppliesTo = "Partner " + a.PartnerID
-		if p, err := m.Partner(ctx, a.PartnerID); err == nil {
-			r.AppliesTo = p.Name + " (custom terms)"
-		}
-	} else if a.TierID != "" {
-		if t, err := m.Tier(ctx, a.TierID); err == nil {
-			r.AppliesTo = t.Name + " tier"
-		}
-	}
-	_, r.Accepted, _ = m.AllAcceptances(ctx, partners.Filter{K3: a.ID, PerPage: 1})
-	return r
-}
-
-func agreementsResource(m *partners.Manager) *filament.BaseResource[*AgreementRow] {
-	res := filament.NewResource[*AgreementRow]("partner-agreements").
-		ModelName("Agreement").PluralModelName("Agreements").
-		NavigationGroup(PartnersGroup).NavigationIcon("heroicon-document-text").NavigationSort(5).
-		RecordID(func(a *AgreementRow) string { return a.ID }).
-		CanEdit(func(*filament.Context, *AgreementRow) bool { return false }).
-		CanDelete(func(*filament.Context, *AgreementRow) bool { return false }).
-		CanDeleteAny(func(*filament.Context) bool { return false })
-	res.Table(func(t *tables.Table[*AgreementRow]) *tables.Table[*AgreementRow] {
-		return t.Columns(
-			tables.TextColumn[*AgreementRow]("title").Label("Agreement").Weight("bold").Searchable(),
-			tables.TextColumn[*AgreementRow]("key").Label("Key"),
-			tables.TextColumn[*AgreementRow]("version_no").Label("Version"),
-			tables.TextColumn[*AgreementRow]("applies_to").Label("Applies to"),
-			tables.TextColumn[*AgreementRow]("required").Label("Required"),
-			tables.TextColumn[*AgreementRow]("deadline_text").Label("Deadline"),
-			tables.TextColumn[*AgreementRow]("accepted").Label("Accepted by"),
-		).Filters(tables.SelectFilter("kind").Label("Kind").Options(kindOptions(m))).Actions(tables.ViewAction[*AgreementRow]())
-	})
-	res.Form(func(f *forms.Form) *forms.Form {
-		return f.Schema(
-			forms.Section("Publish a version").Description("Versions can't be edited: partners keep the version they accepted. Publish a new one to change the terms.").
-				Columns(2).Schema(
-				forms.Select("kind").Label("Kind").Required().Options(kindOptions(m)),
-				forms.TextInput("key").Label("Document").Default(partners.AgreementKeyPartner).
-					HelperText("partner = the partner agreement (onboarding). Others: dpa, brand ..."),
-				forms.TextInput("title").Label("Title").Required(),
-				forms.Select("partner_id").Label("Custom terms for one partner").OptionsUsing(func(ctx context.Context) []forms.Option {
-					list, _, _ := m.Partners(ctx, partners.PartnerQuery{Statuses: []partners.Status{partners.Onboarding, partners.Active, partners.Suspended}})
-					var out []forms.Option
-					for _, p := range list {
-						out = append(out, forms.Option{Value: p.ID, Label: p.Name + " (" + p.Kind.Label() + ")"})
-					}
-					return out
-				}),
-				forms.Select("tier_id").Label("Only for a tier").OptionsUsing(tierOptions(m, "")),
-				forms.Toggle("required").Label("Everyone must accept this version").HelperText("Off: partners who accepted an earlier version are not asked again."),
-				help(forms.DatePicker("deadline").Label("Accept by"), "After it, partners who haven't accepted can't take new orders or referrals."),
-			),
-			forms.Section("Text").Schema(
-				forms.MarkdownEditor("body").Label("Agreement (Markdown)").Required().HelperText("Variables: {{partner.name}}, {{partner.kind}}, {{tier.name}}, {{tier.discount}}, {{commission.rate}}, {{payment_terms}}, {{date}}."),
-				forms.KeyValue("vars").Label("Extra variables"),
-			),
-		)
-	})
-	res.Infolist(func(i *infolists.Infolist) *infolists.Infolist {
-		return i.Schema(
-			infolists.Section("Agreement").Columns(3).Schema(
-				infolists.TextEntry("title").Label("Title").Weight("bold"), infolists.TextEntry("version_no").Label("Version"),
-				infolists.TextEntry("applies_to").Label("Applies to"), infolists.TextEntry("required").Label("Required"),
-				infolists.TextEntry("deadline_text").Label("Deadline"), infolists.TextEntry("accepted").Label("Accepted by"),
-			),
-			infolists.Section("Text").Schema(infolists.TextEntry("body").Label("")),
-		)
-	})
-	res.OnCreate(func(ctx *filament.Context, data map[string]any) error {
-		deadline, err := dateArg(data["deadline"])
-		if err != nil {
-			return pFieldErr("deadline", err)
-		}
-		_, err = m.PublishAgreement(ctx.GoContext(), partners.Agreement{Kind: partners.Kind(str(data["kind"])), Key: str(data["key"]),
-			Title: str(data["title"]), Body: str(data["body"]), PartnerID: str(data["partner_id"]), TierID: str(data["tier_id"]),
-			Required: truthy(data["required"]), Deadline: deadline, Vars: strMap(data["vars"]), PublishedBy: actor(ctx.GoContext())})
-		if err != nil {
-			return pFieldErr("title", err)
-		}
-		return nil
-	})
-	res.OnList(func(ctx *filament.Context, search, _, _ string, page, perPage int, filters map[string]string) ([]*AgreementRow, int, error) {
-		list, n, err := m.Agreements(ctx.GoContext(), partners.AgreementQuery{Kind: partners.Kind(filters["kind"]), Search: search,
-			Page: page, PerPage: perPage})
-		if err != nil {
-			return nil, 0, err
-		}
-		rows := make([]*AgreementRow, len(list))
-		for i, a := range list {
-			rows[i] = agreementRow(ctx.GoContext(), m, a)
-		}
-		return rows, n, nil
-	})
-	res.OnFind(func(ctx *filament.Context, id string) (*AgreementRow, error) {
-		a, err := m.Agreement(ctx.GoContext(), id)
-		if err != nil {
-			return nil, fmt.Errorf("record not found")
-		}
-		return agreementRow(ctx.GoContext(), m, a), nil
-	})
-	return res
-}
-
-// AcceptanceRow is an acceptance record as the panel shows it.
-type AcceptanceRow struct {
-	*partners.Acceptance
-	PartnerName string `json:"partner_name"`
-	When        string `json:"when"`
-	Intact      string `json:"intact"`
-	Countersign string `json:"countersign"`
-}
-
-func acceptanceRow(ctx context.Context, m *partners.Manager, a *partners.Acceptance) *AcceptanceRow {
-	r := &AcceptanceRow{Acceptance: a, When: a.AcceptedAt.Format("2006-01-02 15:04 MST"), Intact: "Text matches its hash"}
-	if !a.Verify() {
-		r.Intact = "TEXT CHANGED: does not match its hash"
-	}
-	if p, err := m.Partner(ctx, a.PartnerID); err == nil {
-		r.PartnerName = p.Name
-	}
-	if !a.CountersignedAt.IsZero() {
-		r.Countersign = a.CountersignedBy + ", " + day(a.CountersignedAt)
-	}
-	return r
-}
-
-func acceptancesResource(m *partners.Manager, allow ...func(context.Context) bool) *filament.BaseResource[*AcceptanceRow] {
-	res := filament.NewResource[*AcceptanceRow]("partner-acceptances").
-		ModelName("Acceptance").PluralModelName("Acceptances").
-		NavigationGroup(PartnersGroup).NavigationIcon("heroicon-pencil-square").NavigationSort(6).
-		RecordID(func(a *AcceptanceRow) string { return a.ID }).
-		CanCreate(func(*filament.Context) bool { return false }).
-		CanEdit(func(*filament.Context, *AcceptanceRow) bool { return false }).
-		CanDelete(func(*filament.Context, *AcceptanceRow) bool { return false }).
-		CanDeleteAny(func(*filament.Context) bool { return false })
-	res.Table(func(t *tables.Table[*AcceptanceRow]) *tables.Table[*AcceptanceRow] {
-		return t.Columns(
-			tables.TextColumn[*AcceptanceRow]("partner_name").Label("Partner").Weight("bold"),
-			tables.TextColumn[*AcceptanceRow]("title").Label("Agreement").Searchable(),
-			tables.TextColumn[*AcceptanceRow]("version_no").Label("Version"),
-			tables.TextColumn[*AcceptanceRow]("user_name").Label("Accepted by"),
-			tables.TextColumn[*AcceptanceRow]("when").Label("When"),
-			tables.TextColumn[*AcceptanceRow]("countersign").Label("Countersigned"),
-		).Actions(
-			tables.ViewAction[*AcceptanceRow](),
-			tables.Action[*AcceptanceRow]("countersign").Label("Countersign").Icon("heroicon-pencil").
-				Visible(func(a *AcceptanceRow) bool { return a.CountersignedAt.IsZero() }).Authorize(allowed[*AcceptanceRow](allow)).
-				RequiresConfirmation().
-				Handle(func(ctx context.Context, a *AcceptanceRow, _ map[string]any) error {
-					_, err := m.Countersign(ctx, a.ID, actor(ctx))
-					return pErr(err)
-				}).SuccessMessage("Countersigned"),
-		)
-	})
-	res.Infolist(func(i *infolists.Infolist) *infolists.Infolist {
-		return i.Schema(
-			infolists.Section("Record").Columns(3).Schema(
-				infolists.TextEntry("partner_name").Label("Partner"), infolists.TextEntry("title").Label("Agreement"),
-				infolists.TextEntry("version_no").Label("Version"), infolists.TextEntry("user_name").Label("Accepted by"),
-				infolists.TextEntry("user_id").Label("User ID"), infolists.TextEntry("when").Label("When"),
-				infolists.TextEntry("ip").Label("IP address"), infolists.TextEntry("user_agent").Label("Browser"),
-				infolists.TextEntry("countersign").Label("Countersigned"), infolists.TextEntry("hash").Label("SHA-256").Copyable(),
-				infolists.TextEntry("intact").Label("Integrity"), infolists.TextEntry("copy_path").Label("Stored copy"),
-			),
-			infolists.Section("Text as accepted").Schema(infolists.TextEntry("text").Label("")),
-		)
-	})
-	res.OnList(func(ctx *filament.Context, search, _, _ string, page, perPage int, _ map[string]string) ([]*AcceptanceRow, int, error) {
-		list, n, err := m.AllAcceptances(ctx.GoContext(), partners.Filter{Search: search, Page: page, PerPage: perPage})
-		if err != nil {
-			return nil, 0, err
-		}
-		rows := make([]*AcceptanceRow, len(list))
-		for i, a := range list {
-			rows[i] = acceptanceRow(ctx.GoContext(), m, a)
-		}
-		return rows, n, nil
-	})
-	res.OnFind(func(ctx *filament.Context, id string) (*AcceptanceRow, error) {
-		a, err := m.Acceptance(ctx.GoContext(), id)
-		if err != nil {
-			return nil, fmt.Errorf("record not found")
-		}
-		return acceptanceRow(ctx.GoContext(), m, a), nil
-	})
-	return res
 }
 
 // ---- programs ------------------------------------------------------------------------------

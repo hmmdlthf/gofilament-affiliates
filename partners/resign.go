@@ -36,7 +36,9 @@ func (m *Manager) changeTerms(ctx context.Context, partnerID, by string, apply f
 	if err := apply(&next); err != nil {
 		return nil, err
 	}
-	base, err := m.resignBase(ctx, p)
+	from := next // the agreement for its new terms, not the one of a change still pending
+	from.Proposal = nil
+	base, err := m.resignBase(ctx, &from)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +61,7 @@ func (m *Manager) changeTerms(ctx context.Context, partnerID, by string, apply f
 	}
 	deadline := m.now().AddDate(0, 0, set.ResignDays)
 	a, err := m.PublishAgreement(ctx, Agreement{Kind: p.Kind, Key: base.Key, PartnerID: p.ID, Title: base.Title, Body: base.Body,
-		Vars: base.Vars, Required: true, Deadline: deadline, Resign: true, PublishedBy: by})
+		Vars: base.Vars, Signing: base.Signing, BaseID: base.ID, Required: true, Deadline: deadline, Resign: true, PublishedBy: by})
 	if err != nil {
 		return nil, err
 	}

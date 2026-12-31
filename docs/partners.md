@@ -56,6 +56,16 @@ m, _ := partners.New(partners.Options{
 	CustomerTax: func(ctx context.Context, p *partners.Partner, c *billing.Customer) *invoice.Tax { return p.Tax },
 	// optional: keep a copy (a PDF) of every accepted agreement
 	Archive: func(ctx context.Context, a *partners.Acceptance) (string, error) { return savePDF(ctx, a) },
+	// the page where agreements are read, printed and signed (it needs LinkKey)
+	Signing: partners.SigningOptions{
+		From: func(context.Context) (string, string) { return "Example Ltd", "#4f46e5" },
+		Zone: func(context.Context) *time.Location { return colombo },
+		Disk: "local", // private: photos and scans of signed papers
+	},
+	// optional: more {{names}} for the agreements' texts
+	AgreementVars: func(context.Context) map[string]string { return map[string]string{"company.name": "Example Ltd"} },
+	// optional: "Change with AI" under an agreement's text
+	AgreementAI: claude,
 })
 m.Routes(app.Router)            // /r/:code and the public application form
 app.Router.Use(m.TrackReferrals) // ?ref=CODE on any page sets the cookie
@@ -93,7 +103,9 @@ Mail is sent from events, the same way as the rest of the app. The module fires 
 |---|---|
 | `partners.invited` | staff invited someone (`Event.Link` is the application link) |
 | `partners.partner.<status>` | applied, under_review, rejected, onboarding (approved), active, suspended, terminated |
-| `partners.agreement.accepted` | a partner accepted an agreement version |
+| `partners.agreement.accepted` | a partner accepted an agreement version (signed it, or pressed Accept) |
+| `partners.agreement.paper_sent` | a partner signed on paper and sent photos or a scan (`Event.Paper`): staff check it |
+| `partners.agreement.paper_returned` | staff sent the paper back, with `Event.Reason` |
 | `partners.tier.changed`, `partners.tier.warning` | a tier changed, or the partner missed its criteria at a review |
 | `partners.attribution.created` / `.ended` / `.refused` | a customer was attributed, moved, or refused (self-referral, already attributed) |
 | `partners.commission.created` / `.approved` / `.reversed` | a commission was earned, approved, or partly taken back |
@@ -352,7 +364,21 @@ is nil, which has everyone, for whoever sees all.
 
 ## 4. Agreements
 
-- **Versions.** Each kind has its documents (`key`: `partner` is the one needed for onboarding; add `dpa`, `brand` ... as you like). Publishing makes a new version, and versions are never edited.
+- **Versions.** Each kind has its documents (`key`: `partner` is the one needed for onboarding; add `dpa`, `brand` ... as you like). Publishing makes a new version, and versions are never edited: *Edit* on the newest one opens its text and saves the next version.
+- **Who gets which.** A version can be for everybody of a kind, or only for a tier, a way of billing (`Mode`: such as agents
+  who set their own price), a commission program (`ProgramID`, agents) or one partner. A partner gets the closest one: its
+  own, then its program's, its way of billing, its tier's, then the kind's. *Start from an agreement you have* fills in a text.
+- **Changing the text with AI.** With `Options.AgreementAI` staff say what to change and the new text goes into the form, to
+  read before saving. *Copy a prompt for your own AI* works without it.
+- **Reading, printing and signing** happen on a page of golaravel's `pkg/signing`, opened from the panels with a link that
+  works for 12 hours. A version's `Signing` rule says how it may be signed: the partner chooses, only on the screen (drawn or
+  typed), only drawn, or only on paper. Without a rule an *Accept* button is enough.
+  - Signed on the screen, the agreement is accepted at once.
+  - On paper, the partner prints it, signs by hand and sends photos or a scan. It waits in *Signed papers*, where staff
+    compare it with the text (each printed page carries a code of the text) and press *It is right* or *Send back* with a
+    reason. While it waits, the partner isn't restricted.
+  - Staff countersign with their name and, if they like, a drawn signature. The page then shows both.
+  - The app has to let `Manager.SigningBody()` bytes reach `Manager.SigningPath()`.
 - **Variables** in the Markdown text:
   - `{{partner.name}}`, `{{partner.kind}}`;
   - `{{tier.name}}`, `{{tier.discount}}`;
@@ -360,16 +386,21 @@ is nil, which has everyone, for whoever sees all.
   - `{{terms.setup_rate}}`, `{{terms.monthly_rate}}`, `{{terms.kind}}` (`tier` or `fixed`), `{{terms.tier_clause}}`
     ("These rates follow your tier…", empty on fixed terms) and `{{terms.rates_table}}` (a Plan | Setup | Monthly
     table when an agent's program pays differently per plan);
+  - for the clauses of a full agreement: `{{partner.place}}` (address and country), `{{terms.billing_clause}}` (who bills the
+    customers), `{{terms.duration}}` ("for 12 months", "on its first payment only", "for as long as it pays us"),
+    `{{terms.hold_days}}`, `{{terms.attribution_days}}`, `{{terms.payout_minimum}}`, `{{terms.rate_notice_days}}`,
+    `{{terms.price_notice_days}}`, `{{terms.grace_days}}`; the form lists all of them (`Manager.AgreementVariables`);
+  - the app's own (`Options.AgreementVars`);
   - `{{payment_terms}}`, `{{date}}`;
   - extra variables set on the version.
 - **Custom terms.**
   - A version can be for one partner. It then replaces the kind's version for that partner.
-  - A version can also be for one tier.
   - A partner's own *agreement variables* (e.g. `commission.rate → 30%`) override the defaults.
 - **Required versions with a deadline.** Partners who accepted an earlier version must accept this one too. After the deadline they are restricted (no new referrals or orders) until they accept. A version that isn't required doesn't ask partners who already accepted that document again.
 - **The acceptance record** (clickwrap) keeps:
   - the text exactly as rendered for the partner, and its SHA-256 (`Acceptance.Verify()` checks it);
   - the user, time, IP address and user agent;
+  - the signature (`Signature`: how, name, position, drawing or files, the sentence they agreed to), and who checked a paper;
   - the path of a stored copy, when `Options.Archive` is set.
   
   Records are never deleted. Staff can countersign.
@@ -1150,8 +1181,9 @@ mux.Handle("GET /payslips", r.Salaries)             // the payslips as PDFs
 | Partners | profile, checklist, tier and pin, balances, history. Actions: mark a step, pin or unpin a tier, review the tier, record a payout, suspend, reactivate, terminate. |
 | Invitations | invite by email; copy the link |
 | Tiers | benefits and criteria |
-| Agreements | publish versions (Markdown, per kind, partner or tier, required with a deadline) |
-| Acceptances | the records, with an integrity check, and countersigning |
+| Agreements | write and change them, also with AI; for whom, how to sign, required with a deadline; read and print |
+| Signed papers | copies signed by hand: open the pages, say they are right or send them back |
+| Acceptances | the records, with an integrity check, the signed document to print, and countersigning |
 | Commission programs | rules, window, hold, payout threshold (agents only) |
 | Commissions | filter by status; approve, void, claw back |
 | Partner payouts | every payout, recorded or sent, with its status |
@@ -1216,7 +1248,7 @@ Staff get *Transfers* (with a badge for disputes; let a transfer go ahead, decli
 | Screen | What it does |
 |---|---|
 | My program | status, tier, what to do next, the onboarding checklist; edit the company profile |
-| Agreements | read the version rendered for them; accept it (recorded with the user, IP and browser) |
+| Agreements | read the version rendered for them; print it; sign it on the screen or on paper, or accept it (recorded with the user, IP and browser) |
 | Referral links | share links, clicks and sign-ups; add a code; turn one off (agents) |
 | Customer onboarding | the step each referred customer is at, who is stuck, follow-ups (section 3a) |
 | Customers | referred customers with a masked name ("A*** L***"), plan and status; never their details |

@@ -36,7 +36,8 @@ func funnelWidget(m *partners.Manager) *widgets.TableWidget {
 }
 
 var attentionLabels = map[string]string{partners.AttentionApplication: "Application", partners.AttentionOnboarding: "Onboarding",
-	partners.AttentionInvitation: "Invitation", partners.AttentionAgreement: "Agreement", partners.AttentionBalance: "Balance"}
+	partners.AttentionInvitation: "Invitation", partners.AttentionAgreement: "Agreement", partners.AttentionBalance: "Balance",
+	partners.AttentionPaper: "Signed agreement"}
 
 // attentionWidget lists what the partner team should look at.
 func attentionWidget(m *partners.Manager) *widgets.TableWidget {
@@ -58,6 +59,8 @@ func attentionWidget(m *partners.Manager) *widgets.TableWidget {
 				switch {
 				case a.What == partners.AttentionApplication:
 					url = resourceLink(ctx, "partner-applications/"+a.PartnerID)
+				case a.PaperID != "":
+					url = resourceLink(ctx, SignedPapersSlug+"/"+a.PaperID)
 				case a.InviteID != "":
 					url = resourceLink(ctx, "partner-invites/"+a.InviteID)
 				}

@@ -8,6 +8,16 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 - The portal's sign-in screen offers sign-up only while the program takes applications.
 
 ### Added
+- **Agreements that are signed.** Partners read and print the agreement on a page of its own, and sign it on the screen (drawn
+  or typed) or on paper with photos or a scan, which staff check in the new screen *Signed papers*. A version's
+  `Agreement.Signing` rule allows both, or only one of them; without a rule an *Accept* button is enough, as before. Staff
+  countersign with a signature too. New: `Options.Signing`, `SignAgreement`, `Papers`, `ConfirmPaper`, `ReturnPaper`,
+  `CountersignWith`, and the events `partners.agreement.paper_sent` and `.paper_returned`. Call `Manager.Routes` as before.
+- **An agreement for each plan**: also for a way of billing (`Agreement.Mode`) and a commission program
+  (`Agreement.ProgramID`). *Edit* on the newest version saves the next one, and a new one can start from an existing text.
+- **Changing agreements with AI** (`Options.AgreementAI`), or with a prompt for the person's own AI.
+- More variables for full agreements, and the app's own (`Options.AgreementVars`). Agreements show headings and bold words
+  instead of # and stars.
 - **Links on each tenant's own site** (`affiliates.Options.SiteURL`): referral links and QR codes, the sales kit's link,
   invitations, `?to=` and the landing page use the tenant's host instead of `BaseURL`. Without it nothing changes. New:
   `CodeLink`, `SignInURL`, `JoinURL`. `ReferralLink` and `InviteURL` stay on `BaseURL`; use `CodeLink` and `InviteLink`.
