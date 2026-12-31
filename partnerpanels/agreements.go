@@ -553,7 +553,7 @@ func signedPapersResource(m *partners.Manager, allow ...func(context.Context) bo
 	waiting := func(s *SignedPaperRow) bool { return s.waiting }
 	res := readOnly(filament.NewResource[*SignedPaperRow](SignedPapersSlug).
 		ModelName("Signed paper").PluralModelName("Signed papers").
-		NavigationGroup(PartnersGroup).NavigationIcon("heroicon-document-magnifying-glass").NavigationSort(6).
+		NavigationGroup(PartnersGroup).NavigationIcon("heroicon-document-text").NavigationSort(6).
 		RecordID(func(s *SignedPaperRow) string { return s.ID }))
 	res.Table(func(t *tables.Table[*SignedPaperRow]) *tables.Table[*SignedPaperRow] {
 		return t.Columns(
@@ -566,7 +566,7 @@ func signedPapersResource(m *partners.Manager, allow ...func(context.Context) bo
 		).Filters(tables.SelectFilter("status").Label("State").Options(map[string]string{string(partners.PaperWaiting): "To check",
 			string(partners.PaperConfirmed): "Confirmed", string(partners.PaperReturned): "Sent back"})).Actions(
 			tables.ViewAction[*SignedPaperRow](),
-			tables.Action[*SignedPaperRow]("open").Label("Open the pages").Icon("heroicon-document-magnifying-glass").
+			tables.Action[*SignedPaperRow]("open").Label("Open the pages").Icon("heroicon-document-text").
 				URL(func(s *SignedPaperRow) string { return s.link }),
 			tables.Action[*SignedPaperRow]("confirm").Label("It is right").Icon("heroicon-check").Color("success").Visible(waiting).Authorize(may).
 				RequiresConfirmation().ModalHeading("Confirm the signed copy").
