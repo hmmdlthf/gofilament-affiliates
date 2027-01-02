@@ -33,6 +33,7 @@ import (
 	"github.com/hmmdlthf/golaravel/pkg/events"
 	"github.com/hmmdlthf/golaravel/pkg/ledger"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
+	"github.com/hmmdlthf/golaravel/pkg/signing"
 )
 
 // Options configure a Manager.
@@ -104,8 +105,17 @@ type Options struct {
 	// on presentation and link assets; default "ref" (what GoFilament
 	// presentations read).
 	AssetRefParam string
-	Now           func() time.Time
-	Logger        *slog.Logger
+	// Signing turns on a page where affiliates read, print and sign the
+	// program's terms (at JoinPath + "/sign", mounted by Routes), on the
+	// screen or on paper. Without it they accept them with a button. It
+	// needs LinkKey.
+	Signing *SigningOptions
+	// TermsVars adds {{names}} for the terms, such as the business's legal
+	// name. "shop_address" is also part of {{shop_details}}. It has to return
+	// every name, also those without a value. Optional.
+	TermsVars func(ctx context.Context) map[string]string
+	Now       func() time.Time
+	Logger    *slog.Logger
 }
 
 // Manager runs the affiliate programs.
@@ -128,6 +138,9 @@ type Manager struct {
 	canAdd                              func(ctx context.Context) error
 	assets                              func(ctx context.Context, p *Product) []Asset
 	assetRef                            string
+	signing                             SigningOptions
+	signSite                            *signing.Site
+	termsOwn                            func(ctx context.Context) map[string]string
 	now                                 func() time.Time
 	log                                 *slog.Logger
 }
@@ -148,7 +161,7 @@ func New(opts Options) (*Manager, error) {
 		key: opts.LinkKey, baseURL: strings.TrimRight(opts.BaseURL, "/"), joinPath: "/" + strings.Trim(pick(opts.JoinPath, "/join"), "/"),
 		inviteTTL: time.Duration(max(opts.InviteDays, 0)) * 24 * time.Hour, resetTTL: time.Duration(max(opts.ResetMinutes, 0)) * time.Minute,
 		defHold: opts.DefaultHoldDays, canAdd: opts.CanAdd, now: opts.Now, log: opts.Logger,
-		assets: opts.Assets, assetRef: pick(opts.AssetRefParam, "ref")}
+		assets: opts.Assets, assetRef: pick(opts.AssetRefParam, "ref"), termsOwn: opts.TermsVars}
 	m.refPath = "/" + strings.Trim(pick(opts.ReferralPath, "/r/"), "/") + "/"
 	m.siteURL = opts.SiteURL
 	m.landing, m.cookie, m.portalURL, m.scopeFn = opts.LandingURL, pick(opts.CookieName, "aff_ref"), opts.PortalURL, opts.Scope
@@ -170,6 +183,9 @@ func New(opts Options) (*Manager, error) {
 	}
 	if m.log == nil {
 		m.log = slog.Default()
+	}
+	if err := m.openSigning(opts.Signing); err != nil {
+		return nil, err
 	}
 	var listen func(string, events.Listener)
 	if d := opts.Events; d != nil {
@@ -267,6 +283,11 @@ const (
 	EventInvited            = "affiliates.invited"
 	// EventTermsAccepted: an affiliate accepted the program's terms.
 	EventTermsAccepted = "affiliates.terms.accepted"
+	// EventPaperSent: an affiliate signed the terms on paper and sent photos
+	// or a scan (Event.Paper), for the staff in Notify to check.
+	EventPaperSent = "affiliates.terms.paper_sent"
+	// EventPaperReturned: staff sent it back, with Event.Reason.
+	EventPaperReturned = "affiliates.terms.paper_returned"
 	// Reminders (SendReminders): an invitation not used, an application
 	// waiting (to the staff in Notify), terms not accepted.
 	EventRemindInvite      = "affiliates.remind.invite"
@@ -308,6 +329,8 @@ type Event struct {
 	Affiliates []*Affiliate
 	// Customer is the customer who came (EventCustomerLinked).
 	Customer *Link
+	// Paper is the signed copy of EventPaperSent and EventPaperReturned.
+	Paper *SignedPaper
 }
 
 // ---- records kept as docs ------------------------------------------------------------------
@@ -327,6 +350,7 @@ const (
 	kindTier       = "tier"
 	kindCampaign   = "campaign"
 	kindAcceptance = "acceptance"
+	kindPaper      = "paper"
 )
 
 type record interface {
@@ -367,7 +391,7 @@ func (a *Affiliate) doc() Doc {
 
 func (a *Acceptance) ver() *int { return &a.Version }
 func (a *Acceptance) doc() Doc {
-	return Doc{Kind: kindAcceptance, ID: a.ID, Tenant: a.TenantID, K1: a.AffiliateID, CreatedAt: a.AcceptedAt}
+	return Doc{Kind: kindAcceptance, ID: a.ID, Tenant: a.TenantID, K1: a.AffiliateID, Search: lower(a.Name), CreatedAt: a.AcceptedAt}
 }
 
 func (c *credential) ver() *int { return &c.Version }

@@ -139,7 +139,7 @@ m.OfferText(ctx, plan.ID)              // "10% on everything"
 m.ResendInvite(ctx, inv.ID, "owner")   // new expiry, sent again; RevokeInvite cancels
 m.RejectWith(ctx, a.ID, "owner", "No website yet", true) // true: the email may give the reason
 
-// terms (Program.Terms, Markdown with {{shop}} {{name}} {{commission}} {{hold_days}} {{payout_threshold}} {{date}})
+// terms (Program.Terms, Markdown; m.TermsVariables(ctx) lists its {{names}}, affiliates.StarterTerms() is a ready text)
 text, version, _ := m.TermsFor(ctx, a)
 m.AcceptTerms(ctx, a.ID, version, ip, userAgent) // keeps the text, its SHA-256, the time, IP and browser
 
@@ -149,7 +149,23 @@ m.Timeline(ctx, a.ID)     // invited, joined, terms accepted, first referral, pa
 m.SendReminders(ctx)      // run daily: unused invitations (3 days), waiting applications (2), terms (3)
 ```
 
-When the program has terms, an affiliate who never accepted them still gets their sales credited, but the commissions stay pending until they accept. Changing the text makes a new version: affiliates are asked again and keep earning meanwhile. Applications go to `Program.NotifyEmails` (the pending event's `Notify`); the active event carries the affiliate's referral `Code` and `Link` (a code is made when they have none).
+When the program has terms, an affiliate who never accepted them still gets their sales credited, but the commissions stay pending until they accept. Changing the text makes a new version: affiliates are asked again and keep earning meanwhile. 
+
+### Signing the agreement
+
+With `Options.Signing` the terms are an agreement that affiliates read, print and sign at `/join/sign` (mounted by `Routes`):
+
+```go
+m, _ := affiliates.New(affiliates.Options{ /* ... */
+	Signing:   &affiliates.SigningOptions{Disk: "local"}, // a private disk, for photos and scans of signed papers
+	TermsVars: func(ctx context.Context) map[string]string { return map[string]string{"shop_address": addressOf(ctx)} },
+})
+link := m.AgreementLink(ctx, a) // for that affiliate only: whoever has it can sign, for 12 hours
+```
+
+`Program.TermsSigning` says how: on the screen, on paper, or as the affiliate likes (empty). A signature on the screen counts at once. One on paper waits for staff (`ConfirmPaper`, `ReturnPaper`), and the earnings wait with it. `Countersign` adds the business's signature. Terms that name the `{{commission}}` can be read but not signed while there is no commission plan. Let requests of `m.SigningBody()` bytes reach `m.SigningPath()`.
+
+Applications go to `Program.NotifyEmails` (the pending event's `Notify`); the active event carries the affiliate's referral `Code` and `Link` (a code is made when they have none).
 
 ## Codes and attribution
 
@@ -267,6 +283,8 @@ Dispatched on the `Options.Events` dispatcher (default the global one) with an `
 | `affiliates.affiliate.<status>` | `pending`, `active`, `rejected`, `suspended`, `terminated` | |
 | `affiliates.invited` | an invitation was made or resent (`Offer`, `Reason` "resent") | |
 | `affiliates.terms.accepted` | an affiliate accepted the terms (`Acceptance`) | |
+| `affiliates.terms.paper_sent` | they signed it on paper and sent it (`Paper`, `Notify`): staff check it | |
+| `affiliates.terms.paper_returned` | staff sent the paper back (`Paper`, `Reason`) | |
 | `affiliates.remind.invite` / `.application` / `.terms` | `SendReminders` | |
 
 ## Screens
@@ -287,8 +305,9 @@ panels.Portal(portal, m, panels.PortalOptions{
 m.Routes(router)
 ```
 
-- **Admin:** Affiliates (invite, approve, reject, suspend, reactivate, terminate, with balances), Referral codes, Commissions (make payable now, claw back), Payouts (record a payout), Commission plans, Program settings, and a dashboard.
+- **Admin:** Affiliates (invite, approve, reject, suspend, reactivate, terminate, with balances), Referral codes, Commissions (make payable now, claw back), Payouts (record a payout), Commission plans, Program settings, Agreement (the terms, with a ready text to start from) with the signed agreements and the ones signed on paper, and a dashboard.
 - **Portal:** affiliates sign in with the email and password the module keeps, so the app needs no user table for them. They get a dashboard with balances and their referral links (copy, share, QR), their details and payout details, codes, customers (names masked when the program says so), commissions, payouts and a statement. They see only their own records, and a token works only on its own tenant's host.
+- **Complete your profile:** with `PortalOptions.ProfileSteps` the portal asks for a phone number, an address, how they are paid and the agreement, one step at a time, in place of the *Getting started* list. The Flutter client needs the page: `AdminPage(id: 'affiliate-profile', serverControlled: true, builder: (context, admin) => SetupChecklistPage(admin: admin, id: 'affiliate-profile'))`.
 - At signup in your app read the cookie back: `m.AttributeFromCookie(ctx, customerRef, m.ReferralCookie(r))`.
 - The screens are ordinary resources and widgets, so the Flutter admin renders them with no new widget.
 

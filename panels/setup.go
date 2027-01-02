@@ -109,9 +109,6 @@ func programResource(m *affiliates.Manager, o Options) *filament.BaseResource[*P
 			),
 			forms.Section("Joining").Columns(1).Schema(
 				forms.TextInput("notify_emails").Label("Tell these staff of new applications (emails, comma separated)"),
-				forms.MarkdownEditor("terms").Label("Affiliate terms: affiliates accept them before they are paid. "+
-					"You can use {{shop}}, {{name}}, {{commission}}, {{hold_days}}, {{payout_threshold}} and {{date}}. "+
-					"Changing the text asks everyone to accept again."),
 			),
 			forms.Section("Customer discount with a code").Columns(2).Schema(
 				forms.Select("coupon_type").Label("Discount").Options(map[string]string{"": "None", string(affiliates.DiscountPercent): "Percent",

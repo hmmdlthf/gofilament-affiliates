@@ -8,6 +8,7 @@ import (
 	"github.com/golaravel/gofilament-affiliates/affiliates"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
+	"github.com/golaravel/gofilament/pkg/infolists"
 	"github.com/golaravel/gofilament/pkg/tables"
 	"github.com/golaravel/gofilament/pkg/widgets"
 	"github.com/hmmdlthf/golaravel/pkg/mcp"
@@ -26,6 +27,12 @@ type AdminResources struct {
 	// Products are what affiliates sell, each with its sales kit.
 	Products *filament.BaseResource[*ProductRow]
 	Program  *filament.BaseResource[*ProgramRow]
+	// Agreement is what affiliates accept, one text for all;
+	// SignedAgreements is who accepted which version, and SignedPapers the
+	// copies signed on paper, to check (nil without affiliates.Options.Signing).
+	Agreement        *filament.BaseResource[*AgreementRow]
+	SignedAgreements *filament.BaseResource[*SignedAgreementRow]
+	SignedPapers     *filament.BaseResource[*SignedPaperRow]
 	// Invitations lists invitations (resend, cancel); Attention is what
 	// needs staff: applications, invitations expiring, set-up not done.
 	Invitations *filament.BaseResource[*InvitationRow]
@@ -61,6 +68,10 @@ type AffiliateRow struct {
 	Timeline string `json:"timeline,omitempty"`
 	// Terms says whether they accepted the program's terms.
 	Terms string `json:"terms,omitempty"`
+	// Address, PaidBy and Account are on their own page only.
+	Address string `json:"address,omitempty"`
+	PaidBy  string `json:"paid_by,omitempty"`
+	Account string `json:"payout_account,omitempty"`
 }
 
 // CommissionRow is a commission as the screen lists it.
@@ -102,9 +113,15 @@ func Admin(p *filament.Panel, m *affiliates.Manager, opts ...Options) AdminResou
 	r := AdminResources{Affiliates: affiliatesResource(m, o), Commissions: commissionsResource(m, o), Payouts: payoutsResource(m, o),
 		Codes: codesResource(m, o), Plans: plansResource(m, o), Tiers: tiersResource(m, o), Campaigns: campaignsResource(m, o),
 		Products: productsResource(m, o), Program: programResource(m, o), Stats: statsWidget(m, o),
-		Invitations: invitationsResource(m, o), Attention: attentionResource(m, o)}
+		Invitations: invitationsResource(m, o), Attention: attentionResource(m, o), Agreement: agreementResource(m, o),
+		SignedAgreements: signedAgreementsResource(m, o)}
 	p.Resource(r.Attention).Resource(r.Invitations).Resource(r.Affiliates).Resource(r.Commissions).Resource(r.Codes).Resource(r.Payouts).
-		Resource(r.Plans).Resource(r.Tiers).Resource(r.Campaigns).Resource(r.Products).Resource(r.Program)
+		Resource(r.Plans).Resource(r.Tiers).Resource(r.Campaigns).Resource(r.Products).Resource(r.Program).
+		Resource(r.Agreement).Resource(r.SignedAgreements)
+	if m.CanSign() {
+		r.SignedPapers = signedPapersResource(m, o)
+		p.Resource(r.SignedPapers)
+	}
 	r.PlanWarning = planWarning(m, o, r.Attention)
 	p.Widgets(r.PlanWarning, r.Stats)
 	r.Toolkit = addToolkitAdmin(p, m, o)
@@ -254,6 +271,22 @@ func affiliatesResource(m *affiliates.Manager, o Options) *filament.BaseResource
 			forms.Textarea("note").Label("Personal note (shown in the email and on the join page)"),
 		))
 	})
+	res.Infolist(func(i *infolists.Infolist) *infolists.Infolist {
+		status := infolists.BadgeEntry("status").Colors(affiliateColors)
+		status.Label("Status")
+		return i.Schema(
+			infolists.Section("Affiliate").Columns(3).Schema(
+				infolists.TextEntry("name").Label("Name").Weight("bold"), status, infolists.TextEntry("joined").Label("Joined"),
+				infolists.TextEntry("email").Label("Email").Copyable(), infolists.TextEntry("phone").Label("Phone").Copyable(),
+				infolists.TextEntry("address").Label("Address"), infolists.TextEntry("terms").Label("Agreement"),
+			),
+			infolists.Section("Payment").Columns(3).Schema(
+				infolists.TextEntry("payable").Label("Owed"), infolists.TextEntry("hold").Label("On hold"), infolists.TextEntry("paid").Label("Paid"),
+				infolists.TextEntry("paid_by").Label("Paid by"), infolists.TextEntry("payout_account").Label("Account details").Copyable(),
+			),
+			infolists.Section("History").Schema(infolists.TextEntry("timeline").Label("")),
+		)
+	})
 	res.OnCreate(func(ctx *filament.Context, data map[string]any) error {
 		_, _, err := m.Invite(o.scoped(ctx), affiliates.InviteRequest{Email: str(data["email"]), Name: str(data["name"]),
 			PlanID: str(data["plan_id"]), Note: str(data["note"]), By: actor(ctx.GoContext())})
@@ -274,6 +307,7 @@ func affiliatesResource(m *affiliates.Manager, o Options) *filament.BaseResource
 		bals, _ := m.Balances(c, a.ID)
 		r := affiliateRow(a, bals)
 		r.Timeline = timelineText(c, m, a.ID)
+		r.Address, r.PaidBy, r.Account = a.Profile.Place(), o.methodLabel(a.Payout.Method), a.Payout.Details["account"]
 		switch {
 		case a.TermsVersion > 0 && !m.NeedsTerms(c, a):
 			r.Terms = "Accepted " + a.TermsAcceptedAt.Format("2 Jan 2006")

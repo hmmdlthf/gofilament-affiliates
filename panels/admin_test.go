@@ -24,13 +24,17 @@ type app struct {
 	clock *time.Time
 }
 
-func newApp(t *testing.T) *app {
+func newApp(t *testing.T, mod ...func(*affiliates.Options)) *app {
 	t.Helper()
 	now := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
 	a := &app{clock: &now}
 	var err error
-	a.m, err = affiliates.New(affiliates.Options{Store: affiliates.NewMemoryStore(), Ledger: ledger.New(ledger.Options{Tenancy: true, Now: func() time.Time { return *a.clock }}),
-		LinkKey: []byte("k"), BaseURL: "https://shop.test", PortalURL: "/affiliate", Now: func() time.Time { return *a.clock }})
+	eo := affiliates.Options{Store: affiliates.NewMemoryStore(), Ledger: ledger.New(ledger.Options{Tenancy: true, Now: func() time.Time { return *a.clock }}),
+		LinkKey: []byte("k"), BaseURL: "https://shop.test", PortalURL: "/affiliate", Now: func() time.Time { return *a.clock }}
+	for _, fn := range mod {
+		fn(&eo)
+	}
+	a.m, err = affiliates.New(eo)
 	if err != nil {
 		t.Fatal(err)
 	}

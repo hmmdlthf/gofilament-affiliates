@@ -49,3 +49,13 @@ func resolve(ctx context.Context) (scope, error) {
 
 // writeTenant is the one tenant a write works in.
 func writeTenant(ctx context.Context) (string, error) { return tenantscope.Write(ctx, scopePkg, true) }
+
+// TenantOf is the tenant ctx works in; "" for the app's own program, and
+// when ctx names none. For the functions of Options that get a context.
+func TenantOf(ctx context.Context) string {
+	t, err := writeTenant(ctx)
+	if err != nil {
+		return ""
+	}
+	return t
+}

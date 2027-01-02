@@ -109,6 +109,7 @@ func (a *kitApp) join(name string) *affiliates.Affiliate {
 	_, err = a.m.CreateCode(a.ctx, x.ID, strings.ToUpper(name), "")
 	a.ok(err)
 	a.login(name)
+	a.now = a.now.Add(time.Second) // codes made later are younger than this one
 	return x
 }
 

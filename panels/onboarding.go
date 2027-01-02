@@ -7,7 +7,6 @@ import (
 
 	"github.com/golaravel/gofilament-affiliates/affiliates"
 	"github.com/golaravel/gofilament/pkg/filament"
-	"github.com/golaravel/gofilament/pkg/forms"
 	"github.com/golaravel/gofilament/pkg/tables"
 )
 
@@ -123,7 +122,7 @@ type AttentionRow struct {
 	Since string `json:"since"`
 }
 
-var attentionKinds = map[string]string{"application": "Application", "invite_expiring": "Invitation expiring", "terms": "Terms",
+var attentionKinds = map[string]string{"application": "Application", "invite_expiring": "Invitation expiring", "paper": "Signed paper", "terms": "Agreement",
 	"payout": "Payout details", "no_plan": "Commission plan"}
 
 // attentionResource is the "Needs attention" list.
@@ -246,89 +245,6 @@ func myGettingStarted(m *affiliates.Manager, o PortalOptions) *filament.BaseReso
 			}
 		}
 		return nil, fmt.Errorf("record not found")
-	})
-	return res
-}
-
-// TermsRow is the program's terms as the affiliate reads them.
-type TermsRow struct {
-	ID       string `json:"id"`
-	Title    string `json:"title"`
-	Text     string `json:"text"`
-	State    string `json:"state"`
-	Accepted string `json:"accepted,omitempty"`
-	version  int
-	needs    bool
-}
-
-// myTerms shows the terms and takes the affiliate's acceptance.
-func myTerms(m *affiliates.Manager, o PortalOptions) *filament.BaseResource[*TermsRow] {
-	res := filament.NewResource[*TermsRow]("terms").
-		ModelName("Terms").PluralModelName("Terms").
-		NavigationGroup(o.NavigationGroup).NavigationIcon("heroicon-document-check").NavigationSort(-1).
-		RecordID(func(r *TermsRow) string { return r.ID })
-	ownOnly(res)
-	load := func(ctx *filament.Context) (*TermsRow, error) {
-		a, err := me(ctx, m, o.Options, true)
-		if err != nil {
-			return nil, err
-		}
-		c := o.scoped(ctx)
-		text, v, err := m.TermsFor(c, a)
-		if err != nil || v == 0 {
-			return nil, err
-		}
-		r := &TermsRow{ID: fmt.Sprintf("v%d", v), Title: fmt.Sprintf("Affiliate terms, version %d", v), Text: text, version: v,
-			needs: m.NeedsTerms(c, a), State: "Accepted"}
-		if r.needs {
-			r.State = "Please read and accept"
-		}
-		if !a.TermsAcceptedAt.IsZero() {
-			r.Accepted = a.TermsAcceptedAt.Format("2 Jan 2006")
-		}
-		return r, nil
-	}
-	res.Table(func(t *tables.Table[*TermsRow]) *tables.Table[*TermsRow] {
-		return t.Columns(
-			tables.TextColumn[*TermsRow]("title").Label("Terms").Weight("bold"),
-			tables.BadgeColumn[*TermsRow]("state").Label("").Colors(map[string]string{"Accepted": "success", "Please read and accept": "warning"}),
-			tables.TextColumn[*TermsRow]("accepted").Label("Accepted on"),
-		).Actions(
-			tables.ViewAction[*TermsRow](),
-			tables.Action[*TermsRow]("accept").Label("I accept").Icon("heroicon-check").Color("success").
-				Visible(func(r *TermsRow) bool { return r.needs }).
-				ModalHeading("Accept the terms").ModalDescription("Accepting records your name, the time, your IP address and browser with a copy of these terms.").
-				RequiresConfirmation().
-				Handle(func(ctx context.Context, r *TermsRow, _ map[string]any) error {
-					fc := filament.FromContext(ctx)
-					if fc == nil || fc.User() == nil {
-						return errNotAffiliate
-					}
-					ip, ua := "", ""
-					if fc.Context != nil && fc.Request != nil {
-						ip, ua = fc.ClientIP(), fc.Request.UserAgent()
-					}
-					_, err := m.AcceptTerms(o.scoped(fc), fc.User().GetAuthIdentifier(), r.version, ip, ua)
-					return pErr(err)
-				}).SuccessMessage("Thank you. Your earnings will be paid as they fall due."),
-		)
-	})
-	res.Form(func(f *forms.Form) *forms.Form {
-		return f.Schema(forms.MarkdownEditor("text").Label("Terms").Disabled())
-	})
-	res.OnList(func(ctx *filament.Context, _, _, _ string, _, _ int, _ map[string]string) ([]*TermsRow, int, error) {
-		r, err := load(ctx)
-		if err != nil || r == nil {
-			return nil, 0, nil
-		}
-		return []*TermsRow{r}, 1, nil
-	})
-	res.OnFind(func(ctx *filament.Context, id string) (*TermsRow, error) {
-		r, err := load(ctx)
-		if err != nil || r == nil || r.ID != id {
-			return nil, fmt.Errorf("record not found")
-		}
-		return r, nil
 	})
 	return res
 }
