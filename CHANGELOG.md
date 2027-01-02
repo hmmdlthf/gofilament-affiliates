@@ -8,6 +8,8 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 - The portal's sign-in screen offers sign-up only while the program takes applications.
 
 ### Added
+- **The Invitations screen shows each open invitation's link**, to copy and send yourself when the email doesn't arrive. Only
+  those who may invite see it.
 - **No agreement is signed with a gap in it.** `Options.AgreementMissing` names the variables an app has no value for yet, such as
   its own registered name. An agreement that uses one can be read but not signed, and staff see what to fill in.
 - **Agreements that are signed.** Partners read and print the agreement on a page of its own, and sign it on the screen (drawn
