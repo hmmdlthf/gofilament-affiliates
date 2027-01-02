@@ -1,3 +1,5 @@
+# Affiliate agreement
+
 This agreement is between us, **{{shop_details}}**, and you, **{{your_details}}**. It says how you recommend us to customers and what we pay you for it.
 
 ## 1. What you do

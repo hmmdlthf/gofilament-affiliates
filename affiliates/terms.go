@@ -79,7 +79,7 @@ func (m *Manager) termsVars(ctx context.Context, prog *Program, a *Affiliate) ma
 	if prog.Touch == LastTouch {
 		referral = "the latest affiliate whose link or code they used before their first purchase"
 	}
-	window := "An opened link has no end date."
+	window := "There is no time limit between opening your link and the first purchase."
 	if prog.WindowDays > 0 {
 		window = fmt.Sprintf("An opened link counts for %d days; after a first purchase the customer stays yours.", prog.WindowDays)
 	}
@@ -87,7 +87,7 @@ func (m *Manager) termsVars(ctx context.Context, prog *Program, a *Affiliate) ma
 		"shop": shop, "name": a.Name, "commission": commission, "hold_days": strconv.Itoa(prog.HoldDays),
 		"payout_threshold": payment.FormatMoney(prog.PayoutThreshold, prog.Currency), "date": date.Format("2 Jan 2006"),
 		"email": a.Email, "phone": a.Profile.Phone, "address": a.Profile.Place(), "company": a.Profile.Company,
-		"shop_details": commas(shop, v["shop_address"]),
+		"shop_details": commas(m.businessName(ctx, prog), v["shop_address"]),
 		"your_details": commas(a.Name, a.Profile.Company, a.Profile.Place(), a.Email, a.Profile.Phone),
 		"payout_rule":  minimum, "credit_rule": earning, "referral_rule": referral, "link_rule": window,
 	} {
