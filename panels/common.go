@@ -5,6 +5,7 @@ package panels
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/golaravel/gofilament-affiliates/affiliates"
 	"github.com/golaravel/gofilament/pkg/filament"
 	"github.com/golaravel/gofilament/pkg/forms"
+	"github.com/hmmdlthf/golaravel/pkg/ai"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
 )
 
@@ -27,7 +29,8 @@ type Options struct {
 	// NavigationGroup of the screens; default "Affiliates".
 	NavigationGroup string
 	// Can authorizes row actions ("approve", "reject", "suspend", "reactivate",
-	// "terminate", "release", "clawback", "off", "on"). Default: all allowed.
+	// "terminate", "release", "clawback", "off", "on", "countersign",
+	// "confirm_paper", "return_paper"). Default: all allowed.
 	Can func(ctx *filament.Context, action string) bool
 	// RefOptions provides selectable product/category refs for the Plans rule
 	// form. When nil, staff type comma-separated refs.
@@ -37,9 +40,16 @@ type Options struct {
 	PayoutMethods map[string]string
 	// PayoutAccounts optionally provides a select of accounts for manual payouts.
 	PayoutAccounts func(ctx context.Context) []forms.Option
+	// Currency is the one a program starts with when staff write the
+	// agreement before they saved the Program settings. Without it they are
+	// asked to fill those in first.
+	Currency func(ctx context.Context) string
 	// AIPermission is the permission the admin screens' AI tools stand
 	// for (mcp.Tool.Ability); default "affiliates.view".
 	AIPermission string
+	// AI changes the agreement's text on request ("Change with AI").
+	// Optional: without it staff can copy a prompt for an AI app of theirs.
+	AI ai.Provider
 }
 
 func (o Options) allow(ctx context.Context, action string) bool {
@@ -63,6 +73,16 @@ func (o Options) payoutMethods() map[string]string {
 		"credit":        "Customer credit",
 	}
 }
+
+// methodLabel is a payout method in words.
+func (o Options) methodLabel(method string) string {
+	if l := o.payoutMethods()[method]; l != "" {
+		return l
+	}
+	return method
+}
+
+var errNoRecord = errors.New("record not found")
 
 func (o Options) withDefaults() Options {
 	if o.TenantOf == nil {

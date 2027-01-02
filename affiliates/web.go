@@ -92,12 +92,18 @@ func (m *Manager) AffiliateByToken(ctx context.Context, token string) (*Affiliat
 //	GET  /r/:code    a referral link: counts the click, sets the cookie, redirects to the landing page
 //	GET  /join       the join page: ?invite=TOKEN accepts an invitation, otherwise the sign-up form (open programs)
 //	POST /join       submits it
+//	GET  /join/sign  the page where the terms are read, printed and signed (Options.Signing)
+//	POST /join/sign  signs them
 //
 // The request must be in a tenant's scope (Options.Scope).
 func (m *Manager) Routes(r router.RouteRegistrar) {
 	r.GET(m.refPath+":code", m.handleReferral)
 	r.GET(m.joinPath, m.handleJoinForm)
 	r.POST(m.joinPath, m.handleJoin)
+	if m.signSite != nil {
+		r.GET(m.SigningPath(), m.handleSign)
+		r.POST(m.SigningPath(), m.handleSign)
+	}
 }
 
 func (m *Manager) routeCtx(c *gcontext.Context) context.Context {

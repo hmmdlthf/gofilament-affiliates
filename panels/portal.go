@@ -35,13 +35,21 @@ type PortalOptions struct {
 	ShareMessage string
 	// ShareText is the referral links widget's description.
 	ShareText string
+	// ProfileSteps asks for what is missing on a page of steps (phone,
+	// address, how they are paid, the agreement), with a notice on the
+	// dashboard until it is complete, in place of the Getting started list.
+	// The Flutter app needs an AdminPage with the id ProfileStepsID whose
+	// builder is SetupChecklistPage.
+	ProfileSteps bool
 }
 
 // PortalResources are an affiliate's own screens.
 type PortalResources struct {
-	// GettingStarted is the affiliate's checklist; Terms shows the
-	// program's terms with "I accept".
+	// GettingStarted is the affiliate's checklist (nil with
+	// PortalOptions.ProfileSteps, which is then in ProfileSteps); Terms
+	// shows the agreement, to sign or to accept.
 	GettingStarted *filament.BaseResource[*StepRow]
+	ProfileSteps   *filament.SetupChecklist
 	Terms          *filament.BaseResource[*TermsRow]
 	Codes          *filament.BaseResource[*CodeRow]
 	Customers      *filament.BaseResource[*CustomerRow]
@@ -101,12 +109,15 @@ type ProfileRow struct {
 	Email         string `json:"email"`
 	Status        string `json:"status"`
 	Phone         string `json:"phone,omitempty"`
+	Address       string `json:"address,omitempty"`
 	Country       string `json:"country,omitempty"`
 	Company       string `json:"company,omitempty"`
 	Website       string `json:"website,omitempty"`
 	About         string `json:"about,omitempty"`
 	PayoutMethod  string `json:"payout_method,omitempty"`
 	PayoutAccount string `json:"payout_account,omitempty"`
+	// PaidBy is the payout method in words.
+	PaidBy string `json:"paid_by,omitempty"`
 }
 
 var errNotAffiliate = errors.New("you are not an affiliate of this program, or your account is not active")
@@ -216,8 +227,16 @@ func Portal(p *filament.Panel, m *affiliates.Manager, opts ...PortalOptions) Por
 
 	r := PortalResources{Codes: myCodes(m, o), Customers: myCustomers(m, o), Commissions: myCommissions(m, o), Payouts: myPayouts(m, o),
 		Statement: myStatement(m, o), Profile: myProfile(m, o), SalesKit: mySalesKit(m, o), Stats: myStats(m, o), Share: myShare(m, o)}
-	r.GettingStarted, r.Terms = myGettingStarted(m, o), myTerms(m, o)
-	p.Resource(r.GettingStarted).Resource(r.Terms).Resource(r.SalesKit).Resource(r.Codes).Resource(r.Customers).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Profile)
+	r.Terms = myTerms(m, o)
+	if o.ProfileSteps {
+		r.ProfileSteps = profileSteps(m, o)
+		p.Page(r.ProfileSteps)
+		p.Widgets(r.ProfileSteps.Widget().Text("You can share your links already. We need these details to reach you and to pay you."))
+	} else {
+		r.GettingStarted = myGettingStarted(m, o)
+		p.Resource(r.GettingStarted)
+	}
+	p.Resource(r.Terms).Resource(r.SalesKit).Resource(r.Codes).Resource(r.Customers).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Profile)
 	p.Widgets(r.Stats, r.Share)
 	r.User = func(ctx *filament.Context, id string) (auth.Authenticatable, error) {
 		return loadPortalUser(ctx, m, o.Options, id)
@@ -541,7 +560,7 @@ func myStatement(m *affiliates.Manager, o PortalOptions) *filament.BaseResource[
 
 func myProfile(m *affiliates.Manager, o PortalOptions) *filament.BaseResource[*ProfileRow] {
 	row := func(a *affiliates.Affiliate) *ProfileRow {
-		return &ProfileRow{ID: a.ID, Name: a.Name, Email: a.Email, Status: titleOf(string(a.Status)), Phone: a.Profile.Phone, Country: a.Profile.Country,
+		return &ProfileRow{ID: a.ID, Name: a.Name, Email: a.Email, Status: titleOf(string(a.Status)), Phone: a.Profile.Phone, Address: a.Profile.Address, Country: a.Profile.Country, PaidBy: o.methodLabel(a.Payout.Method),
 			Company: a.Profile.Company, Website: a.Profile.Website, About: a.Profile.About, PayoutMethod: a.Payout.Method, PayoutAccount: a.Payout.Details["account"]}
 	}
 	res := filament.NewResource[*ProfileRow]("my-profile").
@@ -556,7 +575,7 @@ func myProfile(m *affiliates.Manager, o PortalOptions) *filament.BaseResource[*P
 			tables.TextColumn[*ProfileRow]("name").Label("Name").Weight("bold"),
 			tables.TextColumn[*ProfileRow]("email").Label("Email"),
 			tables.BadgeColumn[*ProfileRow]("status").Label("Status").Colors(affiliateColors),
-			tables.TextColumn[*ProfileRow]("payout_method").Label("Paid by"),
+			tables.TextColumn[*ProfileRow]("paid_by").Label("Paid by"),
 		).Actions(tables.EditAction[*ProfileRow]())
 	})
 	res.Form(func(f *forms.Form) *forms.Form {
@@ -564,15 +583,13 @@ func myProfile(m *affiliates.Manager, o PortalOptions) *filament.BaseResource[*P
 			forms.Section("About you").Columns(2).Schema(
 				forms.TextInput("name").Label("Name").Required(),
 				forms.TextInput("phone").Label("Phone"),
+				forms.Textarea("address").Label("Address"),
 				forms.TextInput("country").Label("Country"),
 				forms.TextInput("company").Label("Company"),
 				forms.TextInput("website").Label("Website"),
 				forms.Textarea("about").Label("About"),
 			),
-			forms.Section("How you are paid").Description("The business pays what you are owed this way.").Columns(2).Schema(
-				forms.TextInput("payout_method").Label("Method").HelperText("cash, bank transfer, ..."),
-				forms.Textarea("payout_account").Label("Account details (bank and account number, or where to find you)"),
-			),
+			forms.Section("How you are paid").Description("The business pays what you are owed this way.").Columns(2).Schema(payoutFields(m, o, false)...),
 		)
 	})
 	res.OnList(func(ctx *filament.Context, _, _, _ string, _, _ int, _ map[string]string) ([]*ProfileRow, int, error) {
@@ -597,7 +614,7 @@ func myProfile(m *affiliates.Manager, o PortalOptions) *filament.BaseResource[*P
 		c := o.scoped(ctx)
 		p := a.Profile
 		// a partial update: fields not sent keep their value
-		for key, dst := range map[string]*string{"phone": &p.Phone, "country": &p.Country, "company": &p.Company, "website": &p.Website, "about": &p.About} {
+		for key, dst := range map[string]*string{"phone": &p.Phone, "address": &p.Address, "country": &p.Country, "company": &p.Company, "website": &p.Website, "about": &p.About} {
 			if v, ok := data[key]; ok {
 				*dst = str(v)
 			}
@@ -605,18 +622,7 @@ func myProfile(m *affiliates.Manager, o PortalOptions) *filament.BaseResource[*P
 		if _, err := m.UpdateProfile(c, a.ID, str(data["name"]), p); err != nil {
 			return fieldErr("name", err)
 		}
-		d := a.Payout
-		if d.Details == nil {
-			d.Details = map[string]string{}
-		}
-		if v, ok := data["payout_method"]; ok {
-			d.Method = str(v)
-		}
-		if v, ok := data["payout_account"]; ok {
-			d.Details["account"] = str(v)
-		}
-		_, err = m.SetPayoutDetails(c, a.ID, d)
-		return pErr(err)
+		return setPayout(c, m, a, data)
 	})
 	return res
 }

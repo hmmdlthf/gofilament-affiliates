@@ -148,7 +148,7 @@ func TestTimeline(t *testing.T) {
 			texts = append(texts, l.Text)
 		}
 		got := strings.Join(texts, " | ")
-		want := "Invited | Joined by invitation | Accepted the terms (version 1) | First referral: USD 10.00 earned | Suspended: late stock"
+		want := "Invited | Joined by invitation | Accepted the agreement (version 1) | First referral: USD 10.00 earned | Suspended: late stock"
 		eq(t, "timeline", got, want)
 	})
 }
@@ -165,7 +165,8 @@ func TestReminders(t *testing.T) {
 		must(e.m.Apply(s.ctx, affiliates.ApplyRequest{Name: "Cy", Email: "cy@x.test"}))
 		eq(t, "too soon", must(e.m.SendReminders(s.ctx)), 0)
 		e.clock.days(4)
-		eq(t, "three", must(e.m.SendReminders(s.ctx)), 3)
+		eq(t, "only these", must(e.m.SendReminders(s.ctx, affiliates.EventRemindTerms)), 1)
+		eq(t, "the others", must(e.m.SendReminders(s.ctx)), 2)
 		eq(t, "invite", e.saw(affiliates.EventRemindInvite), 1)
 		eq(t, "application", e.saw(affiliates.EventRemindApplication), 1)
 		eq(t, "to staff", e.last(affiliates.EventRemindApplication).Notify[0], "owner@pudding.test")

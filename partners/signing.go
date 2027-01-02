@@ -16,42 +16,28 @@ import (
 	gcontext "github.com/hmmdlthf/golaravel/pkg/context"
 	"github.com/hmmdlthf/golaravel/pkg/payment"
 	"github.com/hmmdlthf/golaravel/pkg/signing"
+
+	"github.com/golaravel/gofilament-affiliates/affiliates"
 )
 
 // SigningOptions configure the page where agreements are read, printed and
 // signed (golaravel's pkg/signing). All are optional.
-type SigningOptions struct {
-	// From is who the agreements are from, and their brand color (#rrggbb).
-	// Default: the host of the business's site.
-	From func(ctx context.Context) (name, color string)
-	// Zone is the time zone signing times are shown in (default UTC).
-	Zone func(ctx context.Context) *time.Location
-	// Disk keeps the photos and scans of signed papers: a private golaravel
-	// storage disk, default "local".
-	Disk string
-	// MaxBytes is the most a signed paper may weigh (default 25 MB). The app
-	// must let requests of Manager.SigningBody bytes reach Prefix + "/sign".
-	MaxBytes int64
-	// Wrap is around the page, such as to translate it. Optional.
-	Wrap func(http.Handler) http.Handler
-	// Off leaves the page out: partners accept with a button.
-	Off bool
-}
+type SigningOptions = affiliates.SigningOptions
 
 // signLinkTTL is how long a link to an agreement works: links are made when
 // a list or a page of the panel is shown.
 const signLinkTTL = 12 * time.Hour
 
 // PaperStatus is where a signed paper stands.
-type PaperStatus string
+type PaperStatus = affiliates.PaperStatus
 
 const (
 	// PaperWaiting: staff have to compare it with the text.
-	PaperWaiting PaperStatus = "waiting"
+	PaperWaiting = affiliates.PaperWaiting
 	// PaperConfirmed: it was right, and the agreement is accepted.
-	PaperConfirmed PaperStatus = "confirmed"
+	PaperConfirmed = affiliates.PaperConfirmed
 	// PaperReturned: it was sent back to the partner, with a reason.
-	PaperReturned PaperStatus = "returned"
+	PaperReturned = affiliates.PaperReturned
 )
 
 // SignedPaper is an agreement a partner printed, signed by hand and sent
