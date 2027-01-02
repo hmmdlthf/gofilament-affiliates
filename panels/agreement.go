@@ -139,6 +139,9 @@ func agreementResource(m *affiliates.Manager, o Options) *filament.BaseResource[
 		if err != nil || id != "agreement" {
 			return errNoRecord
 		}
+		if p.Currency == "" && o.Currency != nil {
+			p.Currency = o.Currency(ctx.GoContext())
+		}
 		if p.Currency == "" {
 			return fieldErr("terms", fmt.Errorf("fill in the Program settings first"))
 		}

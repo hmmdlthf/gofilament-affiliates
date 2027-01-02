@@ -40,6 +40,10 @@ type Options struct {
 	PayoutMethods map[string]string
 	// PayoutAccounts optionally provides a select of accounts for manual payouts.
 	PayoutAccounts func(ctx context.Context) []forms.Option
+	// Currency is the one a program starts with when staff write the
+	// agreement before they saved the Program settings. Without it they are
+	// asked to fill those in first.
+	Currency func(ctx context.Context) string
 	// AIPermission is the permission the admin screens' AI tools stand
 	// for (mcp.Tool.Ability); default "affiliates.view".
 	AIPermission string
