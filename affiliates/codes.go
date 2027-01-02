@@ -327,6 +327,7 @@ func (m *Manager) link(ctx context.Context, prog *Program, aff *Affiliate, code 
 		if code != nil {
 			m.bump(ctx, code.ID, 0, 1)
 		}
+		m.emit(EventCustomerLinked, t, Event{Affiliate: aff, Customer: l})
 		return l, nil
 	}
 	return nil, ErrConflict

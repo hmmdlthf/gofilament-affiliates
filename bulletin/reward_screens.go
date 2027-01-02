@@ -136,10 +136,11 @@ type OfferedRewards struct {
 	Slug, Plural, Group, Icon string
 	Sort                      int
 	Words                     Words
-	// Paying asks whether only customers who pay count. Sales and SalesHelp
-	// are the box of the amount to reach.
-	Paying           bool
-	Sales, SalesHelp string
+	// Paying and PayingHelp are the switch for counting only customers who
+	// pay ("": it isn't asked). Sales and SalesHelp are the box of the amount
+	// to reach.
+	Paying, PayingHelp string
+	Sales, SalesHelp   string
 	// GiveNote is said before a reward is marked as given.
 	GiveNote string
 	Now      func() time.Time
@@ -257,8 +258,8 @@ func (c OfferedRewards) Resource() *filament.BaseResource[*RewardRow] {
 	})
 	res.Form(func(f *forms.Form) *forms.Form {
 		goal := []forms.Component{help(forms.TextInput("target_customers").Label("New customers").Numeric(), "How many new customers they need.")}
-		if c.Paying {
-			goal = append(goal, forms.Toggle("paying").Label("Only customers who pay").HelperText("A free trial doesn't count until they pay."))
+		if c.Paying != "" {
+			goal = append(goal, forms.Toggle("paying").Label(c.Paying).HelperText(c.PayingHelp))
 		}
 		goal = append(goal, help(forms.TextInput("target_sales").Label(c.Sales).Numeric(), c.SalesHelp),
 			help(forms.Select("target_currency").Label("Currency").OptionsUsing(options(func(ctx *filament.Context) []forms.Option {

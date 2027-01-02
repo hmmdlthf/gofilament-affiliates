@@ -50,7 +50,7 @@ func rewardRow(r *partners.Reward, now time.Time) *RewardRow {
 // offeredRewards is the distributor's screen.
 func offeredRewards(m *partners.Manager, o AgentOptions, group string) *filament.BaseResource[*RewardRow] {
 	return bulletin.OfferedRewards{Slug: ResellerRewardsSlug, Plural: "Extra rewards", Group: group, Sort: 4, Words: resellerWords, Now: m.Now,
-		Paying: true, Sales: "Buys from you", SalesHelp: "What they need to buy from you, before tax.",
+		Paying: "Only customers who pay", PayingHelp: "A free trial doesn't count until they pay.", Sales: "Buys from you", SalesHelp: "What they need to buy from you, before tax.",
 		GiveNote:   "The reseller gets an email and sees it in its panel. This writes nothing in your accounts.",
 		Currencies: func(ctx *filament.Context) []string { return targetCurrencies(ctx.GoContext(), m) },
 		Receivers:  o.resellerOptions(m),
