@@ -189,49 +189,22 @@ func (k *Marketing) results(ctx context.Context, p *partners.Partner) (map[strin
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]campaigns.Result{}
-	bought := map[string]bool{} // workspaces that count already
-	for _, l := range list {
-		if l.Campaign == "" {
-			continue
-		}
-		r := out[l.Campaign]
-		r.Leads++
-		if l.Stage == talks.StageWon {
-			r.Customers++
-			bought[l.CustomerID] = true
-		}
-		out[l.Campaign] = r
-	}
 	if p.Kind != partners.Agent {
-		return out, nil
+		return campaigns.Tally(nil, list, nil), nil
 	}
 	all, err := k.o.Campaigns.List(ctx, p.TenantID)
 	if err != nil {
 		return nil, err
 	}
-	byRef := map[string]string{}
-	for _, c := range all {
-		if c.Ref != "" {
-			byRef[c.Ref] = c.ID
-		}
-	}
-	if len(byRef) == 0 {
-		return out, nil
-	}
-	customers, _, err := k.m.Attributions(ctx, partners.AttributionQuery{PartnerID: p.ID})
+	attrs, _, err := k.m.Attributions(ctx, partners.AttributionQuery{PartnerID: p.ID})
 	if err != nil {
 		return nil, err
 	}
-	for _, a := range customers {
-		if id := byRef[a.Code]; id != "" && !bought[a.TenantID] {
-			bought[a.TenantID] = true
-			r := out[id]
-			r.Customers++
-			out[id] = r
-		}
+	customers := make([]campaigns.Customer, len(attrs))
+	for i, a := range attrs {
+		customers[i] = campaigns.Customer{ID: a.TenantID, Ref: a.Code}
 	}
-	return out, nil
+	return campaigns.Tally(all, list, customers), nil
 }
 
 // marketingScreens configures a partner's campaigns and page (nil without

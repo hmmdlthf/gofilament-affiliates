@@ -3,20 +3,20 @@ package partners
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"slices"
-	"strings"
 	"time"
+
+	"github.com/golaravel/gofilament-affiliates/bulletin"
 )
 
 // NewsKind says what a message to resellers is.
-type NewsKind string
+type NewsKind = bulletin.Kind
 
 // The kinds of news.
 const (
-	NewsNote     NewsKind = "news"
-	NewsMaterial NewsKind = "material"
-	NewsLesson   NewsKind = "lesson"
+	NewsNote     = bulletin.Note
+	NewsMaterial = bulletin.Material
+	NewsLesson   = bulletin.Lesson
 )
 
 // News is what a distributor sends to its resellers: news, sales material or
@@ -50,6 +50,11 @@ func (n *News) doc() Doc {
 	return d
 }
 
+// Message is what was sent.
+func (n *News) Message() bulletin.Message {
+	return bulletin.Message{Kind: n.Kind, Title: n.Title, Text: n.Text, Link: n.Link}
+}
+
 // For reports whether a reseller gets it.
 func (n *News) For(resellerID string) bool {
 	return len(n.To) == 0 || slices.Contains(n.To, resellerID)
@@ -77,28 +82,11 @@ func (m *Manager) SendNews(ctx context.Context, distributorID string, n News, by
 	if !d.Status.Live() {
 		return nil, fmt.Errorf("%w: your account is not active", ErrStatus)
 	}
-	out := &News{ID: newID("news"), DistributorID: d.ID, Kind: n.Kind, Title: strings.TrimSpace(n.Title), Text: strings.TrimSpace(n.Text),
-		Link: strings.TrimSpace(n.Link), By: by, CreatedAt: m.now()}
-	switch out.Kind {
-	case "":
-		out.Kind = NewsNote
-	case NewsNote, NewsMaterial, NewsLesson:
-	default:
-		return nil, fmt.Errorf("%w: news, material or a lesson", ErrInvalid)
+	msg, err := n.Message().Clean()
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	switch {
-	case out.Title == "" || len([]rune(out.Title)) > 120 || strings.ContainsAny(out.Title, "\r\n"):
-		return nil, fmt.Errorf("%w: give it a title of up to 120 characters", ErrInvalid)
-	case out.Text == "" && out.Link == "":
-		return nil, fmt.Errorf("%w: write a text or add a link", ErrInvalid)
-	case len([]rune(out.Text)) > 5000:
-		return nil, fmt.Errorf("%w: keep the text under 5,000 characters", ErrInvalid)
-	}
-	if out.Link != "" {
-		if u, err := url.Parse(out.Link); err != nil || u.Scheme != "https" || u.Host == "" || len(out.Link) > 1000 {
-			return nil, fmt.Errorf("%w: a link starts with https://", ErrInvalid)
-		}
-	}
+	out := &News{ID: newID("news"), DistributorID: d.ID, Kind: msg.Kind, Title: msg.Title, Text: msg.Text, Link: msg.Link, By: by, CreatedAt: m.now()}
 	all, err := m.newsReceivers(ctx, d.ID)
 	if err != nil {
 		return nil, err

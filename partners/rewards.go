@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/golaravel/gofilament-affiliates/billing"
+	"github.com/golaravel/gofilament-affiliates/bulletin"
 )
 
 // Extra rewards: a distributor promises its resellers something for reaching
@@ -20,10 +21,7 @@ const (
 	dayLayout = "2006-01-02"
 	// PayingGrace is how many days after a reward's last day its customers
 	// may still start to pay, when only those who pay count.
-	PayingGrace = 30
-	// rewardGrace is how long after its last day a reward is still counted,
-	// for what comes in late.
-	rewardGrace = 2
+	PayingGrace = bulletin.PayingGrace
 )
 
 // Reward is what a distributor promises for a goal.
@@ -56,10 +54,12 @@ type Reward struct {
 }
 
 // RewardGiven is a reward that was handed over.
-type RewardGiven struct {
-	Day  string `json:"day"`
-	Note string `json:"note,omitempty"`
-	By   string `json:"by,omitempty"`
+type RewardGiven = bulletin.Given
+
+// Terms are what it is and what it takes.
+func (r *Reward) Terms() bulletin.Terms {
+	return bulletin.Terms{Title: r.Title, Gives: r.Gives, Text: r.Text, Customers: r.Customers, Paying: r.Paying, Sales: r.Sales, Currency: r.Currency,
+		From: r.From, Until: r.Until}
 }
 
 func (r *Reward) ver() *int { return &r.Version }
@@ -73,38 +73,21 @@ func (r *Reward) For(resellerID string) bool {
 }
 
 // RewardState is where a reward is in time.
-type RewardState string
+type RewardState = bulletin.State
 
 // The states of a reward.
 const (
-	RewardComing  RewardState = "coming"
-	RewardRunning RewardState = "running"
-	RewardOver    RewardState = "over"
-	RewardStopped RewardState = "stopped"
+	RewardComing  = bulletin.Coming
+	RewardRunning = bulletin.Running
+	RewardOver    = bulletin.Over
+	RewardStopped = bulletin.Stopped
 )
 
 // State is where the reward is at a time.
-func (r *Reward) State(now time.Time) RewardState {
-	today := now.UTC().Format(dayLayout)
-	switch {
-	case !r.StoppedAt.IsZero():
-		return RewardStopped
-	case today < r.From:
-		return RewardComing
-	case today > r.Until:
-		return RewardOver
-	}
-	return RewardRunning
-}
+func (r *Reward) State(now time.Time) RewardState { return r.Terms().State(now, r.StoppedAt) }
 
 // Counting reports whether somebody can still reach it.
-func (r *Reward) Counting(now time.Time) bool {
-	grace := rewardGrace
-	if r.Paying {
-		grace = PayingGrace
-	}
-	return r.StoppedAt.IsZero() && now.UTC().Format(dayLayout) >= r.From && now.UTC().AddDate(0, 0, -grace).Format(dayLayout) <= r.Until
-}
+func (r *Reward) Counting(now time.Time) bool { return r.Terms().Counting(now, r.StoppedAt) }
 
 // RewardProgress is how far a reseller is.
 type RewardProgress struct {
@@ -139,35 +122,12 @@ func (m *Manager) OfferReward(ctx context.Context, distributorID string, r Rewar
 		return nil, fmt.Errorf("%w: your account is not active", ErrStatus)
 	}
 	now := m.now()
-	today := now.UTC().Format(dayLayout)
-	out := &Reward{ID: newID("rwd"), DistributorID: d.ID, Title: strings.TrimSpace(r.Title), Gives: strings.TrimSpace(r.Gives), Text: strings.TrimSpace(r.Text),
-		Customers: r.Customers, Paying: r.Paying && r.Customers > 0, Sales: r.Sales, Currency: strings.ToUpper(strings.TrimSpace(r.Currency)),
-		From: cmp.Or(strings.TrimSpace(r.From), today), Until: strings.TrimSpace(r.Until), By: by, CreatedAt: now}
-	if out.Sales == 0 {
-		out.Currency = ""
+	t, err := r.Terms().Clean(now, "what they buy from you")
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	from, err1 := time.Parse(dayLayout, out.From)
-	until, err2 := time.Parse(dayLayout, out.Until)
-	switch {
-	case out.Title == "" || len([]rune(out.Title)) > 120 || strings.ContainsAny(out.Title, "\r\n"):
-		return nil, fmt.Errorf("%w: give it a title of up to 120 characters", ErrInvalid)
-	case out.Gives == "" || len([]rune(out.Gives)) > 200:
-		return nil, fmt.Errorf("%w: say what they get, in up to 200 characters", ErrInvalid)
-	case len([]rune(out.Text)) > 2000:
-		return nil, fmt.Errorf("%w: keep the text under 2,000 characters", ErrInvalid)
-	case out.Customers < 0 || out.Customers > 100_000 || out.Sales < 0:
-		return nil, fmt.Errorf("%w: a goal is a number from 0", ErrInvalid)
-	case out.Customers == 0 && out.Sales == 0:
-		return nil, fmt.Errorf("%w: set a goal: new customers, or what they buy from you", ErrInvalid)
-	case out.Sales > 0 && len(out.Currency) != 3:
-		return nil, fmt.Errorf("%w: the currency of the goal", ErrInvalid)
-	case err1 != nil || err2 != nil || until.Before(from):
-		return nil, fmt.Errorf("%w: the last day is on or after the first day", ErrInvalid)
-	case out.Until < today:
-		return nil, fmt.Errorf("%w: the last day is over already", ErrInvalid)
-	case until.Sub(from) > 366*24*time.Hour:
-		return nil, fmt.Errorf("%w: the last day is at most a year after the first day", ErrInvalid)
-	}
+	out := &Reward{ID: newID("rwd"), DistributorID: d.ID, Title: t.Title, Gives: t.Gives, Text: t.Text, Customers: t.Customers, Paying: t.Paying,
+		Sales: t.Sales, Currency: t.Currency, From: t.From, Until: t.Until, By: by, CreatedAt: now}
 	all, err := m.newsReceivers(ctx, d.ID)
 	if err != nil {
 		return nil, err
@@ -268,10 +228,7 @@ func (m *Manager) rewardProgress(ctx context.Context, r *Reward, p *Partner) (*R
 	if g, ok := r.Given[p.ID]; ok {
 		x.Given = &g
 	}
-	in := func(t time.Time) bool {
-		d := t.UTC().Format(dayLayout)
-		return d >= r.From && d <= r.Until
-	}
+	in := r.Terms().In
 	attrs, _, err := m.Attributions(ctx, AttributionQuery{PartnerID: p.ID})
 	if err != nil {
 		return nil, err
@@ -303,7 +260,7 @@ func (m *Manager) rewardProgress(ctx context.Context, r *Reward, p *Partner) (*R
 
 // Met reports whether a reseller is at the goal now.
 func (r *Reward) Met(x *RewardProgress) bool {
-	return x.Customers >= r.Customers && x.Sales >= r.Sales
+	return r.Terms().Met(x.Customers, x.Sales)
 }
 
 // StopReward ends a reward early, or before it starts.
@@ -329,11 +286,9 @@ func (m *Manager) StopReward(ctx context.Context, distributorID, id string) erro
 
 // GiveReward says that a reseller got its reward.
 func (m *Manager) GiveReward(ctx context.Context, distributorID, id, resellerID string, g RewardGiven) error {
-	if g.Day = cmp.Or(strings.TrimSpace(g.Day), m.now().UTC().Format(dayLayout)); len([]rune(g.Note)) > 500 {
-		return fmt.Errorf("%w: keep the note under 500 characters", ErrInvalid)
-	}
-	if _, err := time.Parse(dayLayout, g.Day); err != nil {
-		return fmt.Errorf("%w: choose the day", ErrInvalid)
+	g, err := g.Clean(m.now())
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 	p, err := m.resellerOfDistributor(ctx, distributorID, resellerID)
 	if err != nil {
