@@ -315,11 +315,17 @@ type Affiliate struct {
 	TermsVersion    int       `json:"terms_version,omitempty"`
 	TermsAcceptedAt time.Time `json:"terms_accepted_at,omitzero"`
 	// Reminded records the reminders sent, by key, so each goes once.
-	Reminded  map[string]time.Time `json:"reminded,omitempty"`
-	History   []StatusChange       `json:"history,omitempty"`
-	CreatedAt time.Time            `json:"created_at"`
-	UpdatedAt time.Time            `json:"updated_at"`
-	Version   int                  `json:"version"`
+	Reminded map[string]time.Time `json:"reminded,omitempty"`
+	// NoPage is there when the business switched off their own page (SetPage).
+	// NoWeekly switches off their weekly summary, and WeeklyAt is the Monday
+	// of the last one (TakeWeek).
+	NoPage    bool           `json:"no_page,omitempty"`
+	NoWeekly  bool           `json:"no_weekly,omitempty"`
+	WeeklyAt  string         `json:"weekly_at,omitempty"`
+	History   []StatusChange `json:"history,omitempty"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	Version   int            `json:"version"`
 }
 
 // credential is an affiliate's sign-in, kept apart from the affiliate so it

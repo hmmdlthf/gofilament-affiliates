@@ -7,7 +7,20 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 ### Fixed
 - The portal's sign-in screen offers sign-up only while the program takes applications.
 
+### Changed
+- `PortalResources.SalesKit` is now in `PortalResources.Toolkit`, and `panels.KitRow` is gone: the sales kit is gofilament's
+  `pkg/saleskit`. Its slug stays `my-sales-kit`, and a text asset can have `{name}` too.
+
 ### Added
+- **A toolkit for affiliates** (`panels.NewToolkit`, `panels.Options.Toolkit`): what partners already had. In the portal: leads
+  with follow-ups, one message to many leads, a day plan, their own page with a link for each post or leaflet, their own messages
+  in the sales kit, training, news, extra rewards, and a weekly email. In the back office: *Results* month by month, *News and
+  material* with who opened it, *Extra rewards*, *Lessons*, and *What affiliates can use*, where a business switches each tool on
+  or off. With AI tools for both. Without the option nothing changes but the sales kit. See [README](README.md#toolkit).
+- New in the engine: `SendNews`, `OfferReward`, `CountRewards`, `Results`, `Tools`, `SaveLesson`, and the events
+  `affiliates.news.sent`, `affiliates.reward.*` and `affiliates.customer.linked`. No new tables.
+- News, rewards and the weekly summary of partners and affiliates are one part: the package `bulletin`. The AI tools for leads
+  are in `leadtools`. Nothing changed for partners.
 - **Affiliates sign an agreement.** With `affiliates.Options.Signing` they read, print and sign the program's terms on a page of
   its own, on the screen or on paper (photos or a scan, which staff check in *Signed papers*). `Program.TermsSigning` allows
   both, or only one. Without it the *I accept* button stays. New: `SignTerms`, `AgreementLink`, `Papers`, `ConfirmPaper`,

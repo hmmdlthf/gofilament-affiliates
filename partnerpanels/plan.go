@@ -24,7 +24,7 @@ import (
 
 // Keys of what PlanSources bring, up to ":".
 const (
-	planLead     = "lead"
+	planLead     = planner.LeadKey
 	planCustomer = "customer"
 )
 
@@ -141,7 +141,12 @@ func planScreens(m *partners.Manager, o AgentOptions, kind partners.Kind) *plann
 			return customerFollowUp(ctx, m, o, may, id, "", day)
 		}}}
 	if o.Leads != nil {
-		others[planLead] = leadFollowUps(o, may, cfg.Owner)
+		others[planLead] = planner.Leads(o.Leads.Leads, cfg.Owner, func(ctx *filament.Context) string {
+			if t == nil {
+				return actor(ctx.GoContext())
+			}
+			return t.nameOf(ctx)
+		}, func(ctx *filament.Context) error { return may(ctx, AreaLeads) })
 	}
 	for k, x := range cfg.Others {
 		others[k] = x
@@ -169,48 +174,6 @@ func customerFollowUp(ctx *filament.Context, m *partners.Manager, o AgentOptions
 		}
 	}
 	return pErr(m.FollowUp(ctx.GoContext(), p.ID, id, text, at))
-}
-
-func leadFollowUps(o AgentOptions, may func(*filament.Context, string) error, owner func(*filament.Context) string) planner.Other {
-	l := o.Leads.Leads
-	name := func(ctx *filament.Context) string {
-		if o.Team == nil {
-			return actor(ctx.GoContext())
-		}
-		return o.Team.nameOf(ctx)
-	}
-	explain := func(err error) error {
-		var f *talks.FieldError
-		switch {
-		case errors.As(err, &f):
-			field := map[string]string{"text": "result", "next_at": "next"}[f.Field]
-			return pFieldErr(cmp.Or(field, "result"), errors.New(f.Message))
-		case errors.Is(err, talks.ErrNotFound):
-			return filament.ErrRecordNotFound
-		}
-		return err
-	}
-	set := func(ctx *filament.Context, id string, fn func(*talks.Lead)) error {
-		_, err := l.Update(ctx.GoContext(), owner(ctx), id, name(ctx), func(x *talks.Lead) error { fn(x); return nil })
-		return explain(err)
-	}
-	return planner.Other{Label: "Lead",
-		Done: func(ctx *filament.Context, id, text, next string) error {
-			if err := may(ctx, AreaLeads); err != nil {
-				return err
-			}
-			x, err := l.Note(ctx.GoContext(), owner(ctx), id, name(ctx), "", text, next)
-			if err != nil || next != "" || x.NextAt == "" {
-				return explain(err)
-			}
-			return set(ctx, id, func(x *talks.Lead) { x.NextAt, x.Next = "", "" }) // it was for a later day
-		},
-		Move: func(ctx *filament.Context, id, day string) error {
-			if err := may(ctx, AreaLeads); err != nil {
-				return err
-			}
-			return set(ctx, id, func(x *talks.Lead) { x.NextAt = day })
-		}}
 }
 
 // planCustomers are who a task can be about: the ones on the partner's

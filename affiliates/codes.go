@@ -327,6 +327,7 @@ func (m *Manager) link(ctx context.Context, prog *Program, aff *Affiliate, code 
 		if code != nil {
 			m.bump(ctx, code.ID, 0, 1)
 		}
+		m.emit(EventCustomerLinked, t, Event{Affiliate: aff, Customer: l})
 		return l, nil
 	}
 	return nil, ErrConflict
@@ -441,4 +442,28 @@ func (m *Manager) Customers(ctx context.Context, affiliateID string, page, perPa
 		out = append(out, v)
 	}
 	return out, n, nil
+}
+
+// MainCode is the oldest of an affiliate's codes that is on, which stands for
+// them on their own page. nil: there is none.
+func (m *Manager) MainCode(ctx context.Context, affiliateID string) *Code {
+	list, _, err := find[Code](ctx, m, kindCode, Filter{K1: affiliateID, Oldest: true})
+	if err != nil {
+		return nil
+	}
+	for _, c := range list {
+		if c.Active {
+			return c
+		}
+	}
+	return nil
+}
+
+// CustomerLinks are the customers an affiliate has now.
+func (m *Manager) CustomerLinks(ctx context.Context, affiliateID string) ([]*Link, error) {
+	if affiliateID == "" {
+		return nil, ErrNotFound
+	}
+	list, _, err := find[Link](ctx, m, kindLink, Filter{K3: affiliateID, K2: string(LinkLive)})
+	return list, err
 }

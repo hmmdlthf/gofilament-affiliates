@@ -322,6 +322,13 @@ type Event struct {
 	ShareReason bool
 	// Acceptance is the terms accepted (EventTermsAccepted).
 	Acceptance *Acceptance
+	// News and Reward are what was sent or promised, and Affiliates who it is
+	// for (EventNewsSent, EventRewardOffered).
+	News       *News
+	Reward     *Reward
+	Affiliates []*Affiliate
+	// Customer is the customer who came (EventCustomerLinked).
+	Customer *Link
 	// Paper is the signed copy of EventPaperSent and EventPaperReturned.
 	Paper *SignedPaper
 }

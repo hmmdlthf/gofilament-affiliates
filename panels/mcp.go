@@ -23,6 +23,9 @@ const (
 	PermLinksCreate   = "affiliate_links.create"
 	PermReferralsView = "affiliate_referrals.view"
 	PermEarningsView  = "affiliate_earnings.view"
+	PermLeadsView     = "affiliate_leads.view"
+	PermLeadsChange   = "affiliate_leads.change"
+	PermNewsView      = "affiliate_news.view"
 )
 
 // AffiliateUser is a signed-in affiliate of the portal. It holds the
@@ -35,7 +38,7 @@ type AffiliateUser struct {
 // HasPermission reports whether permission is one of the portal's.
 func (u *AffiliateUser) HasPermission(permission string) bool {
 	switch permission {
-	case PermLinksView, PermLinksCreate, PermReferralsView, PermEarningsView:
+	case PermLinksView, PermLinksCreate, PermReferralsView, PermEarningsView, PermLeadsView, PermLeadsChange, PermNewsView:
 		return true
 	}
 	return false
@@ -172,7 +175,7 @@ var readOnly = mcp.Annotations{ReadOnly: true, Idempotent: true}
 
 // portalTools are the affiliate's own tools: their links, the customers
 // they referred and what they earned, and creating a link.
-func portalTools(m *affiliates.Manager, o Options) mcp.Provider {
+func portalTools(m *affiliates.Manager, o Options) mcp.Set {
 	self := func(ctx context.Context, c *mcp.Caller) (*filament.Context, *affiliates.Affiliate, *mcp.Result) {
 		fc := toolCtx(ctx, c)
 		if fc == nil {
@@ -316,7 +319,7 @@ func portalTools(m *affiliates.Manager, o Options) mcp.Provider {
 // adminTools are the business's read-only tools, listed to those who may
 // list the matching screen (its CanViewAny, which apps gate by feature and
 // permission).
-func adminTools(m *affiliates.Manager, o Options, r AdminResources) mcp.Provider {
+func adminTools(m *affiliates.Manager, o Options, r AdminResources) mcp.Set {
 	viewer := func(can func(*filament.Context) bool) func(context.Context, *mcp.Caller) bool {
 		return func(ctx context.Context, c *mcp.Caller) bool {
 			fc := toolCtx(ctx, c)

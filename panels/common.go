@@ -47,6 +47,15 @@ type Options struct {
 	// AIPermission is the permission the admin screens' AI tools stand
 	// for (mcp.Tool.Ability); default "affiliates.view".
 	AIPermission string
+	// AIChangePermission is the one for affiliate_news_send, which needs
+	// Toolkit. "" (default): there is no such tool.
+	AIChangePermission string
+	// Toolkit is what affiliates work with besides their codes: leads, a day
+	// plan, their own page, lessons, news, rewards and a weekly summary. Give
+	// the same one to Admin, which gets Results, News and material, Extra
+	// rewards, Lessons and What affiliates can use. nil: none of it. Can is
+	// also asked about "news", "rewards" and "page" then.
+	Toolkit *Toolkit
 	// AI changes the agreement's text on request ("Change with AI").
 	// Optional: without it staff can copy a prompt for an AI app of theirs.
 	AI ai.Provider
