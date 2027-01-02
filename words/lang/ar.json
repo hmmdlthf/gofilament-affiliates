@@ -2431,7 +2431,7 @@
   "{num} affiliates, {num_b} to give": "{num} مسوّقين، بقي منح {num_b}",
   "{num} messages you haven't read: {raw_a}": "{num} رسائل لم تقرأها: {raw_a}",
   "{num} min": "{num} دقائق",
-  "{num} new customer": "عميل جديد واحد",
+  "{num} new customer": "{num} عميل جديد",
   "{num} new customers": "{num} عملاء جدد",
   "{num} new customers and buy for {raw_a}": "{num} عملاء جدد، وشراء بقيمة {raw_a}",
   "{num} new customers and sell for {raw_a}": "{num} عملاء جدد، والبيع بقيمة {raw_a}",
