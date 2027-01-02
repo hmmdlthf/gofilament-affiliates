@@ -148,7 +148,7 @@ func TestTimeline(t *testing.T) {
 			texts = append(texts, l.Text)
 		}
 		got := strings.Join(texts, " | ")
-		want := "Invited | Joined by invitation | Accepted the terms (version 1) | First referral: USD 10.00 earned | Suspended: late stock"
+		want := "Invited | Joined by invitation | Accepted the agreement (version 1) | First referral: USD 10.00 earned | Suspended: late stock"
 		eq(t, "timeline", got, want)
 	})
 }

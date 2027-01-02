@@ -8,6 +8,17 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 - The portal's sign-in screen offers sign-up only while the program takes applications.
 
 ### Added
+- **Affiliates sign an agreement.** With `affiliates.Options.Signing` they read, print and sign the program's terms on a page of
+  its own, on the screen or on paper (photos or a scan, which staff check in *Signed papers*). `Program.TermsSigning` allows
+  both, or only one. Without it the *I accept* button stays. New: `SignTerms`, `AgreementLink`, `Papers`, `ConfirmPaper`,
+  `ReturnPaper`, `Countersign`, `AllAcceptances`, and the events `affiliates.terms.paper_sent` and `.paper_returned`. With
+  the page, `AcceptTerms` is refused.
+- **A screen to write the agreement** (*Agreement*, moved out of *Program settings*), with a ready text to start from
+  (`StarterTerms`), and *Signed agreements* with a countersignature. Nothing is asked of affiliates before it is saved.
+- More names for the terms (`TermsVariables`), and the app's own (`Options.TermsVars`).
+- **"Complete your profile"** for affiliates (`panels.PortalOptions.ProfileSteps`): phone, address, how they are paid and the
+  agreement, one step at a time, in place of the *Getting started* list. `Profile.Address` is new.
+- An affiliate's page shows staff their address and how they want to be paid.
 - **The Invitations screen shows each open invitation's link**, to copy and send yourself when the email doesn't arrive. Only
   those who may invite see it.
 - **No agreement is signed with a gap in it.** `Options.AgreementMissing` names the variables an app has no value for yet, such as

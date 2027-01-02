@@ -412,27 +412,6 @@ func personName(ctx context.Context) string {
 	return ""
 }
 
-// countersignature reads the form of the Countersign action.
-func countersignature(ctx context.Context, data map[string]any) (*signing.Signature, error) {
-	s := &signing.Signature{Way: signing.Typed, Name: str(data["name"]), Role: str(data["role"])}
-	ink, err := forms.SignatureInk(data["drawing"])
-	if err != nil {
-		return nil, pFieldErr("drawing", err)
-	}
-	if ink != nil {
-		s.Way, s.Image = signing.Drawn, ink
-	}
-	if fc := filament.FromContext(ctx); fc != nil {
-		if u := fc.User(); u != nil {
-			s.UserID = u.GetAuthIdentifier()
-		}
-		if fc.Context != nil && fc.Request != nil {
-			s.IP, s.UserAgent = fc.ClientIP(), fc.Request.UserAgent()
-		}
-	}
-	return s, nil
-}
-
 func acceptancesResource(m *partners.Manager, allow ...func(context.Context) bool) *filament.BaseResource[*AcceptanceRow] {
 	res := readOnly(filament.NewResource[*AcceptanceRow]("partner-acceptances").
 		ModelName("Acceptance").PluralModelName("Acceptances").
@@ -455,18 +434,14 @@ func acceptancesResource(m *partners.Manager, allow ...func(context.Context) boo
 				Visible(func(a *AcceptanceRow) bool { return a.CountersignedAt.IsZero() }).Authorize(allowed[*AcceptanceRow](allow)).
 				ModalHeading("Countersign for the business").
 				Form(func(f *forms.Form) *forms.Form {
-					return f.Schema(
-						forms.TextInput("name").Label("Your full name").Required().DefaultUsing(func(ctx context.Context) any { return personName(ctx) }),
-						forms.TextInput("role").Label("Your position").Placeholder("Director"),
-						help(forms.Signature("drawing").Label("Your signature"), "Leave it empty to sign with your typed name."),
-					)
+					return f.Schema(panelsigning.SignFields()...)
 				}).
 				Handle(func(ctx context.Context, a *AcceptanceRow, data map[string]any) error {
 					if str(data["name"]) == "" { // a run without the form
 						_, err := m.Countersign(ctx, a.ID, actor(ctx))
 						return pErr(err)
 					}
-					s, err := countersignature(ctx, data)
+					s, err := panelsigning.Signed(ctx, data)
 					if err != nil {
 						return err
 					}

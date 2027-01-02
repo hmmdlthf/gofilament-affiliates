@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/hmmdlthf/golaravel/pkg/signing"
 )
 
 var (
@@ -139,13 +141,16 @@ type Program struct {
 	// NotifyEmails are the staff told of new applications (the app sends
 	// the email from the pending event's Notify).
 	NotifyEmails []string `json:"notify_emails,omitempty"`
-	// Terms are the affiliate terms (Markdown) with variables: {{shop}},
-	// {{name}}, {{commission}}, {{hold_days}}, {{payout_threshold}},
-	// {{date}}. Affiliates accept them before their commissions are paid.
+	// Terms are the affiliate terms (Markdown) with variables, such as
+	// {{shop}}, {{name}} and {{commission}} (TermsVariables lists them).
+	// Affiliates accept them before their commissions are paid.
 	// TermsVersion goes up each time the text changes (SaveProgram).
 	Terms        string    `json:"terms,omitempty"`
 	TermsVersion int       `json:"terms_version,omitempty"`
 	TermsAt      time.Time `json:"terms_at,omitzero"`
+	// TermsSigning is how the terms may be signed, with Options.Signing.
+	// Empty: the affiliate chooses.
+	TermsSigning signing.Rule `json:"terms_signing,omitempty"`
 	// Saved is false for the defaults returned before the program is saved.
 	Saved     bool      `json:"-"`
 	CreatedAt time.Time `json:"created_at"`
@@ -227,6 +232,7 @@ type Plan struct {
 // Profile is what an affiliate tells about themself.
 type Profile struct {
 	Phone   string `json:"phone,omitempty"`
+	Address string `json:"address,omitempty"`
 	Country string `json:"country,omitempty"`
 	Company string `json:"company,omitempty"`
 	Website string `json:"website,omitempty"`
@@ -375,16 +381,27 @@ func (i *Invite) State(now time.Time) InviteStatus {
 // Acceptance is an affiliate's acceptance of a version of the program's
 // terms: the text as they saw it, its SHA-256 (hex), and where from.
 type Acceptance struct {
-	ID           string    `json:"id"`
-	TenantID     string    `json:"tenant_id,omitempty"`
-	AffiliateID  string    `json:"affiliate_id"`
+	ID          string `json:"id"`
+	TenantID    string `json:"tenant_id,omitempty"`
+	AffiliateID string `json:"affiliate_id"`
+	// Name is the affiliate's name at the time.
+	Name         string    `json:"name,omitempty"`
 	TermsVersion int       `json:"terms_version"`
 	Text         string    `json:"text"`
 	Hash         string    `json:"hash"`
 	IP           string    `json:"ip,omitempty"`
 	UserAgent    string    `json:"user_agent,omitempty"`
 	AcceptedAt   time.Time `json:"accepted_at"`
-	Version      int       `json:"version"`
+	// Signature is how they signed; nil when they pressed a button.
+	Signature *signing.Signature `json:"signature,omitempty"`
+	// PaperID and CheckedBy are the signed paper and who confirmed it.
+	PaperID   string `json:"paper_id,omitempty"`
+	CheckedBy string `json:"checked_by,omitempty"`
+	// Countersignature is the business's own (Countersign).
+	Countersignature *signing.Signature `json:"countersignature,omitempty"`
+	CountersignedBy  string             `json:"countersigned_by,omitempty"`
+	CountersignedAt  time.Time          `json:"countersigned_at,omitzero"`
+	Version          int                `json:"version"`
 }
 
 // Code is a referral code of an affiliate.

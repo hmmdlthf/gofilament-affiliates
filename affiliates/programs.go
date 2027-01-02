@@ -84,6 +84,9 @@ func (m *Manager) SaveProgram(ctx context.Context, p Program) (*Program, error) 
 		return nil, err
 	}
 	p.Terms = strings.TrimSpace(p.Terms)
+	if !p.TermsSigning.Valid() {
+		return nil, fmt.Errorf("%w: a way to sign %q", ErrInvalid, p.TermsSigning)
+	}
 	p.NotifyEmails = cleanEmails(p.NotifyEmails)
 	if !cur.Saved {
 		p.TermsVersion, p.TermsAt = 0, time.Time{}

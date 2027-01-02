@@ -23,23 +23,28 @@ type portal struct {
 	reset []string
 }
 
-func newPortal(t *testing.T, registration bool) *portal {
+func newPortal(t *testing.T, registration bool, mod ...func(*affiliates.Options, *panels.PortalOptions)) *portal {
 	t.Helper()
 	now := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
 	a := &portal{clock: &now}
 	var err error
-	a.m, err = affiliates.New(affiliates.Options{Store: affiliates.NewMemoryStore(), Ledger: ledger.New(ledger.Options{Tenancy: true, Now: func() time.Time { return *a.clock }}),
-		LinkKey: []byte("k"), BaseURL: "https://shop.test", Now: func() time.Time { return *a.clock }})
+	eo := affiliates.Options{Store: affiliates.NewMemoryStore(), Ledger: ledger.New(ledger.Options{Tenancy: true, Now: func() time.Time { return *a.clock }}),
+		LinkKey: []byte("k"), BaseURL: "https://shop.test", Now: func() time.Time { return *a.clock }}
+	po := panels.PortalOptions{Registration: registration,
+		SendResetLink: func(_ *filament.Context, af *affiliates.Affiliate, link string) error {
+			a.reset = append(a.reset, af.Email+" "+link)
+			return nil
+		}}
+	for _, fn := range mod {
+		fn(&eo, &po)
+	}
+	a.m, err = affiliates.New(eo)
 	if err != nil {
 		t.Fatal(err)
 	}
 	p := filament.NewPanel("affiliate").Path("/affiliate").
 		Tenancy(&filament.TenantConfig{CanAccessTenant: func(*filament.Context, string) bool { return true }})
-	panels.Portal(p, a.m, panels.PortalOptions{Registration: registration,
-		SendResetLink: func(_ *filament.Context, af *affiliates.Affiliate, link string) error {
-			a.reset = append(a.reset, af.Email+" "+link)
-			return nil
-		}})
+	panels.Portal(p, a.m, po)
 	g := golaravel.New()
 	if err := p.Register(g); err != nil {
 		t.Fatal(err)
@@ -181,11 +186,11 @@ func TestPortal(t *testing.T) {
 	}
 
 	// profile: edit your own details; others' ids are not found
-	if code, out := a.do("PUT", "resources/my-profile/"+ann.ID, "pudding", token, `{"name":"Ann L.","phone":"077","payout_method":"bank","payout_account":"HSBC 123"}`); code >= 300 {
+	if code, out := a.do("PUT", "resources/my-profile/"+ann.ID, "pudding", token, `{"name":"Ann L.","phone":"077","payout_method":"bank_transfer","payout_account":"HSBC 123"}`); code >= 300 {
 		t.Fatalf("update profile: %d %s", code, out)
 	}
 	got, _ := a.m.Affiliate(ctx, ann.ID)
-	if got.Name != "Ann L." || got.Profile.Phone != "077" || got.Payout.Method != "bank" || got.Payout.Details["account"] != "HSBC 123" {
+	if got.Name != "Ann L." || got.Profile.Phone != "077" || got.Payout.Method != "bank_transfer" || got.Payout.Details["account"] != "HSBC 123" {
 		t.Fatalf("profile %+v", got)
 	}
 	if code, _ := a.do("PUT", "resources/my-profile/"+ann.ID, "pudding", boToken, `{"name":"Hacked"}`); code < 400 {

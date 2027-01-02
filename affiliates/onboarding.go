@@ -153,7 +153,11 @@ func (m *Manager) Steps(ctx context.Context, affiliateID string) ([]Step, error)
 	ctx = at(ctx, a.TenantID)
 	var out []Step
 	if prog, err := m.Program(ctx); err == nil && prog.hasTerms() {
-		out = append(out, Step{Key: StepTerms, Label: "Accept the terms", Done: a.TermsVersion > 0})
+		label := "Accept the agreement"
+		if m.CanSign() {
+			label = "Sign the agreement"
+		}
+		out = append(out, Step{Key: StepTerms, Label: label, Done: a.TermsVersion > 0 || m.paperWaits(ctx, a.ID)})
 	}
 	out = append(out, Step{Key: StepPayout, Label: "Add your payout details", Done: a.Payout.Method != "" || a.Payout.AccountID != ""})
 	codes, _, err := m.Codes(ctx, a.ID, 1, 500)
@@ -176,8 +180,9 @@ func (m *Manager) Steps(ctx context.Context, affiliateID string) ([]Step, error)
 
 // Attention is something staff should look at.
 type Attention struct {
-	// Kind is "application", "invite_expiring", "terms", "payout" or
-	// "no_plan" (no affiliate or invitation, one for all).
+	// Kind is "application", "invite_expiring", "paper" (a signed copy of
+	// the terms to check), "terms", "payout" or "no_plan" (no affiliate or
+	// invitation, one for all).
 	Kind        string    `json:"kind"`
 	AffiliateID string    `json:"affiliate_id,omitempty"`
 	InviteID    string    `json:"invite_id,omitempty"`
@@ -271,6 +276,16 @@ func (m *Manager) NeedsAttention(ctx context.Context) ([]Attention, error) {
 				Text: "Invitation not used; expires " + i.ExpiresAt.Format("2 Jan")})
 		}
 	}
+	papers, _, err := m.Papers(ctx, PaperQuery{Status: PaperWaiting, PerPage: 500})
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range papers {
+		if a, err := m.Affiliate(ctx, p.AffiliateID); err == nil {
+			out = append(out, Attention{Kind: "paper", AffiliateID: a.ID, Name: a.Name, Email: a.Email, Since: p.CreatedAt,
+				Text: "Sent a signed copy of the agreement to check"})
+		}
+	}
 	act, _, err := find[Affiliate](ctx, m, kindAffiliate, Filter{K2: string(Active), PerPage: 500})
 	if err != nil {
 		return nil, err
@@ -280,9 +295,9 @@ func (m *Manager) NeedsAttention(ctx context.Context) ([]Attention, error) {
 		if now.Sub(since) < setupGrace {
 			continue
 		}
-		if m.NeedsTerms(ctx, a) {
+		if m.NeedsTerms(ctx, a) && !m.paperWaits(ctx, a.ID) {
 			out = append(out, Attention{Kind: "terms", AffiliateID: a.ID, Name: a.Name, Email: a.Email, Since: since,
-				Text: "Hasn't accepted the terms"})
+				Text: "Hasn't accepted the agreement"})
 		}
 		if a.Payout.Method == "" && a.Payout.AccountID == "" {
 			out = append(out, Attention{Kind: "payout", AffiliateID: a.ID, Name: a.Name, Email: a.Email, Since: since,
@@ -360,7 +375,11 @@ func (m *Manager) Timeline(ctx context.Context, affiliateID string) ([]TimelineE
 		return nil, err
 	}
 	for _, x := range accs {
-		out = append(out, TimelineEntry{At: x.AcceptedAt, Text: fmt.Sprintf("Accepted the terms (version %d)", x.TermsVersion)})
+		how := "Accepted"
+		if x.Signature != nil {
+			how = "Signed"
+		}
+		out = append(out, TimelineEntry{At: x.AcceptedAt, Text: fmt.Sprintf("%s the agreement (version %d)", how, x.TermsVersion)})
 	}
 	if cs, _, err := find[Commission](ctx, m, kindCommission, Filter{K1: a.ID, Oldest: true, PerPage: 1}); err == nil && len(cs) > 0 {
 		out = append(out, TimelineEntry{At: cs[0].CreatedAt, Text: "First referral: " + payment.FormatMoney(cs[0].Amount, cs[0].Currency) + " earned"})
@@ -469,7 +488,7 @@ func (m *Manager) SendReminders(ctx context.Context) (int, error) {
 	}
 	for _, a := range act {
 		tctx := at(ctx, a.TenantID)
-		if now.Sub(joinedAt(a)) < remindTermsAge || !m.NeedsTerms(tctx, a) {
+		if now.Sub(joinedAt(a)) < remindTermsAge || !m.NeedsTerms(tctx, a) || m.paperWaits(tctx, a.ID) {
 			continue
 		}
 		prog, err := m.Program(tctx)

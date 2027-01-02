@@ -18,9 +18,11 @@ func TestOnboardingAdmin(t *testing.T) {
 	if _, err := a.m.SavePlan(ctx, affiliates.Plan{Name: "Standard", Default: true, Rules: []affiliates.Rule{{Type: affiliates.Percent, Rate: 1000}}}); err != nil {
 		t.Fatal(err)
 	}
-	// terms and staff emails on the program
-	if code, out := a.call(t, "pudding", "PUT", "affiliate-program/program", map[string]any{"terms": "Terms for {{name}}",
-		"notify_emails": "Owner@pudding.test, ops@pudding.test"}); code != 200 {
+	// the agreement, and staff emails on the program
+	if code, out := a.call(t, "pudding", "PUT", "affiliate-agreement/agreement", map[string]any{"terms": "Terms for {{name}}"}); code != 200 {
+		t.Fatalf("agreement: %d %s", code, out)
+	}
+	if code, out := a.call(t, "pudding", "PUT", "affiliate-program/program", map[string]any{"notify_emails": "Owner@pudding.test, ops@pudding.test"}); code != 200 {
 		t.Fatalf("program: %d %s", code, out)
 	}
 	p, _ := a.m.Program(ctx)
@@ -108,7 +110,7 @@ func TestOnboardingPortal(t *testing.T) {
 	}
 	token := a.login(t, "pudding", "ann@x.test", "correct horse")
 	code, out := a.do("GET", "resources/getting-started", "pudding", token, "")
-	if code != 200 || !strings.Contains(out, "Accept the terms") || !strings.Contains(out, "To do") {
+	if code != 200 || !strings.Contains(out, "Accept the agreement") || !strings.Contains(out, "To do") {
 		t.Fatalf("getting started: %d %s", code, out)
 	}
 	code, out = a.do("GET", "resources/terms/v1", "pudding", token, "")
