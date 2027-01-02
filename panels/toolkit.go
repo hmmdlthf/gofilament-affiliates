@@ -411,13 +411,16 @@ func (k kitOf) pageScreens() *campaigns.Screens {
 			if u == nil {
 				return errNotAffiliate
 			}
-			code, err := k.m.CreateCode(k.o.scoped(ctx), u.a.ID, "", "Campaign: "+c.Name)
+			code, err := k.m.CreateCode(k.o.scoped(ctx), u.a.ID, "", campaignLabel+c.Name)
 			if err == nil {
 				c.Ref = code.Code
 			}
 			return pErr(err)
 		}}))
 }
+
+// campaignLabel starts the label of the code that stands for a campaign.
+const campaignLabel = "Campaign: "
 
 func (k *Toolkit) pageResults(ctx context.Context, a *affiliates.Affiliate) (map[string]campaigns.Result, error) {
 	all, err := k.o.Campaigns.List(ctx, Owner(a))

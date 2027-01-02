@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/golaravel/gofilament-affiliates/affiliates"
@@ -311,7 +312,8 @@ func myShare(m *affiliates.Manager, o PortalOptions) *widgets.ShareWidget {
 			}
 			var out []widgets.ShareItem
 			for _, c := range codes {
-				if c.Active {
+				// a campaign's link is shared on Campaigns
+				if c.Active && !(o.Toolkit != nil && strings.HasPrefix(c.Label, campaignLabel)) {
 					out = append(out, widgets.ShareItem{Label: pickText(c.Label, c.Code), URL: m.CodeLink(c), Message: o.ShareMessage,
 						Subtitle: fmt.Sprintf("%s · %d clicks · %d sign-ups", c.Code, c.Clicks, c.Signups)})
 				}

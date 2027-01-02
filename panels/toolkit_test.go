@@ -264,6 +264,9 @@ func TestToolkitPage(t *testing.T) {
 		t.Fatalf("%+v", l)
 	}
 	a.has(a.want(200, "ann", "GET", "resources/"+panels.MyLinksSlug, nil), `"opened":2`, `"leads":1`, `"customers":2`, "https://cakes.test/a/ANN/christmas-post")
+	if out := a.want(200, "ann", "GET", "widgets", nil); !strings.Contains(out, "/r/ANN\"") || strings.Contains(out, "Campaign: ") {
+		t.Fatalf("the dashboard shares a campaign's link, or not the affiliate's own: %s", out)
+	}
 
 	// the page's own link, and what the shop can do about it
 	_, err = a.kit.Visit(t.Context(), "cakes", "ANN", "")
