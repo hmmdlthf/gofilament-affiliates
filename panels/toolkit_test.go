@@ -108,10 +108,15 @@ func (a *kitApp) join(name string) *affiliates.Affiliate {
 	}
 	_, err = a.m.CreateCode(a.ctx, x.ID, strings.ToUpper(name), "")
 	a.ok(err)
-	var v struct{ Token string }
-	a.ok(json.Unmarshal([]byte(a.want(200, "", "POST", "login", map[string]any{"username": email, "email": email, "password": "correct horse"})), &v))
-	a.token[name] = v.Token
+	a.login(name)
 	return x
+}
+
+func (a *kitApp) login(name string) {
+	a.t.Helper()
+	var v struct{ Token string }
+	a.ok(json.Unmarshal([]byte(a.want(200, "", "POST", "login", map[string]any{"username": name + "@x.test", "email": name + "@x.test", "password": "correct horse"})), &v))
+	a.token[name] = v.Token
 }
 
 func (a *kitApp) do(who, method, path string, body any) (int, string) {
@@ -329,6 +334,9 @@ func TestToolkitWeekly(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("%d summaries", len(got))
 	}
+	if got[0].Affiliate.ID != a.ann.ID {
+		got[0], got[1] = got[1], got[0]
+	}
 	var said []string
 	for _, l := range append(got[0].Changed, got[0].Do...) {
 		said = append(said, l.Text)
@@ -337,7 +345,7 @@ func TestToolkitWeekly(t *testing.T) {
 	if n := send(monday.Add(time.Hour)); len(n) != 0 {
 		t.Fatal("twice in a week")
 	}
-	// one stops it, and then the shop
+	a.login("ann") // it is days later
 	a.want(200, "ann", "POST", "resources/my-profile/"+a.ann.ID+"/actions/weekly_off", map[string]any{})
 	for _, w := range send(monday.AddDate(0, 0, 7)) {
 		if w.Affiliate.ID == a.ann.ID {

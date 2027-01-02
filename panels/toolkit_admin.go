@@ -281,7 +281,7 @@ func lessonsResource(m *affiliates.Manager, o Options) *filament.BaseResource[*L
 			forms.TextInput("about").Label("What it is about"),
 			forms.Textarea("text").Label("Text").Required().Rows(12).ColumnSpan(2),
 			link, minutes,
-			forms.TextInput("sort").Label("Order").Numeric().Default("0"),
+			forms.TextInput("sort").Label("Place in the list").Numeric().Default("0"),
 			forms.Toggle("shown").Label("Show it to affiliates").Default(true),
 		))
 	})

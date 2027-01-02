@@ -292,6 +292,36 @@ m.Routes(router)
 - At signup in your app read the cookie back: `m.AttributeFromCookie(ctx, customerRef, m.ReferralCookie(r))`.
 - The screens are ordinary resources and widgets, so the Flutter admin renders them with no new widget.
 
+## Toolkit
+
+`panels.Toolkit` gives affiliates what they work with besides their codes: leads, a day plan, their own page, training and more.
+The engines are golaravel's and the screens gofilament's, the same ones partners have. Leave an engine out and that tool isn't there.
+
+```go
+kit, err := panels.NewToolkit(m, panels.ToolkitOptions{
+	Leads: leads, Messages: true, Plan: plan, Kit: kit, Training: training, Lessons: lessons, Campaigns: campaigns,
+	HandURL: handURL, // a signed address that opens WhatsApp for one lead
+})
+panels.Admin(office, m, panels.Options{Toolkit: kit})
+panels.Portal(portal, m, panels.PortalOptions{Options: panels.Options{Toolkit: kit}})
+```
+
+Everything an affiliate writes is kept by `panels.Owner(affiliate)`. The business chooses the tools in *What affiliates can use*;
+messages to many leads are off until it does. It sees how many leads somebody has, never who they are.
+
+The app does the rest:
+
+| What | Call |
+|---|---|
+| Serve an affiliate's page at `/a/{code}` and `/a/{code}/{campaign}` | `Visit`, `Opened`, and `Wrote` for its form |
+| Close the lead of somebody who became a customer | `Won`, on `affiliates.EventCustomerLinked` |
+| Every few minutes | `SendLeadMessages`, `RemindLeads`, `RunWeekly` |
+| Every hour | `Manager.CountRewards`, and `RemindPlan` from the morning on |
+| Email affiliates | listen to `EventNewsSent`, `EventRewardOffered`, `EventRewardReached` and `EventRewardGiven` |
+
+Give each message to a lead a way to say no, which calls `Leads.StopMail`. The calls that go over every business need a context
+with `privacy.WithBypassTenancy`.
+
 ## AI tools
 
 Both screen sets bring tools for gofilament's AI connector (`Panel.MCP`); pass them as providers:
