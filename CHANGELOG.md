@@ -15,6 +15,7 @@ All notable changes to **gofilament-affiliates** are documented here. The format
   the page, `AcceptTerms` is refused.
 - **A screen to write the agreement** (*Agreement*, moved out of *Program settings*), with a ready text to start from
   (`StarterTerms`), and *Signed agreements* with a countersignature. Nothing is asked of affiliates before it is saved.
+- `SendReminders` takes the events to send, for an app that sends only some of them.
 - More names for the terms (`TermsVariables`), and the app's own (`Options.TermsVars`).
 - **"Complete your profile"** for affiliates (`panels.PortalOptions.ProfileSteps`): phone, address, how they are paid and the
   agreement, one step at a time, in place of the *Getting started* list. `Profile.Address` is new.

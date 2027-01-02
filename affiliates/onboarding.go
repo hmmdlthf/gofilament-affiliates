@@ -401,15 +401,20 @@ func (m *Manager) Timeline(ctx context.Context, affiliateID string) ([]TimelineE
 // three days (EventRemindInvite), an application waiting two days
 // (EventRemindApplication, to the program's NotifyEmails) and terms not
 // accepted three days after joining (EventRemindTerms, once per version).
-// The app sends the emails. Run it daily, in a tenant's scope or across
+// The app sends the emails. With events it fires only those, for an app that
+// doesn't send the others. Run it daily, in a tenant's scope or across
 // tenants with a bypass. It returns how many went.
-func (m *Manager) SendReminders(ctx context.Context) (int, error) {
+func (m *Manager) SendReminders(ctx context.Context, events ...string) (int, error) {
 	now := m.now()
 	sent := 0
+	wanted := func(event string) bool { return len(events) == 0 || slices.Contains(events, event) }
 	errSkip := errors.New("skip")
 	invs, _, err := find[Invite](ctx, m, kindInvite, Filter{K2: string(InvitePending), PerPage: 1000})
 	if err != nil {
 		return 0, err
+	}
+	if !wanted(EventRemindInvite) {
+		invs = nil
 	}
 	for _, i := range invs {
 		due := func(x *Invite) bool {
@@ -465,6 +470,9 @@ func (m *Manager) SendReminders(ctx context.Context) (int, error) {
 	if err != nil {
 		return sent, err
 	}
+	if !wanted(EventRemindApplication) {
+		pend = nil
+	}
 	for _, a := range pend {
 		applied := lastAt(a, Pending)
 		key := EventRemindApplication + ":" + applied.Format(time.RFC3339)
@@ -485,6 +493,9 @@ func (m *Manager) SendReminders(ctx context.Context) (int, error) {
 	act, _, err := find[Affiliate](ctx, m, kindAffiliate, Filter{K2: string(Active), PerPage: 1000})
 	if err != nil {
 		return sent, err
+	}
+	if !wanted(EventRemindTerms) {
+		act = nil
 	}
 	for _, a := range act {
 		tctx := at(ctx, a.TenantID)
