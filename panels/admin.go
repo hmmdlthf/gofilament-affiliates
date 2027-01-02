@@ -38,6 +38,8 @@ type AdminResources struct {
 	// affiliates_list and affiliate_payouts_list, read-only, each listed
 	// only to users who may list its screen (CanViewAny).
 	MCP mcp.Provider
+	// Toolkit are the screens of Options.Toolkit.
+	Toolkit ToolkitResources
 }
 
 // AffiliateRow is an affiliate with their balances, as the screen lists them.
@@ -105,7 +107,8 @@ func Admin(p *filament.Panel, m *affiliates.Manager, opts ...Options) AdminResou
 		Resource(r.Plans).Resource(r.Tiers).Resource(r.Campaigns).Resource(r.Products).Resource(r.Program)
 	r.PlanWarning = planWarning(m, o, r.Attention)
 	p.Widgets(r.PlanWarning, r.Stats)
-	r.MCP = adminTools(m, o, r)
+	r.Toolkit = addToolkitAdmin(p, m, o)
+	r.MCP = mcp.Set{Tools: append(adminTools(m, o, r).Tools, toolkitAdminTools(m, o, r.Toolkit)...)}
 	return r
 }
 

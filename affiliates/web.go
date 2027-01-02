@@ -27,6 +27,9 @@ func (m *Manager) referralLink(tenantID, code string) string {
 	return m.site(tenantID) + m.refPath + strings.ToUpper(strings.TrimSpace(code))
 }
 
+// Site is the public URL a tenant's pages are on, without a slash at the end.
+func (m *Manager) Site(tenantID string) string { return m.site(tenantID) }
+
 // site is the public URL a tenant's routes are served on, without a slash
 // at the end.
 func (m *Manager) site(tenantID string) string {

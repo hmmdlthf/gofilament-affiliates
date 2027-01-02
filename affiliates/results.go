@@ -138,3 +138,23 @@ func (m *Manager) Results(ctx context.Context, loc *time.Location) ([]*Result, e
 	})
 	return out, nil
 }
+
+// EarnedIn is how many sales an affiliate's customers made between two times,
+// and the commission on them, per currency.
+func (m *Manager) EarnedIn(ctx context.Context, affiliateID string, from, until time.Time) (orders int, earned map[string]int64, err error) {
+	if affiliateID == "" {
+		return 0, nil, ErrNotFound
+	}
+	list, err := m.commissionsSince(ctx, affiliateID, from)
+	earned = map[string]int64{}
+	for _, c := range list {
+		if c.SaleAt.Before(from) || !c.SaleAt.Before(until) || c.sold() <= 0 {
+			continue
+		}
+		orders++
+		if n := c.Net(); n > 0 {
+			earned[c.Currency] += n
+		}
+	}
+	return orders, earned, err
+}

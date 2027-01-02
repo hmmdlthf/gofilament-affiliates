@@ -49,11 +49,12 @@ type PortalResources struct {
 	Payouts        *filament.BaseResource[*PayoutRow]
 	Statement      *filament.BaseResource[*StatementRow]
 	Profile        *filament.BaseResource[*ProfileRow]
-	// SalesKit is every product's presentations, links, downloads and
-	// texts, with the affiliate's code already in them.
-	SalesKit *filament.BaseResource[*KitRow]
-	Stats    *widgets.StatsOverviewWidget
-	Share    *widgets.ShareWidget
+	// Toolkit has the sales kit (every product's presentations, links,
+	// downloads and texts, with the affiliate's code already in them) and the
+	// screens of Options.Toolkit.
+	Toolkit ToolkitScreens
+	Stats   *widgets.StatsOverviewWidget
+	Share   *widgets.ShareWidget
 	// User loads a signed-in affiliate by id (the panel's user id), e.g.
 	// for MCPOptions.User; suspended, rejected and terminated affiliates
 	// are refused.
@@ -107,6 +108,8 @@ type ProfileRow struct {
 	About         string `json:"about,omitempty"`
 	PayoutMethod  string `json:"payout_method,omitempty"`
 	PayoutAccount string `json:"payout_account,omitempty"`
+	noWeekly      bool
+	active        bool
 }
 
 var errNotAffiliate = errors.New("you are not an affiliate of this program, or your account is not active")
@@ -215,14 +218,15 @@ func Portal(p *filament.Panel, m *affiliates.Manager, opts ...PortalOptions) Por
 	}
 
 	r := PortalResources{Codes: myCodes(m, o), Customers: myCustomers(m, o), Commissions: myCommissions(m, o), Payouts: myPayouts(m, o),
-		Statement: myStatement(m, o), Profile: myProfile(m, o), SalesKit: mySalesKit(m, o), Stats: myStats(m, o), Share: myShare(m, o)}
+		Statement: myStatement(m, o), Profile: myProfile(m, o), Stats: myStats(m, o), Share: myShare(m, o)}
 	r.GettingStarted, r.Terms = myGettingStarted(m, o), myTerms(m, o)
-	p.Resource(r.GettingStarted).Resource(r.Terms).Resource(r.SalesKit).Resource(r.Codes).Resource(r.Customers).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Profile)
+	p.Resource(r.GettingStarted).Resource(r.Terms).Resource(r.Codes).Resource(r.Customers).Resource(r.Commissions).Resource(r.Payouts).Resource(r.Statement).Resource(r.Profile)
 	p.Widgets(r.Stats, r.Share)
+	r.Toolkit = addToolkit(p, m, o)
 	r.User = func(ctx *filament.Context, id string) (auth.Authenticatable, error) {
 		return loadPortalUser(ctx, m, o.Options, id)
 	}
-	r.MCP = portalTools(m, o.Options)
+	r.MCP = mcp.Set{Tools: append(portalTools(m, o.Options).Tools, toolkitTools(m, o, r.Toolkit)...)}
 	return r
 }
 
@@ -542,7 +546,8 @@ func myStatement(m *affiliates.Manager, o PortalOptions) *filament.BaseResource[
 func myProfile(m *affiliates.Manager, o PortalOptions) *filament.BaseResource[*ProfileRow] {
 	row := func(a *affiliates.Affiliate) *ProfileRow {
 		return &ProfileRow{ID: a.ID, Name: a.Name, Email: a.Email, Status: titleOf(string(a.Status)), Phone: a.Profile.Phone, Country: a.Profile.Country,
-			Company: a.Profile.Company, Website: a.Profile.Website, About: a.Profile.About, PayoutMethod: a.Payout.Method, PayoutAccount: a.Payout.Details["account"]}
+			Company: a.Profile.Company, Website: a.Profile.Website, About: a.Profile.About, PayoutMethod: a.Payout.Method, PayoutAccount: a.Payout.Details["account"],
+			noWeekly: a.NoWeekly, active: a.Status == affiliates.Active}
 	}
 	res := filament.NewResource[*ProfileRow]("my-profile").
 		ModelName("My details").PluralModelName("My details").
@@ -557,7 +562,7 @@ func myProfile(m *affiliates.Manager, o PortalOptions) *filament.BaseResource[*P
 			tables.TextColumn[*ProfileRow]("email").Label("Email"),
 			tables.BadgeColumn[*ProfileRow]("status").Label("Status").Colors(affiliateColors),
 			tables.TextColumn[*ProfileRow]("payout_method").Label("Paid by"),
-		).Actions(tables.EditAction[*ProfileRow]())
+		).Actions(append([]*tables.TableAction[*ProfileRow]{tables.EditAction[*ProfileRow]()}, weeklyActions(m, o)...)...)
 	})
 	res.Form(func(f *forms.Form) *forms.Form {
 		return f.Schema(
