@@ -21,13 +21,16 @@ type InvitationRow struct {
 	State   string `json:"state"`
 	Expires string `json:"expires"`
 	Sent    string `json:"sent"`
-	state   affiliates.InviteStatus
+	// Link is the join link while it works, for who may invite.
+	Link  string `json:"link,omitempty"`
+	state affiliates.InviteStatus
 }
 
 var inviteColors = map[string]string{"Pending": "warning", "Accepted": "success", "Revoked": "gray", "Expired": "danger"}
 
 // invitationsResource lists invitations: resend (new link, new expiry)
-// or cancel the ones not used.
+// or cancel the ones not used, and the link to copy for when the email
+// doesn't arrive.
 func invitationsResource(m *affiliates.Manager, o Options) *filament.BaseResource[*InvitationRow] {
 	res := filament.NewResource[*InvitationRow]("affiliate-invitations").
 		ModelName("Invitation").PluralModelName("Invitations").
@@ -46,6 +49,7 @@ func invitationsResource(m *affiliates.Manager, o Options) *filament.BaseResourc
 			tables.BadgeColumn[*InvitationRow]("state").Label("State").Colors(inviteColors),
 			tables.TextColumn[*InvitationRow]("expires").Label("Expires"),
 			tables.TextColumn[*InvitationRow]("sent").Label("Sent"),
+			tables.TextColumn[*InvitationRow]("link").Label("Invitation link").Limit(40).Copyable(),
 		).Actions(
 			tables.Action[*InvitationRow]("resend").Label("Resend").Icon("heroicon-arrow-path").Visible(open).
 				Authorize(func(ctx context.Context, _ *InvitationRow) bool { return o.allow(ctx, "invite") }).
@@ -71,10 +75,14 @@ func invitationsResource(m *affiliates.Manager, o Options) *filament.BaseResourc
 		}
 		return out
 	}
-	row := func(i *affiliates.Invite, names map[string]string) *InvitationRow {
+	row := func(ctx *filament.Context, i *affiliates.Invite, names map[string]string) *InvitationRow {
 		st := i.State(m.Now())
-		return &InvitationRow{ID: i.ID, Email: i.Email, Name: i.Name, Plan: names[i.PlanID], Note: i.Note, State: titleOf(string(st)),
+		r := &InvitationRow{ID: i.ID, Email: i.Email, Name: i.Name, Plan: names[i.PlanID], Note: i.Note, State: titleOf(string(st)),
 			Expires: i.ExpiresAt.Format("2 Jan 2006"), Sent: i.CreatedAt.Format("2 Jan 2006"), state: st}
+		if st == affiliates.InvitePending && (o.Can == nil || o.Can(ctx, "invite")) {
+			r.Link = m.InviteLink(i)
+		}
+		return r
 	}
 	res.OnList(func(ctx *filament.Context, _, _, _ string, page, perPage int, _ map[string]string) ([]*InvitationRow, int, error) {
 		c := o.scoped(ctx)
@@ -85,7 +93,7 @@ func invitationsResource(m *affiliates.Manager, o Options) *filament.BaseResourc
 		names := plans(c)
 		out := make([]*InvitationRow, len(list))
 		for k, i := range list {
-			out[k] = row(i, names)
+			out[k] = row(ctx, i, names)
 		}
 		return out, n, nil
 	})
@@ -97,7 +105,7 @@ func invitationsResource(m *affiliates.Manager, o Options) *filament.BaseResourc
 		}
 		for _, i := range list {
 			if i.ID == id {
-				return row(i, plans(c)), nil
+				return row(ctx, i, plans(c)), nil
 			}
 		}
 		return nil, fmt.Errorf("record not found")

@@ -2,6 +2,7 @@ package panels_test
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -38,14 +39,25 @@ func TestOnboardingAdmin(t *testing.T) {
 	if invs[0].Note != "Hi Bo" {
 		t.Fatalf("note %q", invs[0].Note)
 	}
+	// its link is there to copy, for when the email doesn't arrive
+	if got, want := inviteLink(t, a), a.m.InviteLink(invs[0]); got != want {
+		t.Fatalf("link %q, want %q", got, want)
+	}
 	if code, out := a.call(t, "pudding", "POST", "affiliate-invitations/"+invs[0].ID+"/actions/resend", map[string]any{}); code != 200 {
 		t.Fatalf("resend: %d %s", code, out)
+	}
+	invs, _, _ = a.m.Invites(ctx, "", 1, 10)
+	if got, want := inviteLink(t, a), a.m.InviteLink(invs[0]); got != want {
+		t.Fatalf("link after resending %q, want %q", got, want)
 	}
 	if code, out := a.call(t, "pudding", "POST", "affiliate-invitations/"+invs[0].ID+"/actions/cancel", map[string]any{}); code != 200 {
 		t.Fatalf("cancel: %d %s", code, out)
 	}
 	if i, _, _ := a.m.Invites(ctx, "", 1, 10); i[0].Status != affiliates.InviteRevoked {
 		t.Fatalf("not cancelled: %s", i[0].Status)
+	}
+	if got := inviteLink(t, a); got != "" {
+		t.Fatalf("a cancelled invitation still shows its link %q", got)
 	}
 	// an application needs attention; rejecting it can tell the reason
 	ap, err := a.m.Apply(ctx, affiliates.ApplyRequest{Name: "Cy", Email: "cy@x.test"})
@@ -62,6 +74,21 @@ func TestOnboardingAdmin(t *testing.T) {
 	if code, out := a.call(t, "pudding", "GET", "affiliates/"+ap.ID, nil); code != 200 || !strings.Contains(out, "Rejected: no website") {
 		t.Fatalf("view: %d %s", code, out)
 	}
+}
+
+// inviteLink is the link the Invitations screen shows for the first one.
+func inviteLink(t *testing.T, a *app) string {
+	t.Helper()
+	code, out := a.call(t, "pudding", "GET", "affiliate-invitations", nil)
+	var list struct {
+		Data []struct {
+			Link string `json:"link"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(out), &list); code != 200 || err != nil || len(list.Data) == 0 {
+		t.Fatalf("invitations: %d %v %s", code, err, out)
+	}
+	return list.Data[0].Link
 }
 
 func TestOnboardingPortal(t *testing.T) {
