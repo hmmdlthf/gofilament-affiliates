@@ -11,7 +11,7 @@ All notable changes to **gofilament-affiliates** are documented here. The format
 - **Affiliates sign an agreement.** With `affiliates.Options.Signing` they read, print and sign the program's terms on a page of
   its own, on the screen or on paper (photos or a scan, which staff check in *Signed papers*). `Program.TermsSigning` allows
   both, or only one. Without it the *I accept* button stays. New: `SignTerms`, `AgreementLink`, `Papers`, `ConfirmPaper`,
-  `ReturnPaper`, `Countersign`, `AllAcceptances`, and the events `affiliates.terms.paper_sent` and `.paper_returned`. With
+  `ReturnPaper`, `Countersign`, `AllAcceptances`, `TenantOf`, and the events `affiliates.terms.paper_sent` and `.paper_returned`. With
   the page, `AcceptTerms` is refused.
 - **A screen to write the agreement** (*Agreement*, moved out of *Program settings*), with a ready text to start from
   (`StarterTerms`), and *Signed agreements* with a countersignature. Nothing is asked of affiliates before it is saved.
